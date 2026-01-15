@@ -49,6 +49,7 @@ int main(int argc, char* argv[]) {
 
     printf("El total anual proyectado es de %.2f\n", total_anual_proy);
 
+    
     //list_destroy(unidades); 
     return 0;
 }
