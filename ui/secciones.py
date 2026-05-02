@@ -29,7 +29,7 @@ class SeccionParametrosEmpresa(QWidget):
 
         self.input_ganancia.setRange(0, MAX_VALOR)
         self.input_dolar.setRange(0, MAX_VALOR)
-        self.input_gasto.setRange(0, MAX_VALOR)
+        self.input_gasto.setReadOnly(True)
         self.input_margen.setRange(0, 10000)
 
         self.btn_info_markup = QPushButton("?")
