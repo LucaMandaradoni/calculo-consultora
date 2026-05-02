@@ -11,7 +11,7 @@ class SeccionParametrosEmpresa(QWidget):
     def __init__(self, controller):
         self.controller = controller
         self.empresa = None
-        
+
         ## SECCION PARAMETROS GLOBALES
         ## SECCION BOTONES
         ## SECCION DE TABLAS PARA COMPLETAR
@@ -25,6 +25,12 @@ class SeccionParametrosEmpresa(QWidget):
         self.input_dolar = QDoubleSpinBox()
         self.input_gasto = QDoubleSpinBox()
         self.input_margen = QDoubleSpinBox()
+        MAX_VALOR = 99999999999999.0
+
+        self.input_ganancia.setRange(0, MAX_VALOR)
+        self.input_dolar.setRange(0, MAX_VALOR)
+        self.input_gasto.setRange(0, MAX_VALOR)
+        self.input_margen.setRange(0, 10000)
 
         self.btn_info_markup = QPushButton("?")
         self.btn_info_markup.setFixedWidth(30)
