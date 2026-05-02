@@ -1,0 +1,191 @@
+from backend.gestorEmpresa import GestorEmpresas
+from PySide6.QtCore import QObject, Signal
+class EmpresaController(QObject):
+    
+    
+    '''            
+        no debo pensarlo como: Que funciones tiene mi gestor?        
+    # '''
+
+    # data_changed = Signal()         
+    # valor_actualizado = Signal()    
+
+    # Seniales!!!
+    empresa_lista_cambiada = Signal()       #refrescar selector
+    estructura_empresa_cambiada = Signal()  #refrescar tablas (filas nuevas)
+    valor_unidades_cambiado = Signal()      #refrescar totales y kpis
+
+
+
+
+
+    def __init__(self, gestor):
+        super().__init__()
+        self.gestor = gestor
+        
+
+
+    # CREACION
+    def crear_empresa(self, nombre, margen, rentabilidad):
+        if not nombre:
+            raise ValueError("El nombre no puede estar vacío")
+
+        if not margen:
+            margen = 0
+
+        if not rentabilidad:
+            rentabilidad = 0
+        
+        
+        nueva = self.gestor.crear_nueva_empresa(nombre, margen, rentabilidad) 
+        self.gestor.guardar_estado()
+        self.empresa_lista_cambiada.emit()
+
+        return nueva
+    
+
+    def crear_unidad(self, id_empresa, nombre, ventas_pasadas, costos, ventas_reales):
+
+        if not nombre:
+            nombre = "Sin nombre"
+        
+        if len(ventas_pasadas) == 0:
+            ventas_pasadas = []
+
+        if len(ventas_reales) == 0:
+            ventas_reales = []
+
+        if len(costos) == 0:
+            costos = []
+
+        nueva_unidad = self.gestor.crear_unidad_para_empresa(id_empresa, nombre, ventas_pasadas, costos, ventas_reales)
+
+        self.gestor.guardar_estado()
+        self.estructura_empresa_cambiada.emit()
+     
+
+        return nueva_unidad
+
+
+
+
+    # GETTERS
+    def obtener_empresas(self):
+        return self.gestor.empresas
+
+
+    def obtener_unidades(self, id_empresa):
+        empresa = self.gestor.buscar_empresa(id_empresa)
+        return empresa.unidades
+
+
+    def obtener_rubros(self):
+        pass
+
+
+    def obtener_nombres_empresas(self):
+        return [e.nombre for e in self.gestor.empresas]
+
+
+    
+    def obtener_datos_unidades_para_tablas_de_empresa(self, unaEmpresa):
+        empresa = self.gestor.buscar_empresa(unaEmpresa.id)
+
+        return [
+            {"nombre": u.nombre,
+             "ventas_pasadas":u.ventas_pasadas,
+             "costos": u.costos,
+             "ventas_reales": u.ventas_reales
+            }
+            for u in empresa.unidades
+        ]
+
+
+
+    def obtener_ventas_mensuales_proyectadas(self, unaEmpresa):
+        return unaEmpresa.proyeccion["ventas_mensuales"]
+
+    def obtener_ventas_anuales_proyectadas(self, unaEmpresa):
+        return unaEmpresa.proyeccion["ventas_anuales"]
+
+    def obtener_total_facturado_ventas_pasadas(self, id_empresa):
+        return self.gestor.obtener_total_ventas_pasadas(id_empresa)
+        
+    def cantidad_unidades(self, id_empresa):
+        return self.gestor.cant_unidades(id_empresa)
+
+    def ventas_pasadas_key(self):
+        return "ventas_pasadas"
+    
+    def costos_key(self):
+        return "costos"
+
+    def ventas_reales_key(self):
+        return "ventas_reales"
+
+
+
+    # ELIMINACIONES
+    def eliminar_empresa(self, id):
+        self.gestor.eliminar_empresa(id)
+        
+
+    # INTERACCIONES CON UI
+
+    # def actualizar_valor_unidad(self, empresa, fila, campo, mes, valor):
+    #     unidades = self.obtener_datos_unidades_para_tablas_de_empresa(empresa)
+
+    #     unidad = unidades[fila]
+
+    #     valores = unidad[campo]
+    #     valores += [0] * (12 - len(valores))
+
+    #     valores[mes] = valor
+    #     unidad[campo] = valores
+
+    #     self.data_changed.emit()
+
+    #     self.gestor.guardar_estado()
+
+
+    def actualizar_valor_unidad(self, empresa, fila, campo, mes, valor):
+        unidades = self.obtener_unidades(empresa.id)
+        unidad = unidades[fila]
+
+        valores = getattr(unidad, campo)
+
+        valores += [0] * (12 - len(valores))
+        valores[mes] = valor
+
+        setattr(unidad, campo, valores)
+
+        self.reflejar_cambio_en_proyeccion(empresa)
+
+        # empresa.calcular_proyeccion()
+        # self.gestor.guardar_estado()
+        # self.valor_unidades_cambiado.emit()
+
+
+    def actualizar_margen(self, empresa, nuevo_valor):
+        empresa.margen = nuevo_valor
+        self.reflejar_cambio_en_proyeccion(empresa)
+
+
+    def actualizar_gasto(self, empresa, valor):
+        empresa.gasto_mensual_valor = valor
+        self.reflejar_cambio_en_proyeccion(empresa)
+ 
+    def actualizar_dolar(self, empresa, valor):
+        empresa.gasto_mensual_valor = valor
+        self.reflejar_cambio_en_proyeccion(empresa)
+
+
+    def actualizar_ganancia(self, empresa, valor):
+        empresa.rent_neta_deseada_mensual = valor
+        self.reflejar_cambio_en_proyeccion(empresa)
+
+
+    def reflejar_cambio_en_proyeccion(self, empresa):
+        empresa.calcular_proyeccion()
+        self.gestor.guardar_estado()
+        self.valor_unidades_cambiado.emit()

@@ -1,0 +1,17 @@
+build/
+*.o
+*.exe
+mycli/target/ui/venv/
+ui/venv/
+backend/__pycache__
+
+__pycache__
+.git_roto
+*.log
+*.out
+node_modules
+
+
+ui/venv/
+ui/__pycache__
+ui/tabs/__pycache__

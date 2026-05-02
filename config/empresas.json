@@ -1,0 +1,356 @@
+{
+    "empresas": [
+        {
+            "id": 24,
+            "nombre": "luca s.a.",
+            "margen": 12.0,
+            "rent_neta_deseada_mensual": 10.0,
+            "unidades_de_negocio": [
+                {
+                    "id": 47,
+                    "nombre": "Lukins",
+                    "ventas_pasadas": [
+                        12.0,
+                        1.0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        123.0,
+                        12.0,
+                        321.0,
+                        123.0,
+                        123.0,
+                        123.0
+                    ],
+                    "costos": [],
+                    "ventas_reales": []
+                },
+                {
+                    "id": 50,
+                    "nombre": "Codigo",
+                    "ventas_pasadas": [
+                        1.0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0
+                    ],
+                    "costos": [
+                        0,
+                        12312.0,
+                        123123.0,
+                        1231.0,
+                        0,
+                        123.0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0
+                    ],
+                    "ventas_reales": []
+                },
+                {
+                    "id": 58,
+                    "nombre": "NIG NIG",
+                    "ventas_pasadas": [
+                        123.0,
+                        123124.0,
+                        124.0,
+                        12414.0,
+                        124124.0,
+                        12414.0,
+                        124513.0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0
+                    ],
+                    "costos": [
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1.0,
+                        0,
+                        123.0,
+                        0,
+                        0,
+                        0
+                    ],
+                    "ventas_reales": []
+                },
+                {
+                    "id": 61,
+                    "nombre": "CALCULO CONSULTORA",
+                    "ventas_pasadas": [
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        10000.0,
+                        0,
+                        0,
+                        0
+                    ],
+                    "costos": [],
+                    "ventas_reales": []
+                },
+                {
+                    "id": 62,
+                    "nombre": "asda",
+                    "ventas_pasadas": [],
+                    "costos": [],
+                    "ventas_reales": []
+                },
+                {
+                    "id": 63,
+                    "nombre": "aaa",
+                    "ventas_pasadas": [],
+                    "costos": [],
+                    "ventas_reales": []
+                },
+                {
+                    "id": 64,
+                    "nombre": "skibidi",
+                    "ventas_pasadas": [],
+                    "costos": [],
+                    "ventas_reales": []
+                },
+                {
+                    "id": 65,
+                    "nombre": "aa",
+                    "ventas_pasadas": [],
+                    "costos": [],
+                    "ventas_reales": []
+                },
+                {
+                    "id": 67,
+                    "nombre": "aa",
+                    "ventas_pasadas": [],
+                    "costos": [],
+                    "ventas_reales": []
+                },
+                {
+                    "id": 68,
+                    "nombre": "nigga",
+                    "ventas_pasadas": [],
+                    "costos": [],
+                    "ventas_reales": []
+                },
+                {
+                    "id": 70,
+                    "nombre": "Racismo",
+                    "ventas_pasadas": [],
+                    "costos": [],
+                    "ventas_reales": []
+                }
+            ],
+            "rubros": [],
+            "cuentas_contables": []
+        },
+        {
+            "id": 26,
+            "nombre": "GARBARINO",
+            "margen": 32.0,
+            "rent_neta_deseada_mensual": 12.0,
+            "unidades_de_negocio": [
+                {
+                    "id": 51,
+                    "nombre": "pc gamer",
+                    "ventas_pasadas": [
+                        12312.0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0
+                    ],
+                    "costos": [],
+                    "ventas_reales": []
+                },
+                {
+                    "id": 52,
+                    "nombre": "TElevisor",
+                    "ventas_pasadas": [
+                        12313.0,
+                        1.0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0
+                    ],
+                    "costos": [
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        12.0
+                    ],
+                    "ventas_reales": []
+                },
+                {
+                    "id": 53,
+                    "nombre": "Celular",
+                    "ventas_pasadas": [
+                        1213.0,
+                        1231.0,
+                        2.0,
+                        4.0,
+                        2.0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0
+                    ],
+                    "costos": [
+                        0,
+                        0,
+                        0,
+                        0,
+                        0.0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        12.0,
+                        0
+                    ],
+                    "ventas_reales": []
+                },
+                {
+                    "id": 54,
+                    "nombre": "Lenovo ideapad",
+                    "ventas_pasadas": [
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        2.0,
+                        0
+                    ],
+                    "costos": [],
+                    "ventas_reales": []
+                },
+                {
+                    "id": 55,
+                    "nombre": "Heladeras",
+                    "ventas_pasadas": [],
+                    "costos": [],
+                    "ventas_reales": []
+                }
+            ],
+            "rubros": [],
+            "cuentas_contables": []
+        },
+        {
+            "id": 27,
+            "nombre": "NIGGA",
+            "margen": 33.0,
+            "rent_neta_deseada_mensual": 0,
+            "unidades_de_negocio": [
+                {
+                    "id": 59,
+                    "nombre": "SANDIA\\",
+                    "ventas_pasadas": [],
+                    "costos": [],
+                    "ventas_reales": []
+                },
+                {
+                    "id": 60,
+                    "nombre": "POLLO FRITO",
+                    "ventas_pasadas": [
+                        10.0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0
+                    ],
+                    "costos": [],
+                    "ventas_reales": []
+                },
+                {
+                    "id": 66,
+                    "nombre": "McNigga",
+                    "ventas_pasadas": [],
+                    "costos": [],
+                    "ventas_reales": []
+                },
+                {
+                    "id": 69,
+                    "nombre": "Sneakers",
+                    "ventas_pasadas": [
+                        0,
+                        0,
+                        0,
+                        0,
+                        2131.0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0
+                    ],
+                    "costos": [],
+                    "ventas_reales": []
+                }
+            ],
+            "rubros": [],
+            "cuentas_contables": []
+        }
+    ]
+}

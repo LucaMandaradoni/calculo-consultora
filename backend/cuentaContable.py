@@ -1,0 +1,26 @@
+# gastos de la estructura
+
+class CuentaContable:
+    def __init__(self, data):
+        self.nombre = data.get("nombre", "Sin Nombre")
+        self.gastos_mes_a_mes = data.get("gastos_mensuales", [0] * 12)
+        self.id = data.get("id")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "nombre": self.nombre,
+            "incidencia": self.gastos_mes_a_mes
+        }
+
+    def total_anual(self):
+        return sum(self.gastos_mes_a_mes)
+
+    def gasto_mes(self, mes_indice):
+        return self.gastos_mes_a_mes[mes_indice]
+    
+    def gasto_mes_noviembre(self):
+        return self.gastos_mes_a_mes[10]
+
+    def __repr__(self):
+        return f"CuentaContable(nombre='{self.nombre}', total={self.total_anual()})"
