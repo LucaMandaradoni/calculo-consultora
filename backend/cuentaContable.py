@@ -24,3 +24,8 @@ class CuentaContable:
 
     def __repr__(self):
         return f"CuentaContable(nombre='{self.nombre}', total={self.total_anual()})"
+    
+
+    def nombre_de_tabla(self):
+        return "Cuenta Contable"
+    

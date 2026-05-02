@@ -4,7 +4,7 @@
             "id": 24,
             "nombre": "luca s.a.",
             "margen": 12.0,
-            "rent_neta_deseada_mensual": 10.0,
+            "rent_neta_deseada_mensual": 12.0,
             "unidades_de_negocio": [
                 {
                     "id": 47,
@@ -12,10 +12,10 @@
                     "ventas_pasadas": [
                         12.0,
                         1.0,
+                        1231.0,
                         0,
-                        0,
-                        0,
-                        0,
+                        1231.0,
+                        123.0,
                         123.0,
                         12.0,
                         321.0,
@@ -23,16 +23,10 @@
                         123.0,
                         123.0
                     ],
-                    "costos": [],
-                    "ventas_reales": []
-                },
-                {
-                    "id": 50,
-                    "nombre": "Codigo",
-                    "ventas_pasadas": [
+                    "costos": [
                         1.0,
                         0,
-                        0,
+                        123.0,
                         0,
                         0,
                         0,
@@ -43,8 +37,27 @@
                         0,
                         0
                     ],
-                    "costos": [
+                    "ventas_reales": []
+                },
+                {
+                    "id": 50,
+                    "nombre": "Codigo",
+                    "ventas_pasadas": [
+                        1.0,
+                        123.0,
                         0,
+                        123.0,
+                        123.0,
+                        123.0,
+                        123213.0,
+                        12312.0,
+                        1231323123.0,
+                        123123.0,
+                        0,
+                        1.0
+                    ],
+                    "costos": [
+                        123.0,
                         12312.0,
                         123123.0,
                         1231.0,
@@ -70,14 +83,14 @@
                         124124.0,
                         12414.0,
                         124513.0,
+                        2.0,
                         0,
-                        0,
-                        0,
+                        123312.0,
                         0,
                         0
                     ],
                     "costos": [
-                        0,
+                        123.0,
                         0,
                         0,
                         0,
@@ -96,20 +109,33 @@
                     "id": 61,
                     "nombre": "CALCULO CONSULTORA",
                     "ventas_pasadas": [
+                        2.0,
+                        1231.0,
                         0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
+                        0.0,
+                        321.0,
+                        1232131.0,
+                        1232131231.0,
                         0,
                         10000.0,
                         0,
                         0,
                         0
                     ],
-                    "costos": [],
+                    "costos": [
+                        1.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
                     "ventas_reales": []
                 },
                 {
@@ -197,7 +223,7 @@
                     "ventas_pasadas": [
                         12313.0,
                         1.0,
-                        0,
+                        3.0,
                         0,
                         0,
                         0,
@@ -230,7 +256,7 @@
                     "ventas_pasadas": [
                         1213.0,
                         1231.0,
-                        2.0,
+                        3.0,
                         4.0,
                         2.0,
                         0,
@@ -281,70 +307,6 @@
                     "id": 55,
                     "nombre": "Heladeras",
                     "ventas_pasadas": [],
-                    "costos": [],
-                    "ventas_reales": []
-                }
-            ],
-            "rubros": [],
-            "cuentas_contables": []
-        },
-        {
-            "id": 27,
-            "nombre": "NIGGA",
-            "margen": 33.0,
-            "rent_neta_deseada_mensual": 0,
-            "unidades_de_negocio": [
-                {
-                    "id": 59,
-                    "nombre": "SANDIA\\",
-                    "ventas_pasadas": [],
-                    "costos": [],
-                    "ventas_reales": []
-                },
-                {
-                    "id": 60,
-                    "nombre": "POLLO FRITO",
-                    "ventas_pasadas": [
-                        10.0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0
-                    ],
-                    "costos": [],
-                    "ventas_reales": []
-                },
-                {
-                    "id": 66,
-                    "nombre": "McNigga",
-                    "ventas_pasadas": [],
-                    "costos": [],
-                    "ventas_reales": []
-                },
-                {
-                    "id": 69,
-                    "nombre": "Sneakers",
-                    "ventas_pasadas": [
-                        0,
-                        0,
-                        0,
-                        0,
-                        2131.0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0
-                    ],
                     "costos": [],
                     "ventas_reales": []
                 }

@@ -19,6 +19,8 @@ class Empresa:
         # self.dolar_blue = data["dolar_blue"]
         # self.inflacion_del_rubro = data["inflacion_del_rubro"]
 
+
+
         self.proyeccion = {
             "ventas_mensuales": 0,
             "ventas_anuales":   0,
@@ -32,6 +34,7 @@ class Empresa:
         self.cuentas_contables = [CuentaContable(c) for c in data.get("cuentas_contables", [])]
 
         
+        self.calcular_proyeccion()
 
 
 
@@ -100,8 +103,15 @@ class Empresa:
 # -------- LOGICA DE NEGOCIO --------
 
     def calcular_proyeccion(self):
+        
+        if self.margen <= 0:
+            self.proyeccion["ventas_mensuales"] = [0]*12
+            self.proyeccion["ventas_anuales"] = 0
+            return
+        
         if not self or self.margen <= 0:
             return
+        
 
         gasto_anual = self.gasto_mensual() * 12.5
 

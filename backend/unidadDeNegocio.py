@@ -31,3 +31,6 @@ class UnidadDeNegocio:
 
     def __repr__(self):
         return f"Unidad(nombre='{self.nombre}')"
+    
+    def nombre_de_tabla(self):
+        return "Unidad de Negocio"

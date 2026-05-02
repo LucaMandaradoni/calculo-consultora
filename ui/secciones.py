@@ -10,7 +10,8 @@ from PySide6.QtWidgets import (
 class SeccionParametrosEmpresa(QWidget):
     def __init__(self, controller):
         self.controller = controller
-
+        self.empresa = None
+        
         ## SECCION PARAMETROS GLOBALES
         ## SECCION BOTONES
         ## SECCION DE TABLAS PARA COMPLETAR

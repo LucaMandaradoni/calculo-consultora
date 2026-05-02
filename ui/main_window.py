@@ -10,7 +10,7 @@ from tab_unidades import TabCargaDatos, TabProyeccion, TabPresupuestoEconomico, 
 
 
 from PySide6.QtCore import Qt
-from tablas_unidad import UnidadesTableModel
+
 
 
 
@@ -26,6 +26,7 @@ class MainWindow(QMainWindow):
             {"nombre": "Ventas Pasadas", "key": self.controller.ventas_pasadas_key()},
             {"nombre": "Costos", "key": self.controller.costos_key()},
             {"nombre": "Ventas Reales", "key": self.controller.ventas_reales_key()},
+            {"nombre": "Gastos Estructura", "key": self.controller.gastos_pasados_key}
         ]
 
         # self.empresa_seleccionada = None
@@ -57,12 +58,13 @@ class MainWindow(QMainWindow):
 
 
 
+
         # Objetivos KPIS
         self.header_kpi = QFrame()
         self.header_kpi.setFrameShape(QFrame.StyledPanel)
         self.header_kpi.setStyleSheet("background-color: #f8f9fa; border-radius: 5px;")
 
-
+ 
         metas_layout = QHBoxLayout()
         self.titulo_proyeccion = QLabel("Proyeccion economica")
             
@@ -84,19 +86,12 @@ class MainWindow(QMainWindow):
         metas_layout.addWidget(self.label_venta_mensual)
         metas_layout.addWidget(self.label_total_anio_pasado)
         
-        # metas_layout.addWidget(self.btn_convertir_usd)
         
-        # layout_kpi_container = QVBoxLayout(self.header_kpi)
-
         kpi_main_layout.addLayout(metas_layout)
-        # kpi_layout = QHBoxLayout()
-        # kpi_layout.addWidget(self.lbl_inflacion)
-        # kpi_layout.addWidget(self.lbl_crecimiento_nominal)
-        # kpi_layout.addWidget(self.lbl_crecimiento_real)
+        # self.layout_principal.addWidget(self.header_kpi) 
+        # kpi_main_layout.addWidget(self.header_kpi)
         
-        kpi_main_layout.addWidget(self.header_kpi)
-        
-        self.layout_principal.addLayout(kpi_main_layout)
+        self.layout_principal.addWidget(self.header_kpi)
 
 
         #PESTANIAS
@@ -134,36 +129,55 @@ class MainWindow(QMainWindow):
         self.layout_principal.addLayout(layout_botones)
 
 
-    def crear_tabla(self, key):
-        tabla = QTableView()
-        model = UnidadesTableModel(key, self.controller, None)
-        tabla.setModel(model)
+    # def crear_tabla(self, key):
+    #     tabla = QTableView()
+    #     # model = UnidadesTableModel(key, self.controller, None)
+    #     model = TablaMensualModel(
+    #         self.controller,
+    #         None,
+    #         get_items_fn=lambda e: e.unidades,
+    #         get_nombre_fn=lambda u: u.nombre,
+    #         get_valores_fn=lambda u: u.ventas_pasadas,
+    #         set_valor_fn=lambda emp, u, mes, val: self.controller.actualizar_valor_unidad_obj(emp, u, "ventas_pasadas", mes, val)
+    #     )
+    #     tabla.setModel(model)
 
-        tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+    #     tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
 
-        self.models[key] = model
-        return tabla
+    #     self.models[key] = model
+    #     return tabla
 
-    def crear_tablas_de_unidades(self):
+    # def crear_tablas_de_unidades(self):
 
-        for config in self.config_tablas:
-            key = config["key"]
-            self.layout_principal.addWidget(QLabel(f"<b>{config['nombre']}</b>"))
+    #     for config in self.config_tablas:
+    #         key = config["key"]
+    #         self.layout_principal.addWidget(QLabel(f"<b>{config['nombre']}</b>"))
             
-            tabla = QTableView()
-            model = UnidadesTableModel(key, self.controller, None)
-            tabla.setModel(model)
+    #         tabla = QTableView()
+    #         # model = UnidadesTableModel(key, self.controller, None)
+    #         model = TablaMensualModel(
+    #             self.controller,
+    #             None,
+    #             get_items_fn=lambda e: e.unidades,
+    #             get_nombre_fn=lambda u: u.nombre,
+    #             get_valores_fn=lambda u: u.ventas_pasadas,
+    #             set_valor_fn=lambda emp, u, mes, val: self.controller.actualizar_valor_unidad_obj(emp, u, "ventas_pasadas", mes, val)
+    #         )
+    #         tabla.setModel(model)
             
-            # Estética básica
-            tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+    #         # Estética básica
+    #         tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
             
-            self.models[key] = model
-            self.layout_principal.addWidget(tabla)
+    #         self.models[key] = model
+    #         self.layout_principal.addWidget(tabla)
+
+    
 
 
-    def crear_tabla_unidades_anual_total(self):
-        tabla = QTableView()
-        return tabla 
+
+    # def crear_tabla_unidades_anual_total(self):
+    #     tabla = QTableView()
+    #     return tabla 
 
 
 
@@ -182,9 +196,9 @@ class MainWindow(QMainWindow):
 
         # self.controller.data_changed.connect(self.refrescar_ui)
         self.controller.empresa_lista_cambiada.connect(self.refrescar_ui)
-        self.controller.valor_unidades_cambiado.connect(self.refrescar_ui)
-        self.controller.estructura_empresa_cambiada.connect(self.refrescar_ui_completa)
+        self.controller.estructura_empresa_cambiada.connect(self.refrescar_ui)
 
+        self.controller.valor_unidades_cambiado.connect(self.actualizar_kpis)
 
     
 
@@ -198,7 +212,8 @@ class MainWindow(QMainWindow):
             self.label_venta_anual.setText("Objetivo Anual: " + str(ventas_anual_requeridas))
           
             ventas_mes_requeridas = self.controller.obtener_ventas_mensuales_proyectadas(empresa)
-            self.label_venta_mensual.setText("Objetivo Mensual: " + str(ventas_mes_requeridas))
+            # self.label_venta_mensual.setText("Objetivo Mensual: " + str(ventas_mes_requeridas[1]))
+            self.label_venta_mensual.setText(f"Objetivo Mensual: {ventas_mes_requeridas:,.2f}")
           
             total_facturado_anio_pasado = self.controller.obtener_total_facturado_ventas_pasadas(empresa.id)
             self.label_total_anio_pasado.setText("Total facturado anio anterior: " + str(total_facturado_anio_pasado))
@@ -212,11 +227,11 @@ class MainWindow(QMainWindow):
             model.actualizar_datos(empresa)
 
     
-    def refrescar_ui_completa(self):
-        print("refrescando ui completa")
-        # self.actualizar_kpis()
-        # self.refrescar_modelos_completos()
-        self.refrescar_ui()
+    # def refrescar_ui_completa(self):
+    #     print("refrescando ui completa")
+    #     # self.actualizar_kpis()
+    #     # self.refrescar_modelos_completos()
+    #     self.refrescar_ui()
 
     def crear_empresa_ui(self):
         print("Creando empresa")
@@ -321,18 +336,30 @@ class MainWindow(QMainWindow):
         self.tab_carga.refrescar(empresa)
 
 
+    # def actualizar_kpi(self, empresa):
+    #     self.label_venta_anual.setText(
+    #         f"Objetivo Anual: {self.controller.obtener_ventas_anuales_proyectadas(empresa)}"
+    #     )
+
+    #     self.label_venta_mensual.setText(
+    #         f"Objetivo Mensual: {self.controller.obtener_ventas_mensuales_proyectadas(empresa)}"
+    #     )
+
+    #     self.label_total_anio_pasado.setText(
+    #         f"Total facturado año anterior: {self.controller.obtener_total_facturado_ventas_pasadas(empresa.id)}"
+    #     )
+
     def actualizar_kpi(self, empresa):
-        self.label_venta_anual.setText(
-            f"Objetivo Anual: {self.controller.obtener_ventas_anuales_proyectadas(empresa)}"
-        )
+        # Forzamos una actualización por las dudas si el objeto cambió
+        v_anual = self.controller.obtener_ventas_anuales_proyectadas(empresa)
+        v_mensual = self.controller.obtener_ventas_mensuales_proyectadas(empresa)
+        v_pasada = self.controller.obtener_total_facturado_ventas_pasadas(empresa.id)
 
-        self.label_venta_mensual.setText(
-            f"Objetivo Mensual: {self.controller.obtener_ventas_mensuales_proyectadas(empresa)}"
-        )
+        # Formatear con separador de miles y 2 decimales
+        self.label_venta_anual.setText(f"Objetivo Anual: ${v_anual:,.2f}")
+        self.label_venta_mensual.setText(f"Objetivo Mensual: ${v_mensual:,.2f}")
+        self.label_total_anio_pasado.setText(f"Total anterior: ${v_pasada:,.2f}")
 
-        self.label_total_anio_pasado.setText(
-            f"Total facturado año anterior: {self.controller.obtener_total_facturado_ventas_pasadas(empresa.id)}"
-        )
 
     def actualizar_tablas(self, empresa):
         # unidades = self.controller.obtener_datos_unidades_para_tablas_de_empresa(empresa)

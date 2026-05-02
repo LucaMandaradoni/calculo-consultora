@@ -7,7 +7,6 @@ from PySide6.QtWidgets import (
 
 
 
-# from PySide6.QtCore import Qt, QAbstractTableModel
 from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex
 
 class UnidadesTableModel(QAbstractTableModel):
@@ -80,7 +79,7 @@ class UnidadesTableModel(QAbstractTableModel):
                 nuevo_valor = float(value)
                 mes = col - 1
 
-                self.controller.actualizar_valor_unidad(self.empresa, fila, self.campo, mes, nuevo_valor)
+                # self.controller.actualizar_valor_unidad(self.empresa, fila, self.campo, mes, nuevo_valor)
 
                 valores = self.unidades_data[fila][self.campo]
 
@@ -134,3 +133,85 @@ class UnidadesTableModel(QAbstractTableModel):
         self.endInsertRows()
 
         self.actualizar_datos(self.empresa)
+
+
+
+class TablaMensualModel(QAbstractTableModel):
+    def __init__(self, controller, empresa,
+                 get_items_fn,
+                 get_nombre_fn,
+                 get_valores_fn,
+                 set_valor_fn):
+        super().__init__()
+        self.controller = controller
+        self.empresa = empresa
+
+        self.get_items = get_items_fn
+        self.get_nombre = get_nombre_fn
+        self.get_valores = get_valores_fn
+        self.set_valor = set_valor_fn
+
+        self.items = []
+
+
+    def data(self, index, role):
+        if role not in (Qt.DisplayRole, Qt.EditRole):
+            return None
+
+        fila = index.row()
+        col = index.column()
+
+        item = self.items[fila]
+
+        if col == 0:
+            return self.get_nombre(item)
+
+        valores = self.get_valores(item)
+
+        if len(valores) < 12:
+            valores = valores + [0] * (12 - len(valores))
+
+        if col == 13:
+            return sum(valores)
+
+        return valores[col - 1]
+
+
+    def setData(self, index, value, role):
+        if role != Qt.EditRole or not self.empresa:
+            return False
+
+        fila = index.row()
+        col = index.column()
+
+        if col == 0 or col == 13:
+            return False
+
+        try:
+            nuevo_valor = float(value)
+            mes = col - 1
+
+            item = self.items[fila]
+
+            self.set_valor(self.empresa, item, mes, nuevo_valor)
+
+            self.dataChanged.emit(index, index)
+            self.dataChanged.emit(self.index(fila, 13), self.index(fila, 13))
+
+            return True
+
+        except ValueError:
+            return False
+
+
+    def actualizar_datos(self, empresa):
+        self.beginResetModel()
+        self.empresa = empresa
+
+        if empresa:
+            self.items = self.get_items(empresa)
+        else:
+            self.items = []
+
+        self.endResetModel()
+

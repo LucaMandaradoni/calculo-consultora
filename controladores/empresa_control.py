@@ -103,8 +103,11 @@ class EmpresaController(QObject):
 
 
     def obtener_ventas_mensuales_proyectadas(self, unaEmpresa):
-        return unaEmpresa.proyeccion["ventas_mensuales"]
-
+        ventas = unaEmpresa.proyeccion.get("ventas_mensuales", 0)
+        if isinstance(ventas, list):
+            return ventas[0] if len(ventas) > 0 else 0
+        return ventas
+    
     def obtener_ventas_anuales_proyectadas(self, unaEmpresa):
         return unaEmpresa.proyeccion["ventas_anuales"]
 
@@ -114,6 +117,8 @@ class EmpresaController(QObject):
     def cantidad_unidades(self, id_empresa):
         return self.gestor.cant_unidades(id_empresa)
 
+
+    # KEYS DE LAS TABLAS
     def ventas_pasadas_key(self):
         return "ventas_pasadas"
     
@@ -122,6 +127,10 @@ class EmpresaController(QObject):
 
     def ventas_reales_key(self):
         return "ventas_reales"
+
+
+    def gastos_pasados_key(self):
+        return "cuentas_contables"
 
 
 
@@ -189,3 +198,27 @@ class EmpresaController(QObject):
         empresa.calcular_proyeccion()
         self.gestor.guardar_estado()
         self.valor_unidades_cambiado.emit()
+
+
+    def actualizar_valor_generico(self, empresa, objeto, atributo, mes, valor):
+        """
+        Actualiza cualquier atributo de lista (meses) en cualquier objeto (Unidad o Cuenta)
+        """
+        try:
+            # Obtenemos la lista actual (ej: unidad.ventas_pasadas)
+            valores = getattr(objeto, atributo)
+            
+            # Aseguramos que tenga 12 meses
+            if len(valores) < 12:
+                valores = valores + [0.0] * (12 - len(valores))
+                
+            valores[mes] = valor
+            # Guardamos el cambio en el objeto
+            setattr(objeto, atributo, valores)
+            
+            # Ejecutamos la lógica de refresco global
+            self.reflejar_cambio_en_proyeccion(empresa)
+            return True
+        except Exception as e:
+            print(f"Error al actualizar: {e}")
+            return False
