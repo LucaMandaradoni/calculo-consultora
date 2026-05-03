@@ -5,7 +5,6 @@ from PySide6.QtWidgets import (
     QHeaderView, QAbstractItemView
 )
 
-from tablas_unidad import UnidadesTableModel, TablaMensualModel
 from secciones import SeccionParametrosEmpresa, SeccionAccionesUnidades
 from tabla_mensual import TablaMensualModel
 

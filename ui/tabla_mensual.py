@@ -1,5 +1,5 @@
 from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex
-
+from PySide6.QtGui import QFont, QColor, QBrush
 
 
 
@@ -21,41 +21,63 @@ class TablaMensualModel(QAbstractTableModel):
         self.endResetModel()
 
     def rowCount(self, parent=QModelIndex()):
-        return len(self.items)
+        return len(self.items) + 1
 
     def columnCount(self, parent=QModelIndex()):
         return 14 # Nombre + 12 meses + Total
-
-    # def data(self, index, role):
-    #     if not index.isValid() or role not in (Qt.DisplayRole, Qt.EditRole):
-    #         return None
-
-    #     item = self.items[index.row()]
-    #     col = index.column()
-
-    #     if col == 0:
-    #         return self.get_nombre(item)
         
-    #     valores = self.get_valores(item)
-    #     if len(valores) < 12:
-    #         valores = valores + [0] * (12 - len(valores))
+    def es_fila_total(self, row):
+        return row == len(self.items)
 
-    #     if col == 13:
-    #         return sum(valores)
-        
-    #     return valores[col - 1]
-
-
-# tabla_mensual.py
 
     def data(self, index, role):
         if not index.isValid():
             return None
 
-        item = self.items[index.row()]
+        row = index.row()
         col = index.column()
-        
-        # Obtener el valor numérico primero
+
+        # =========================
+        # FILA DE TOTALES
+        # =========================
+        if self.es_fila_total(row):
+
+            if role == Qt.DisplayRole:
+                if col == 0:
+                    return "TOTAL"
+
+                total = 0
+                for item in self.items:
+                    valores = self.get_valores(item)
+
+                    if col == 13:
+                        total += sum(valores)
+                    else:
+                        if col - 1 < len(valores):
+                            total += valores[col - 1]
+
+                return f"{total:,.2f}"
+
+            if role == Qt.TextAlignmentRole:
+                return Qt.AlignRight | Qt.AlignVCenter
+
+            if role == Qt.FontRole:
+                font = QFont()
+                font.setBold(True)
+                return font
+
+            if role == Qt.BackgroundRole:
+                return QBrush(QColor("#e9ecef"))  # gris suave tipo Excel
+
+            return None
+
+        # =========================
+        # FILAS NORMALES
+        # =========================
+
+        item = self.items[row]
+
+        # Obtener valor base
         if col == 0:
             valor = self.get_nombre(item)
         elif col == 13:
@@ -63,35 +85,74 @@ class TablaMensualModel(QAbstractTableModel):
             valor = sum(valores) if valores else 0
         else:
             valores = self.get_valores(item)
-            valor = valores[col - 1] if len(valores) >= col else 0
+            valor = valores[col - 1] if col - 1 < len(valores) else 0
 
-        # --- AQUÍ ESTÁ EL CAMBIO ---
-        
-        # Lo que se MUESTRA en la tabla
+        # DISPLAY
         if role == Qt.DisplayRole:
-            if col == 0: # Nombre del item
+            if col == 0:
                 return str(valor)
-            
-            # Formatear números: miles con coma/punto y 2 decimales
-            # El formato f"{valor:,.2f}" pone comas en los miles. 
-            # Si prefieres punto en miles y coma en decimales, requiere un paso extra.
+
             try:
-                return f"{float(valor):,.2f}" 
+                return f"{float(valor):,.2f}"
             except (ValueError, TypeError):
                 return "0.00"
 
-        # Lo que aparece cuando haces DOBLE CLICK para editar
+        # EDIT
         if role == Qt.EditRole:
-            if col == 0 or col == 13: return None # No editables
-            return valor # Devolvemos el float puro sin comas ni formato
+            if col == 0 or col == 13:
+                return None
+            return valor
 
-        # Alineación a la derecha para los números
+        # ALIGN
         if role == Qt.TextAlignmentRole:
             if col > 0:
                 return Qt.AlignRight | Qt.AlignVCenter
             return Qt.AlignLeft | Qt.AlignVCenter
 
         return None
+
+
+    # def data(self, index, role):
+    #     if not index.isValid():
+    #         return None
+
+    #     item = self.items[index.row()]
+    #     col = index.column()
+        
+    #     # Obtener el valor numérico primero
+    #     if col == 0:
+    #         valor = self.get_nombre(item)
+    #     elif col == 13:
+    #         valores = self.get_valores(item)
+    #         valor = sum(valores) if valores else 0
+    #     else:
+    #         valores = self.get_valores(item)
+    #         valor = valores[col - 1] if len(valores) >= col else 0
+
+        
+        
+    #     # Lo que se MUESTRA en la tabla
+    #     if role == Qt.DisplayRole:
+    #         if col == 0: # Nombre del item
+    #             return str(valor)
+            
+    #         try:
+    #             return f"{float(valor):,.2f}" 
+    #         except (ValueError, TypeError):
+    #             return "0.00"
+
+    #     # Lo que aparece cuando haces DOBLE CLICK para editar
+    #     if role == Qt.EditRole:
+    #         if col == 0 or col == 13: return None # No editables
+    #         return valor # Devolvemos el float puro sin comas ni formato
+
+    #     # Alineación a la derecha para los números
+    #     if role == Qt.TextAlignmentRole:
+    #         if col > 0:
+    #             return Qt.AlignRight | Qt.AlignVCenter
+    #         return Qt.AlignLeft | Qt.AlignVCenter
+
+    #     return None
 
     def setData(self, index, value, role):
         if role == Qt.EditRole and self.empresa and 1 <= index.column() <= 12:
@@ -117,7 +178,16 @@ class TablaMensualModel(QAbstractTableModel):
             return ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"][section-1]
         return None
 
+    # def flags(self, index):
+    #     if index.column() == 0 or index.column() == 13:
+    #         return Qt.ItemIsEnabled | Qt.ItemIsSelectable
+    #     return Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsEditable
+
     def flags(self, index):
+        if self.es_fila_total(index.row()):
+            return Qt.ItemIsEnabled | Qt.ItemIsSelectable
+
         if index.column() == 0 or index.column() == 13:
             return Qt.ItemIsEnabled | Qt.ItemIsSelectable
+
         return Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsEditable

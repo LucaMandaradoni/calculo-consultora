@@ -129,58 +129,6 @@ class MainWindow(QMainWindow):
         self.layout_principal.addLayout(layout_botones)
 
 
-    # def crear_tabla(self, key):
-    #     tabla = QTableView()
-    #     # model = UnidadesTableModel(key, self.controller, None)
-    #     model = TablaMensualModel(
-    #         self.controller,
-    #         None,
-    #         get_items_fn=lambda e: e.unidades,
-    #         get_nombre_fn=lambda u: u.nombre,
-    #         get_valores_fn=lambda u: u.ventas_pasadas,
-    #         set_valor_fn=lambda emp, u, mes, val: self.controller.actualizar_valor_unidad_obj(emp, u, "ventas_pasadas", mes, val)
-    #     )
-    #     tabla.setModel(model)
-
-    #     tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-
-    #     self.models[key] = model
-    #     return tabla
-
-    # def crear_tablas_de_unidades(self):
-
-    #     for config in self.config_tablas:
-    #         key = config["key"]
-    #         self.layout_principal.addWidget(QLabel(f"<b>{config['nombre']}</b>"))
-            
-    #         tabla = QTableView()
-    #         # model = UnidadesTableModel(key, self.controller, None)
-    #         model = TablaMensualModel(
-    #             self.controller,
-    #             None,
-    #             get_items_fn=lambda e: e.unidades,
-    #             get_nombre_fn=lambda u: u.nombre,
-    #             get_valores_fn=lambda u: u.ventas_pasadas,
-    #             set_valor_fn=lambda emp, u, mes, val: self.controller.actualizar_valor_unidad_obj(emp, u, "ventas_pasadas", mes, val)
-    #         )
-    #         tabla.setModel(model)
-            
-    #         # Estética básica
-    #         tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-            
-    #         self.models[key] = model
-    #         self.layout_principal.addWidget(tabla)
-
-    
-
-
-
-    # def crear_tabla_unidades_anual_total(self):
-    #     tabla = QTableView()
-    #     return tabla 
-
-
-
 
     def conectar_signals(self):
         # self.selector_empresa.currentIndexChanged.connect(self.cambio_empresa_seleccionada)

@@ -67,6 +67,22 @@ class EmpresaController(QObject):
         return nueva_unidad
 
 
+    def crear_cuenta_contable(self, id_empresa, nombre, gastos):
+
+        if not nombre:
+            nombre = "Sin nombre"
+            
+        if not gastos or len(gastos) == 0:
+            gastos = [0.0] * 12
+
+
+        nueva_cuenta = self.gestor.crear_cuenta_contable_para_empresa(id_empresa, nombre, gastos)
+
+        self.gestor.guardar_estado()
+        self.estructura_empresa_cambiada.emit()
+     
+
+        return nueva_cuenta
 
 
     # GETTERS
@@ -109,7 +125,11 @@ class EmpresaController(QObject):
         return ventas
     
     def obtener_ventas_anuales_proyectadas(self, unaEmpresa):
-        return unaEmpresa.proyeccion["ventas_anuales"]
+        ventas = unaEmpresa.proyeccion.get("ventas_anuales", 0)
+        # Las ventas anuales NO deberían ser una lista, deberían ser el total (Float)
+        if isinstance(ventas, list):
+            return sum(ventas) # Si es lista, sumamos todo
+        return ventas
 
     def obtener_total_facturado_ventas_pasadas(self, id_empresa):
         return self.gestor.obtener_total_ventas_pasadas(id_empresa)

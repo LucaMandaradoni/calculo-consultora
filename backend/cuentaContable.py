@@ -10,7 +10,7 @@ class CuentaContable:
         return {
             "id": self.id,
             "nombre": self.nombre,
-            "incidencia": self.gastos_mes_a_mes
+            "gastos_mensuales": self.gastos_mes_a_mes
         }
 
     def total_anual(self):

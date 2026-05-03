@@ -181,8 +181,13 @@ class Empresa:
 
 
     def total_gastos_fijos(self):
-        totales_por_mes = [0] * 12
+        totales_por_mes = [0.0] * 12
         for cuenta in self.cuentas_contables:
+            
+            gastos = cuenta.gastos_mes_a_mes
+            if len(gastos) < 12:
+                gastos += [0.0] * (12 - len(gastos))
+
             for i in range(12):
                 totales_por_mes[i] += cuenta.gastos_mes_a_mes[i]
         return totales_por_mes
