@@ -26,24 +26,72 @@ class TablaMensualModel(QAbstractTableModel):
     def columnCount(self, parent=QModelIndex()):
         return 14 # Nombre + 12 meses + Total
 
+    # def data(self, index, role):
+    #     if not index.isValid() or role not in (Qt.DisplayRole, Qt.EditRole):
+    #         return None
+
+    #     item = self.items[index.row()]
+    #     col = index.column()
+
+    #     if col == 0:
+    #         return self.get_nombre(item)
+        
+    #     valores = self.get_valores(item)
+    #     if len(valores) < 12:
+    #         valores = valores + [0] * (12 - len(valores))
+
+    #     if col == 13:
+    #         return sum(valores)
+        
+    #     return valores[col - 1]
+
+
+# tabla_mensual.py
+
     def data(self, index, role):
-        if not index.isValid() or role not in (Qt.DisplayRole, Qt.EditRole):
+        if not index.isValid():
             return None
 
         item = self.items[index.row()]
         col = index.column()
-
+        
+        # Obtener el valor numérico primero
         if col == 0:
-            return self.get_nombre(item)
-        
-        valores = self.get_valores(item)
-        if len(valores) < 12:
-            valores = valores + [0] * (12 - len(valores))
+            valor = self.get_nombre(item)
+        elif col == 13:
+            valores = self.get_valores(item)
+            valor = sum(valores) if valores else 0
+        else:
+            valores = self.get_valores(item)
+            valor = valores[col - 1] if len(valores) >= col else 0
 
-        if col == 13:
-            return sum(valores)
+        # --- AQUÍ ESTÁ EL CAMBIO ---
         
-        return valores[col - 1]
+        # Lo que se MUESTRA en la tabla
+        if role == Qt.DisplayRole:
+            if col == 0: # Nombre del item
+                return str(valor)
+            
+            # Formatear números: miles con coma/punto y 2 decimales
+            # El formato f"{valor:,.2f}" pone comas en los miles. 
+            # Si prefieres punto en miles y coma en decimales, requiere un paso extra.
+            try:
+                return f"{float(valor):,.2f}" 
+            except (ValueError, TypeError):
+                return "0.00"
+
+        # Lo que aparece cuando haces DOBLE CLICK para editar
+        if role == Qt.EditRole:
+            if col == 0 or col == 13: return None # No editables
+            return valor # Devolvemos el float puro sin comas ni formato
+
+        # Alineación a la derecha para los números
+        if role == Qt.TextAlignmentRole:
+            if col > 0:
+                return Qt.AlignRight | Qt.AlignVCenter
+            return Qt.AlignLeft | Qt.AlignVCenter
+
+        return None
 
     def setData(self, index, value, role):
         if role == Qt.EditRole and self.empresa and 1 <= index.column() <= 12:

@@ -127,11 +127,9 @@ class TabCargaDatos(QWidget):
         self.acciones = SeccionAccionesUnidades()
 
         
-
-
-        self.acciones.btn_crear.clicked.connect(self.crear_unidad_ui)
+        self.acciones.btn_crear_unidad.clicked.connect(self.crear_unidad_ui)
         # self.acciones.btn_eliminar.clicked.connect(self.eliminar_unidad_ui) TODO
-
+        self.acciones.btn_crear_cuenta_contable.clicked.connect(self.crear_cuenta_contable_ui)
 
 
         # VENTAS PASADAS
@@ -164,9 +162,8 @@ class TabCargaDatos(QWidget):
             model=TablaMensualModel(
                 get_items_fn  = lambda emp: emp.cuentas_contables,
                 get_nombre_fn = lambda cta: cta.nombre,
-                # OJO: Verifica si en CuentaContable el atributo se llama gastos_mensuales o gastos_mes_a_mes
-                get_valores_fn= lambda cta: cta.gastos_mensuales, 
-                set_valor_fn  = lambda emp, cta, mes, val: self.controller.actualizar_valor_generico(emp, cta, "gastos_mensuales", mes, val),
+                get_valores_fn= lambda cta: cta.gastos_mes_a_mes, 
+                set_valor_fn  = lambda emp, cta, mes, val: self.controller.actualizar_valor_generico(emp, cta, "gastos_mes_a_mes", mes, val),
                 nombre_columna_0="Cuenta Contable"
             )
         )
@@ -202,6 +199,21 @@ class TabCargaDatos(QWidget):
 
         if ok and nombre:
             self.controller.crear_unidad(empresa_actual.id, nombre, [], [], [])
+
+
+    def crear_cuenta_contable_ui(self):
+        empresa_actual = self.obtener_empresa_actual()
+        
+        print("Creando Cuenta contable - empresa: ", empresa_actual.nombre)
+
+        if not empresa_actual: return
+
+        nombre, ok = QInputDialog.getText(self, "Nueva Cuenta Contable", "Nombre:")
+
+        if ok and nombre:
+            self.controller.crear_cuenta_contable(empresa_actual.id, nombre, [])
+
+
 
     def obtener_empresa_actual(self):
         return self.empresa

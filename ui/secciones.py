@@ -25,10 +25,11 @@ class SeccionParametrosEmpresa(QWidget):
         self.input_dolar = QDoubleSpinBox()
         self.input_gasto = QDoubleSpinBox()
         self.input_margen = QDoubleSpinBox()
-        MAX_VALOR = 99999999999999.0
+        MAX_VALOR = 99999999999999.0 
 
         self.input_ganancia.setRange(0, MAX_VALOR)
         self.input_dolar.setRange(0, MAX_VALOR)
+        self.input_gasto.setRange(0, MAX_VALOR)
         self.input_gasto.setReadOnly(True)
         self.input_margen.setRange(0, 10000)
 
@@ -141,9 +142,14 @@ class SeccionAccionesUnidades(QWidget):
 
         layout = QHBoxLayout(self)
 
-        self.btn_crear = QPushButton("+ Crear Unidad")
+        self.btn_crear_unidad = QPushButton("+ Crear Unidad")
         self.btn_eliminar = QPushButton("- Eliminar Unidad")
 
-        layout.addWidget(self.btn_crear)
+        self.btn_crear_cuenta_contable = QPushButton("+ Crear Cuenta contable")
+
+        layout.addWidget(self.btn_crear_unidad)
         layout.addWidget(self.btn_eliminar)
+
+        layout.addWidget(self.btn_crear_cuenta_contable)
+
         layout.addStretch()
