@@ -178,10 +178,6 @@ class TablaMensualModel(QAbstractTableModel):
             return ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"][section-1]
         return None
 
-    # def flags(self, index):
-    #     if index.column() == 0 or index.column() == 13:
-    #         return Qt.ItemIsEnabled | Qt.ItemIsSelectable
-    #     return Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsEditable
 
     def flags(self, index):
         if self.es_fila_total(index.row()):
