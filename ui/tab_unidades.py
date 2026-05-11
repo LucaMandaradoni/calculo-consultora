@@ -7,39 +7,102 @@ from PySide6.QtWidgets import (
 
 from secciones import SeccionParametrosEmpresa, SeccionAccionesUnidades
 from tabla_mensual import TablaMensualModel
+from tabla_costos import TablaCostosModel
+from selector_costo import ModoCostoDelegate
 
 class SeccionTablaMensual(QWidget):
-    def __init__(self, titulo, model):
+    def __init__(self, titulo, model, descripcion = None):
+
+
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 5, 0, 5)
         
         self.label = QLabel(f"<b>{titulo}</b>")
+
+        if descripcion:
+            self.descripcion = QLabel(descripcion)
+            self.descripcion.setWordWrap(True)
+            self.descripcion.setStyleSheet("""
+                color: #666;
+                font-size: 11px;
+                margin-bottom: 4px;
+            """)
+            layout.addWidget(self.descripcion)
+
+        # self.label = QLabel(f"<b>{titulo}</b>")
         self.tabla = QTableView()
         self.model = model
         self.tabla.setModel(self.model)
+
+        # =====================================
+        # Selector modo costos
+        # =====================================
+
+        if isinstance(self.model, TablaCostosModel):
+
+            delegate = ModoCostoDelegate(self.tabla)
+
+            self.tabla.setItemDelegateForColumn(1, delegate)
+            
+
         
         self.tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.tabla.setAlternatingRowColors(True)
         
 
         self.tabla.setAlternatingRowColors(True)
+        # self.tabla.setStyleSheet("""
+        #     QTableView {
+        #         gridline-color: #dcdcdc;
+        #     }
+        # """)
+
+
+        self.tabla.verticalHeader().setVisible(False)
+
+        self.tabla.setShowGrid(True)
+
         self.tabla.setStyleSheet("""
             QTableView {
-                gridline-color: #dcdcdc;
+                gridline-color: #d0d0d0;
+                background: white;
+                alternate-background-color: #f7f7f7;
+                selection-background-color: #cce5ff;
+                font-size: 12px;
+            }
+
+            QHeaderView::section {
+                background-color: #e9ecef;
+                padding: 4px;
+                border: 1px solid #d0d0d0;
+                font-weight: bold;
             }
         """)
 
         self.tabla.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
 
+
+
         layout.addWidget(self.label)
+
+        if descripcion:
+            layout.addWidget(self.descripcion)
+
         layout.addWidget(self.tabla)
+
+        
 
     def refrescar(self, empresa):
         self.model.actualizar_datos(empresa)
 
+        if isinstance(self.model, TablaCostosModel):
 
+            for row in range(len(self.model.items)):
 
+                index = self.model.index(row, 1)
+
+                self.tabla.openPersistentEditor(index)
 
 class TabCargaDatos(QWidget):
     def __init__(self, controller):
@@ -73,11 +136,23 @@ class TabCargaDatos(QWidget):
         # COSTOS OPERATIVOS
         self.seccion_costos = SeccionTablaMensual(
             titulo="Costos Operativos",
-            model=TablaMensualModel(
-                get_items_fn  = lambda emp: emp.unidades,
-                get_nombre_fn = lambda uni: uni.nombre,
-                get_valores_fn= lambda uni: uni.costos,
-                set_valor_fn  = lambda emp, uni, mes, val: self.controller.actualizar_valor_generico(emp, uni, "costos", mes, val),
+            descripcion=(
+                "Puede cargar costos manualmente por mes "
+                "o indicar qué porcentaje de la venta representó "
+                "el costo de la unidad."
+            ),
+            model=TablaCostosModel(
+                get_items_fn   = lambda emp: emp.unidades,
+                get_nombre_fn  = lambda uni: uni.nombre,
+                get_valores_fn = lambda uni: uni.obtener_costos(),
+                set_valor_fn   = lambda emp, uni, mes, val:
+                    self.controller.actualizar_valor_generico(
+                        emp,
+                        uni,
+                        "costos",
+                        mes,
+                        val
+                    ),
                 nombre_columna_0="Unidad de Negocio"
             )
         )
@@ -99,7 +174,6 @@ class TabCargaDatos(QWidget):
         # layout_principal.addWidget(self.seccion_ventas)
         # layout_principal.addWidget(self.seccion_costos)
         # layout_principal.addWidget(self.seccion_gastos)
-
 
         # Cada tabla tiene una pequenia tab propia        
         tabs_tablas = QTabWidget()

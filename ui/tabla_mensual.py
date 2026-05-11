@@ -2,7 +2,6 @@ from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex
 from PySide6.QtGui import QFont, QColor, QBrush
 
 
-
 class TablaMensualModel(QAbstractTableModel):
     def __init__(self, get_items_fn, get_nombre_fn, get_valores_fn, set_valor_fn, nombre_columna_0="Item"):
         super().__init__()
@@ -28,7 +27,6 @@ class TablaMensualModel(QAbstractTableModel):
         
     def es_fila_total(self, row):
         return row == len(self.items)
-
 
     def data(self, index, role):
         if not index.isValid():
@@ -112,48 +110,6 @@ class TablaMensualModel(QAbstractTableModel):
         return None
 
 
-    # def data(self, index, role):
-    #     if not index.isValid():
-    #         return None
-
-    #     item = self.items[index.row()]
-    #     col = index.column()
-        
-    #     # Obtener el valor numérico primero
-    #     if col == 0:
-    #         valor = self.get_nombre(item)
-    #     elif col == 13:
-    #         valores = self.get_valores(item)
-    #         valor = sum(valores) if valores else 0
-    #     else:
-    #         valores = self.get_valores(item)
-    #         valor = valores[col - 1] if len(valores) >= col else 0
-
-        
-        
-    #     # Lo que se MUESTRA en la tabla
-    #     if role == Qt.DisplayRole:
-    #         if col == 0: # Nombre del item
-    #             return str(valor)
-            
-    #         try:
-    #             return f"{float(valor):,.2f}" 
-    #         except (ValueError, TypeError):
-    #             return "0.00"
-
-    #     # Lo que aparece cuando haces DOBLE CLICK para editar
-    #     if role == Qt.EditRole:
-    #         if col == 0 or col == 13: return None # No editables
-    #         return valor # Devolvemos el float puro sin comas ni formato
-
-    #     # Alineación a la derecha para los números
-    #     if role == Qt.TextAlignmentRole:
-    #         if col > 0:
-    #             return Qt.AlignRight | Qt.AlignVCenter
-    #         return Qt.AlignLeft | Qt.AlignVCenter
-
-    #     return None
-
     def setData(self, index, value, role):
         if role == Qt.EditRole and self.empresa and 1 <= index.column() <= 12:
             try:
@@ -187,3 +143,6 @@ class TablaMensualModel(QAbstractTableModel):
             return Qt.ItemIsEnabled | Qt.ItemIsSelectable
 
         return Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsEditable
+
+
+

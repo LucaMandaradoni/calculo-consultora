@@ -1,0 +1,316 @@
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QBrush, QFont
+
+from tabla_mensual import TablaMensualModel
+from selector_costo import ModoCostoDelegate
+
+
+class TablaCostosModel(TablaMensualModel):
+
+    COL_NOMBRE = 0
+    COL_MODO = 1
+    COL_PORCENTAJE = 2
+    COL_ENE = 3
+    COL_TOTAL = 15
+
+    def columnCount(self, parent=None):
+        # Nombre + Tipo + % + 12 meses + Total
+        return 16
+
+    # =====================================================
+    # HEADERS
+    # =====================================================
+
+    def headerData(self, section, orientation, role):
+
+        if role == Qt.DisplayRole and orientation == Qt.Horizontal:
+
+            headers = [
+                "Unidad",
+                "Modo",
+                "% Costo",
+                "Ene",
+                "Feb",
+                "Mar",
+                "Abr",
+                "May",
+                "Jun",
+                "Jul",
+                "Ago",
+                "Sep",
+                "Oct",
+                "Nov",
+                "Dic",
+                "Total"
+            ]
+
+            return headers[section]
+
+        return None
+
+    # =====================================================
+    # DATA
+    # =====================================================
+
+    def data(self, index, role):
+
+        if not index.isValid():
+            return None
+
+        row = index.row()
+        col = index.column()
+
+        # =========================================
+        # FILA TOTAL
+        # =========================================
+
+        if self.es_fila_total(row):
+
+            if role == Qt.DisplayRole:
+
+                if col == 0:
+                    return "TOTAL"
+
+                # columnas no sumables
+                if col in [1, 2]:
+                    return ""
+
+                total = 0
+
+                for item in self.items:
+
+                    valores = item.obtener_costos()
+
+                    if col == 15:
+                        total += sum(valores)
+
+                    else:
+                        mes = col - 3
+
+                        if 0 <= mes < 12:
+                            total += valores[mes]
+
+                return f"{total:,.2f}"
+
+            if role == Qt.FontRole:
+                f = QFont()
+                f.setBold(True)
+                return f
+
+            if role == Qt.BackgroundRole:
+                return QBrush(QColor("#e9ecef"))
+
+            return None
+
+        # =========================================
+        # FILAS NORMALES
+        # =========================================
+
+        item = self.items[row]
+
+        # -------- NOMBRE --------
+
+        if col == 0:
+
+            if role == Qt.DisplayRole:
+                return item.nombre
+
+            return None
+
+        # -------- MODO --------
+
+        if col == self.COL_MODO:
+    
+            if role == Qt.DisplayRole:
+
+                if item.modo_costos == "manual":
+                    return "Mes a mes"
+
+                return "% sobre ventas"
+
+            if role == Qt.EditRole:
+                return item.modo_costos
+
+            return None
+
+        # -------- PORCENTAJE --------
+
+        if col == 2:
+
+            if role == Qt.DisplayRole:
+                return f"{item.porcentaje_costo:.2f}%"
+
+            if role == Qt.EditRole:
+                return item.porcentaje_costo
+
+            return None
+
+        # -------- TOTAL --------
+
+        # valores = item.obtener_costos()
+        valores = self.valores_normalizados(item)
+
+        if col == self.COL_TOTAL:
+
+            valor = sum(valores)
+
+            if role == Qt.DisplayRole:
+                return f"{valor:,.2f}"
+
+            return None
+
+        # -------- MESES --------
+
+        mes = col - self.COL_ENE
+        valor = valores[mes]
+        
+        # if 0 <= mes < 12:
+        #     valor = valores[mes]
+        # else:
+        #     valor = 0
+
+
+
+        if role == Qt.DisplayRole:
+            return f"{valor:,.2f}"
+
+        if role == Qt.EditRole:
+            return valor
+
+        # alineación
+        if role == Qt.TextAlignmentRole:
+            return Qt.AlignRight | Qt.AlignVCenter
+
+        return None
+
+    # =====================================================
+    # FLAGS
+    # =====================================================
+    def valores_normalizados(self, item):
+        valores = self.get_valores(item)
+
+        if valores is None:
+            valores = []
+
+        return valores + [0] * (12 - len(valores))
+    
+
+    def flags(self, index):
+
+        row = index.row()
+        col = index.column()
+
+        if self.es_fila_total(row):
+            return Qt.ItemIsEnabled
+
+        item = self.items[row]
+
+        # Nombre
+        if col == 0:
+            return Qt.ItemIsEnabled | Qt.ItemIsSelectable
+
+        # Modo editable
+        if col == self.COL_MODO:
+            return Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsEditable
+
+        # porcentaje editable SOLO si usa porcentaje
+        if col == 2:
+
+            if item.modo_costos == "porcentaje":
+                return Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsEditable
+
+            return Qt.ItemIsEnabled
+
+        # total
+        if col == 15:
+            return Qt.ItemIsEnabled
+
+        # meses
+        if item.modo_costos == "manual":
+            return Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsEditable
+
+        return Qt.ItemIsEnabled
+
+    # =====================================================
+    # SET DATA
+    # =====================================================
+
+    def setData(self, index, value, role):
+
+        if role != Qt.EditRole:
+            return False
+
+        row = index.row()
+        col = index.column()
+
+        item = self.items[row]
+
+        # =====================================
+        # CAMBIO MODO
+        # =====================================
+
+        if col == self.COL_MODO:
+
+            texto = str(value).lower()
+
+            modo = str(value)
+
+            if modo == "manual":
+                item.usar_costos_manual()
+
+            else:
+                item.usar_costos_porcentaje(item.porcentaje_costo)
+
+            self.layoutChanged.emit()
+            return True
+
+        # =====================================
+        # PORCENTAJE
+        # =====================================
+
+        if col == 2:
+
+            try:
+                porcentaje = float(value)
+
+                item.porcentaje_costo = porcentaje
+
+                self.dataChanged.emit(
+                    self.index(row, 2),
+                    self.index(row, 15)
+                )
+
+                return True
+
+            except:
+                return False
+
+        # =====================================
+        # MESES
+        # =====================================
+
+        if 3 <= col <= 14:
+
+            if item.modo_costos != "manual":
+                return False
+
+            try:
+
+                nuevo_valor = float(value)
+
+                mes = col - 3
+
+                item.costos[mes] = nuevo_valor
+
+                self.dataChanged.emit(index, index)
+
+                idx_total = self.index(row, 15)
+
+                self.dataChanged.emit(idx_total, idx_total)
+
+                return True
+
+            except:
+                return False
+
+        return False
