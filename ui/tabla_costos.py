@@ -79,7 +79,7 @@ class TablaCostosModel(TablaMensualModel):
 
                 for item in self.items:
 
-                    valores = item.obtener_costos()
+                    valores = self.valores_normalizados(item)
 
                     if col == 15:
                         total += sum(valores)
@@ -87,8 +87,9 @@ class TablaCostosModel(TablaMensualModel):
                     else:
                         mes = col - 3
 
-                        if 0 <= mes < 12:
-                            total += valores[mes]
+                        # if 0 <= mes < 12:
+                        #     total += valores[mes]
+                        total += valores[mes]
 
                 return f"{total:,.2f}"
 
@@ -120,7 +121,7 @@ class TablaCostosModel(TablaMensualModel):
         # -------- MODO --------
 
         if col == self.COL_MODO:
-    
+
             if role == Qt.DisplayRole:
 
                 if item.modo_costos == "manual":
@@ -137,7 +138,15 @@ class TablaCostosModel(TablaMensualModel):
 
         if col == 2:
 
+            # if role == Qt.DisplayRole:
+            #     return f"{item.porcentaje_costo:.2f}%"
+
+
             if role == Qt.DisplayRole:
+
+                if item.modo_costos == "manual":
+                    return "—"
+
                 return f"{item.porcentaje_costo:.2f}%"
 
             if role == Qt.EditRole:
@@ -176,6 +185,51 @@ class TablaCostosModel(TablaMensualModel):
 
         if role == Qt.EditRole:
             return valor
+
+
+
+        # =========================================
+        # COLORES / BLOQUEOS VISUALES
+        # =========================================
+
+        if role == Qt.BackgroundRole:
+
+            # ---------------------------------
+            # MODO MANUAL
+            # porcentaje deshabilitado
+            # ---------------------------------
+
+            if item.modo_costos == "manual":
+
+                if col == 2:
+                    return QBrush(QColor("#e9ecef"))
+
+            # ---------------------------------
+            # MODO PORCENTAJE
+            # meses deshabilitados
+            # ---------------------------------
+
+            if item.modo_costos == "porcentaje":
+
+                if 3 <= col <= 14:
+                    return QBrush(QColor("#e9ecef"))
+
+
+        if role == Qt.ForegroundRole:
+
+            # manual -> porcentaje apagado
+            if item.modo_costos == "manual":
+
+                if col == 2:
+                    return QBrush(QColor("#868e96"))
+
+            # porcentaje -> meses apagados
+            if item.modo_costos == "porcentaje":
+
+                if 3 <= col <= 14:
+                    return QBrush(QColor("#868e96"))
+
+
 
         # alineación
         if role == Qt.TextAlignmentRole:
@@ -226,8 +280,14 @@ class TablaCostosModel(TablaMensualModel):
             return Qt.ItemIsEnabled
 
         # meses
-        if item.modo_costos == "manual":
-            return Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsEditable
+
+        if self.COL_ENE <= col <= 14:
+
+            if item.modo_costos == "manual":
+                return Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsEditable
+
+            return Qt.ItemIsEnabled | Qt.ItemIsSelectable
+
 
         return Qt.ItemIsEnabled
 
@@ -256,12 +316,20 @@ class TablaCostosModel(TablaMensualModel):
             modo = str(value)
 
             if modo == "manual":
+                print("MODO MANUAL")
                 item.usar_costos_manual()
 
             else:
+                print("MODO PORCENTAJES")
                 item.usar_costos_porcentaje(item.porcentaje_costo)
 
-            self.layoutChanged.emit()
+            # self.layoutChanged.emit()
+
+            self.dataChanged.emit(
+                self.index(row, 0),
+                self.index(row, 15)
+            )
+
             return True
 
         # =====================================

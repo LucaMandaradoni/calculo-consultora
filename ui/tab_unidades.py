@@ -9,6 +9,7 @@ from secciones import SeccionParametrosEmpresa, SeccionAccionesUnidades
 from tabla_mensual import TablaMensualModel
 from tabla_costos import TablaCostosModel
 from selector_costo import ModoCostoDelegate
+from tabla_editable import TablaEditable
 
 class SeccionTablaMensual(QWidget):
     def __init__(self, titulo, model, descripcion = None):
@@ -31,9 +32,25 @@ class SeccionTablaMensual(QWidget):
             layout.addWidget(self.descripcion)
 
         # self.label = QLabel(f"<b>{titulo}</b>")
-        self.tabla = QTableView()
+        self.tabla = TablaEditable()
         self.model = model
         self.tabla.setModel(self.model)
+
+        self.tabla.setEditTriggers(
+            QAbstractItemView.DoubleClicked |
+            QAbstractItemView.EditKeyPressed |
+            QAbstractItemView.AnyKeyPressed
+        )
+
+        self.tabla.setSelectionMode(QAbstractItemView.ExtendedSelection)
+
+        self.tabla.setSelectionBehavior(QAbstractItemView.SelectItems)
+
+        self.tabla.setEditTriggers(
+            QAbstractItemView.DoubleClicked |
+            QAbstractItemView.EditKeyPressed |
+            QAbstractItemView.AnyKeyPressed
+        )
 
         # =====================================
         # Selector modo costos

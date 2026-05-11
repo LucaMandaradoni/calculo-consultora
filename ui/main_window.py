@@ -151,7 +151,7 @@ class MainWindow(QMainWindow):
     
 
     def actualizar_kpis(self):
-        print("refrescando kpis")
+        # print("refrescando kpis")
         empresa = self.selector_empresa.currentData()
 
         if empresa:

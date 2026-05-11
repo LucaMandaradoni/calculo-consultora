@@ -65,7 +65,7 @@ class TablaMensualModel(QAbstractTableModel):
                 return font
 
             if role == Qt.BackgroundRole:
-                return QBrush(QColor("#e9ecef"))  # gris suave tipo Excel
+                return QBrush(QColor("#e9ecef"))  
 
             return None
 
