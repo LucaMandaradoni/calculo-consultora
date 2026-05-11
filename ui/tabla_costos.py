@@ -316,11 +316,11 @@ class TablaCostosModel(TablaMensualModel):
             modo = str(value)
 
             if modo == "manual":
-                print("MODO MANUAL")
+                
                 item.usar_costos_manual()
 
             else:
-                print("MODO PORCENTAJES")
+                
                 item.usar_costos_porcentaje(item.porcentaje_costo)
 
             # self.layoutChanged.emit()

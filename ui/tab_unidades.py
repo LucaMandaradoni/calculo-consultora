@@ -201,10 +201,10 @@ class TabCargaDatos(QWidget):
 
 
         layout_principal.addWidget(tabs_tablas)
-        layout_principal.addStretch()
+        # layout_principal.addStretch()
 
 
-        layout_principal.addStretch() # Para empujar todo para rriba
+        # layout_principal.addStretch() # Para empujar todo para rriba
 
 
     def refrescar(self, empresa):

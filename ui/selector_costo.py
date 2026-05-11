@@ -20,15 +20,27 @@ class ModoCostoDelegate(QStyledItemDelegate):
     def createEditor(self, parent, option, index):
 
         combo = QComboBox(parent)
+        combo.setFrame(False)
 
         for texto, valor in self.OPCIONES:
             combo.addItem(texto, valor)
 
+
+        combo.currentIndexChanged.connect(
+            self.commitAndCloseEditor
+        )
+
         return combo
 
-    # =====================================
-    # CARGAR VALOR ACTUAL
-    # =====================================
+
+    def commitAndCloseEditor(self):
+
+        editor = self.sender()
+
+        self.commitData.emit(editor)
+
+        self.closeEditor.emit(editor)
+
 
     def setEditorData(self, editor, index):
 
