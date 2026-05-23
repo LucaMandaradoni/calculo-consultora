@@ -173,16 +173,27 @@ class TabCargaDatos(QWidget):
 
 
 
-        self.seccion_ventas = SeccionTablaMensual(
+        # self.seccion_ventas = SeccionTablaMensual(
+        #     titulo="Ventas del Año Pasado",
+        #     model=TablaMensualModel(
+        #         get_items_fn  = lambda emp: emp.unidades,
+        #         get_nombre_fn = lambda uni: uni.nombre,
+        #         get_valores_fn= lambda uni: uni.ventas_pasadas,
+        #         set_valor_fn  = lambda emp, uni, mes, val: self.controller.actualizar_valor_generico(emp, uni, "ventas_pasadas", mes, val),
+        #         nombre_columna_0="Unidad de Negocio",
+        #     ),
+        #     acciones = acciones_unidades
+        # )
+
+
+        self.seccion_ventas = self.crear_seccion_mensual(
             titulo="Ventas del Año Pasado",
-            model=TablaMensualModel(
-                get_items_fn  = lambda emp: emp.unidades,
-                get_nombre_fn = lambda uni: uni.nombre,
-                get_valores_fn= lambda uni: uni.ventas_pasadas,
-                set_valor_fn  = lambda emp, uni, mes, val: self.controller.actualizar_valor_generico(emp, uni, "ventas_pasadas", mes, val),
-                nombre_columna_0="Unidad de Negocio",
-            ),
-            acciones = acciones_unidades
+            items_fn=lambda emp: emp.unidades,
+            nombre_fn=lambda uni: uni.nombre,
+            valores_fn=lambda uni: uni.ventas_pasadas,
+            atributo_guardado="ventas_pasadas",
+            nombre_columna="Unidad de Negocio",
+            acciones=acciones_unidades
         )
 
         # COSTOS OPERATIVOS
@@ -226,44 +237,51 @@ class TabCargaDatos(QWidget):
 
 
 
-
-        self.seccion_gastos = SeccionTablaMensual(
+        self.seccion_gastos = self.crear_seccion_mensual(
             titulo="Gastos de la Estructura",
-            model=TablaMensualModel(
-                get_items_fn  = lambda emp: emp.cuentas_contables,
-                get_nombre_fn = lambda cta: cta.nombre,
-                get_valores_fn= lambda cta: cta.gastos_mes_a_mes, 
-                set_valor_fn  = lambda emp, cta, mes, val: self.controller.actualizar_valor_generico(emp, cta, "gastos_mes_a_mes", mes, val),
-                nombre_columna_0="Cuenta Contable",
-            ),
-            acciones = acciones_ctas
+            items_fn=lambda emp: emp.cuentas_contables,
+            nombre_fn=lambda cta: cta.nombre,
+            valores_fn=lambda cta: cta.gastos_mes_a_mes,
+            atributo_guardado="gastos_mes_a_mes",
+            nombre_columna="Cuenta Contable",
+            acciones=acciones_ctas
         )
 
 
-        # self.seccion_ventas_reales = SeccionTablaMensual(
+        # self.seccion_gastos = SeccionTablaMensual(
+        #     titulo="Gastos de la Estructura",
+        #     model=TablaMensualModel(
+        #         get_items_fn  = lambda emp: emp.cuentas_contables,
+        #         get_nombre_fn = lambda cta: cta.nombre,
+        #         get_valores_fn= lambda cta: cta.gastos_mes_a_mes, 
+        #         set_valor_fn  = lambda emp, cta, mes, val: self.controller.actualizar_valor_generico(emp, cta, "gastos_mes_a_mes", mes, val),
+        #         nombre_columna_0="Cuenta Contable",
+        #     ),
+        #     acciones = acciones_ctas
+        # )
 
+
+
+        # self.seccion_ventas_reales = SeccionTablaMensual(
         #     titulo="Ventas de este año",
         #     model=TablaMensualModel(
         #         get_items_fn  = lambda emp: emp.unidades,
         #         get_nombre_fn = lambda uni: uni.nombre,
-        #         get_valores_fn= lambda uni: uni.ventas_pasadas,
+        #         get_valores_fn= lambda uni: uni.ventas_reales,
         #         set_valor_fn  = lambda emp, uni, mes, val: self.controller.actualizar_valor_generico(emp, uni, "ventas_reales", mes, val),
         #         nombre_columna_0="Unidad de Negocio",
         #     ),
-        #     acciones = acciones_unidades
+        #     acciones = None
         # )
-
-        self.seccion_ventas_reales = SeccionTablaMensual(
+        self.seccion_ventas_reales = self.crear_seccion_mensual(
             titulo="Ventas de este año",
-            model=TablaMensualModel(
-                get_items_fn  = lambda emp: emp.unidades,
-                get_nombre_fn = lambda uni: uni.nombre,
-                get_valores_fn= lambda uni: uni.ventas_reales,
-                set_valor_fn  = lambda emp, uni, mes, val: self.controller.actualizar_valor_generico(emp, uni, "ventas_reales", mes, val),
-                nombre_columna_0="Unidad de Negocio",
-            ),
-            acciones = None
+            items_fn=lambda emp: emp.unidades,
+            nombre_fn=lambda uni: uni.nombre,
+            valores_fn=lambda uni: uni.ventas_reales,
+            atributo_guardado="ventas_reales",
+            nombre_columna="Unidad de Negocio"
         )
+
 
         layout_principal.addWidget(self.parametros)
         # layout_principal.addWidget(acciones_unidades)
@@ -287,6 +305,38 @@ class TabCargaDatos(QWidget):
 
 
         # layout_principal.addStretch() # Para empujar todo para rriba
+
+
+    def crear_seccion_mensual(
+        self,
+        titulo,
+        items_fn,
+        nombre_fn,
+        valores_fn,
+        atributo_guardado,
+        nombre_columna,
+        acciones=None,
+        descripcion=None
+    ):
+        return SeccionTablaMensual(
+            titulo=titulo,
+            descripcion=descripcion,
+            acciones=acciones,
+            model=TablaMensualModel(
+                get_items_fn=items_fn,
+                get_nombre_fn=nombre_fn,
+                get_valores_fn=valores_fn,
+                set_valor_fn=lambda emp, item, mes, val:
+                    self.controller.actualizar_valor_generico(
+                        emp,
+                        item,
+                        atributo_guardado,
+                        mes,
+                        val
+                    ),
+                nombre_columna_0=nombre_columna
+            )
+        )
 
 
     def refrescar(self, empresa):
