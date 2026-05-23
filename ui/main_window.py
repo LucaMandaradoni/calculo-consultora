@@ -75,7 +75,7 @@ class MainWindow(QMainWindow):
         self.label_venta_mensual = QLabel("Objetivo Mensual: " + str(ventas_mes_requeridas))
 
         total_facturado_anio_pasado = self.controller.obtener_total_facturado_ventas_pasadas(self.empresa_seleccionada.id)
-        self.label_total_anio_pasado = QLabel("Total facturado anio anterior: " + str(total_facturado_anio_pasado))
+        self.label_total_anio_pasado = QLabel("Total facturado año anterior: " + str(total_facturado_anio_pasado))
 
         kpi_main_layout = QVBoxLayout(self.header_kpi)        
         # self.lbl_empresa.setStyleSheet("font-size: 16px; font-weight: bold; color: #2c3e50;")
@@ -164,7 +164,7 @@ class MainWindow(QMainWindow):
             self.label_venta_mensual.setText(f"Objetivo Mensual: {ventas_mes_requeridas:,.2f}")
           
             total_facturado_anio_pasado = self.controller.obtener_total_facturado_ventas_pasadas(empresa.id)
-            self.label_total_anio_pasado.setText("Total facturado anio anterior: " + str(total_facturado_anio_pasado))
+            self.label_total_anio_pasado.setText("Total facturado año anterior: " + str(total_facturado_anio_pasado))
             
 
     def refrescar_modelos_completos(self):

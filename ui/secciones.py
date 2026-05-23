@@ -132,7 +132,7 @@ class SeccionParametrosEmpresa(QWidget):
         QMessageBox.information(
             self,
             "¿De donde sale este valor?",
-            "Se toma como referencia el gasto total del mes de noviembre del anio pasado"
+            "Se toma como referencia el gasto total del mes de noviembre del año pasado"
         )
 
 
