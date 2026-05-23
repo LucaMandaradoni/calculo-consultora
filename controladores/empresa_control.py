@@ -110,7 +110,7 @@ class EmpresaController(QObject):
         return [
             {"nombre": u.nombre,
              "ventas_pasadas":u.ventas_pasadas,
-             "costos": u.costos,
+             "costos": u.obtener_costos(),
              "ventas_reales": u.ventas_reales
             }
             for u in empresa.unidades

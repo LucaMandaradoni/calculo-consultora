@@ -10,18 +10,18 @@
                     "id": 47,
                     "nombre": "Lukins",
                     "ventas_pasadas": [
-                        12.0,
                         2.0,
-                        1231.0,
-                        0,
-                        1231.0,
+                        123.0,
+                        0.0,
+                        123.0,
+                        123.0,
                         123.0,
                         123.0,
                         12.0,
                         321.0,
                         123.0,
-                        123.0,
-                        231.0
+                        0.0,
+                        1.0
                     ],
                     "costos": [
                         1.0,
@@ -37,22 +37,24 @@
                         0,
                         0
                     ],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
                     "id": 50,
                     "nombre": "Codigo",
                     "ventas_pasadas": [
-                        1.0,
+                        2.0,
+                        0.0,
+                        312.0,
+                        1231.0,
                         123.0,
-                        0,
-                        123.0,
-                        123.0,
-                        123.0,
-                        123213.0,
-                        12312.0,
-                        1231323123.0,
                         123123.0,
+                        609192.0,
+                        0.0,
+                        0.0,
+                        0.0,
                         0,
                         1.0
                     ],
@@ -70,6 +72,8 @@
                         0,
                         0
                     ],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
@@ -103,6 +107,8 @@
                         0,
                         0
                     ],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
@@ -111,8 +117,8 @@
                     "ventas_pasadas": [
                         2.0,
                         1231.0,
-                        0,
-                        0.0,
+                        4.0,
+                        2.0,
                         321.0,
                         1232131.0,
                         1232131231.0,
@@ -136,48 +142,153 @@
                         0.0,
                         0.0
                     ],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
                     "id": 62,
                     "nombre": "asda",
-                    "ventas_pasadas": [],
-                    "costos": [],
+                    "ventas_pasadas": [
+                        2.0,
+                        0.0,
+                        0.0,
+                        123.0,
+                        321.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "costos": [
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
                     "id": 63,
                     "nombre": "aaa",
-                    "ventas_pasadas": [],
+                    "ventas_pasadas": [
+                        12.0,
+                        1.0,
+                        2.0,
+                        0.0,
+                        0.0,
+                        123.0,
+                        123.0,
+                        12.0,
+                        321.0,
+                        123.0,
+                        123.0,
+                        231.0
+                    ],
                     "costos": [],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
                     "id": 64,
                     "nombre": "skibidi",
-                    "ventas_pasadas": [],
+                    "ventas_pasadas": [
+                        2.0,
+                        123.0,
+                        0.0,
+                        123.0,
+                        123.0,
+                        123.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        1.0
+                    ],
                     "costos": [],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
                     "id": 65,
                     "nombre": "aa",
-                    "ventas_pasadas": [],
+                    "ventas_pasadas": [
+                        123.0,
+                        0.0,
+                        124.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        2.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
                     "costos": [],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
                     "id": 67,
                     "nombre": "aa",
-                    "ventas_pasadas": [],
+                    "ventas_pasadas": [
+                        2.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        321.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
                     "costos": [],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
                     "id": 68,
                     "nombre": "nigga",
-                    "ventas_pasadas": [],
+                    "ventas_pasadas": [
+                        2.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        321.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
                     "costos": [],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
@@ -185,6 +296,8 @@
                     "nombre": "Racismo",
                     "ventas_pasadas": [],
                     "costos": [],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
@@ -192,6 +305,8 @@
                     "nombre": "SOFIA PUTA",
                     "ventas_pasadas": [],
                     "costos": [],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 }
             ],
@@ -238,8 +353,8 @@
                     "nombre": "Zorras",
                     "gastos_mensuales": [
                         1231.0,
-                        0.0,
-                        0.0,
+                        70000.0,
+                        123.0,
                         0.0,
                         0.0,
                         0.0,
@@ -277,6 +392,8 @@
                         0
                     ],
                     "costos": [],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
@@ -310,6 +427,8 @@
                         0,
                         12.0
                     ],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
@@ -343,6 +462,8 @@
                         12.0,
                         0
                     ],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
@@ -363,6 +484,8 @@
                         0
                     ],
                     "costos": [],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
@@ -370,6 +493,8 @@
                     "nombre": "Heladeras",
                     "ventas_pasadas": [],
                     "costos": [],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 }
             ],
@@ -432,6 +557,8 @@
                         0.0,
                         0.0
                     ],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
@@ -452,6 +579,8 @@
                         29099343.0
                     ],
                     "costos": [],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
@@ -472,6 +601,8 @@
                         469662.72
                     ],
                     "costos": [],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 },
                 {
@@ -492,6 +623,30 @@
                         34125877.95
                     ],
                     "costos": [],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
+                    "ventas_reales": []
+                },
+                {
+                    "id": 76,
+                    "nombre": "ALFAJORES JORJITO",
+                    "ventas_pasadas": [
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "costos": [],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
                     "ventas_reales": []
                 }
             ],

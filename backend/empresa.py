@@ -129,7 +129,7 @@ class Empresa:
         venta_anual_objetivo = costo_anual + rent_bruta_anual_necesaria
         venta_mensual_objetivo = venta_anual_objetivo / 12
 
-        print("ME LLAMARON A PROYECTAR")
+        # print("ME LLAMARON A PROYECTAR")
 
         self.proyeccion["ventas_mensuales"] = [venta_mensual_objetivo]*12
         self.proyeccion["ventas_anuales"] = venta_anual_objetivo
