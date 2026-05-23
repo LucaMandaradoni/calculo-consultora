@@ -55,9 +55,7 @@ class SeccionTablaMensual(QWidget):
             QAbstractItemView.AnyKeyPressed
         )
 
-        # =====================================
-        # Selector modo costos
-        # =====================================
+        
 
         if isinstance(self.model, TablaCostosModel):
 
@@ -151,15 +149,6 @@ class TabCargaDatos(QWidget):
 
 
         self.parametros = SeccionParametrosEmpresa(self.controller)
-        # self.acciones = SeccionAccionesUnidades()
-
-        
-        # self.acciones.btn_crear_unidad.clicked.connect(self.crear_unidad_ui)
-        # self.acciones.btn_eliminar_unidad.clicked.connect(self.eliminar_unidad_ui)
-
-        # self.acciones.btn_crear_cuenta_contable.clicked.connect(self.crear_cuenta_contable_ui)
-        # self.acciones.btn_eliminar_cuenta_contable.clicked.connect(self.eliminar_cuenta_contable_ui)
-
 
         acciones_unidades = BarraAccionesTabla(
             "Crear Unidad",
@@ -172,6 +161,7 @@ class TabCargaDatos(QWidget):
 
         acciones_unidades.btn_crear.clicked.connect(self.crear_unidad_ui)
         acciones_unidades.btn_eliminar.clicked.connect(self.eliminar_unidad_ui)
+        
         acciones_ctas.btn_crear.clicked.connect(self.crear_cuenta_contable_ui)
         acciones_ctas.btn_eliminar.clicked.connect(self.eliminar_cuenta_contable_ui)
 
@@ -358,7 +348,7 @@ class TabCargaDatos(QWidget):
 
         if confirmacion == QMessageBox.Yes:
 
-            self.controller.eliminar_unidad(
+            self.controller.eliminar_cuenta_contable(
                 empresa.id,
                 cuenta.id
             )

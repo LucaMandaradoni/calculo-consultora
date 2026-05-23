@@ -354,9 +354,7 @@ class TablaCostosModel(TablaMensualModel):
 
             # return True
 
-        # =====================================
-        # PORCENTAJE
-        # =====================================
+        
 
         if col == 2:
 
@@ -381,9 +379,7 @@ class TablaCostosModel(TablaMensualModel):
             except:
                 return False
 
-        # =====================================
-        # MESES
-        # =====================================
+        
 
         if 3 <= col <= 14:
 
