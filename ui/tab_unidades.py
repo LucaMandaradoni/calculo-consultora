@@ -10,9 +10,11 @@ from tabla_mensual import TablaMensualModel
 from tabla_costos import TablaCostosModel
 from selector_costo import ModoCostoDelegate
 from tabla_editable import TablaEditable
+from acciones_tablas import BarraAccionesTabla
+
 
 class SeccionTablaMensual(QWidget):
-    def __init__(self, titulo, model, descripcion = None):
+    def __init__(self, titulo, model, descripcion = None, acciones = None):
 
 
         super().__init__()
@@ -44,7 +46,8 @@ class SeccionTablaMensual(QWidget):
 
         self.tabla.setSelectionMode(QAbstractItemView.ExtendedSelection)
 
-        self.tabla.setSelectionBehavior(QAbstractItemView.SelectItems)
+        # self.tabla.setSelectionBehavior(QAbstractItemView.SelectItems)
+        self.tabla.setSelectionBehavior(QAbstractItemView.SelectRows)
 
         self.tabla.setEditTriggers(
             QAbstractItemView.DoubleClicked |
@@ -108,7 +111,9 @@ class SeccionTablaMensual(QWidget):
 
         layout.addWidget(self.tabla)
 
-        
+        if acciones:
+            self.acciones = acciones
+            layout.addWidget(self.acciones)
 
     def refrescar(self, empresa):
         self.model.actualizar_datos(empresa)
@@ -123,6 +128,21 @@ class SeccionTablaMensual(QWidget):
 
 
 
+    def obtener_item_seleccionado(self):
+
+        indexes = self.tabla.selectionModel().selectedRows()
+
+        if not indexes:
+            return None
+
+        row = indexes[0].row()
+
+        if self.model.es_fila_total(row):
+            return None
+
+        return self.model.items[row]
+
+
 class TabCargaDatos(QWidget):
     def __init__(self, controller):
         super().__init__()
@@ -131,16 +151,34 @@ class TabCargaDatos(QWidget):
 
 
         self.parametros = SeccionParametrosEmpresa(self.controller)
-        self.acciones = SeccionAccionesUnidades()
+        # self.acciones = SeccionAccionesUnidades()
 
         
-        self.acciones.btn_crear_unidad.clicked.connect(self.crear_unidad_ui)
-        # self.acciones.btn_eliminar.clicked.connect(self.eliminar_unidad_ui) TODO
-        self.acciones.btn_crear_cuenta_contable.clicked.connect(self.crear_cuenta_contable_ui)
+        # self.acciones.btn_crear_unidad.clicked.connect(self.crear_unidad_ui)
+        # self.acciones.btn_eliminar_unidad.clicked.connect(self.eliminar_unidad_ui)
+
+        # self.acciones.btn_crear_cuenta_contable.clicked.connect(self.crear_cuenta_contable_ui)
+        # self.acciones.btn_eliminar_cuenta_contable.clicked.connect(self.eliminar_cuenta_contable_ui)
 
 
+        acciones_unidades = BarraAccionesTabla(
+            "Crear Unidad",
+            "Eliminar Unidad"
+        )
+        acciones_ctas = BarraAccionesTabla(
+            "Crear Cuenta",
+            "Eliminar Cuenta"
+        )
+
+        acciones_unidades.btn_crear.clicked.connect(self.crear_unidad_ui)
+        acciones_unidades.btn_eliminar.clicked.connect(self.eliminar_unidad_ui)
+        acciones_ctas.btn_crear.clicked.connect(self.crear_cuenta_contable_ui)
+        acciones_ctas.btn_eliminar.clicked.connect(self.eliminar_cuenta_contable_ui)
 
         # VENTAS PASADAS
+
+
+
         self.seccion_ventas = SeccionTablaMensual(
             titulo="Ventas del Año Pasado",
             model=TablaMensualModel(
@@ -148,8 +186,9 @@ class TabCargaDatos(QWidget):
                 get_nombre_fn = lambda uni: uni.nombre,
                 get_valores_fn= lambda uni: uni.ventas_pasadas,
                 set_valor_fn  = lambda emp, uni, mes, val: self.controller.actualizar_valor_generico(emp, uni, "ventas_pasadas", mes, val),
-                nombre_columna_0="Unidad de Negocio"
-            )
+                nombre_columna_0="Unidad de Negocio",
+            ),
+            acciones = acciones_unidades
         )
 
         # COSTOS OPERATIVOS
@@ -190,6 +229,10 @@ class TabCargaDatos(QWidget):
         )
 
         # GASTOS ESTRUCTURA (Cuentas contables)
+
+
+
+
         self.seccion_gastos = SeccionTablaMensual(
             titulo="Gastos de la Estructura",
             model=TablaMensualModel(
@@ -197,11 +240,13 @@ class TabCargaDatos(QWidget):
                 get_nombre_fn = lambda cta: cta.nombre,
                 get_valores_fn= lambda cta: cta.gastos_mes_a_mes, 
                 set_valor_fn  = lambda emp, cta, mes, val: self.controller.actualizar_valor_generico(emp, cta, "gastos_mes_a_mes", mes, val),
-                nombre_columna_0="Cuenta Contable"
-            )
+                nombre_columna_0="Cuenta Contable",
+            ),
+            acciones = acciones_ctas
         )
         layout_principal.addWidget(self.parametros)
-        layout_principal.addWidget(self.acciones)
+        layout_principal.addWidget(acciones_ctas)
+        layout_principal.addWidget(acciones_unidades)
         
         # layout_principal.addWidget(self.seccion_ventas)
         # layout_principal.addWidget(self.seccion_costos)
@@ -256,6 +301,67 @@ class TabCargaDatos(QWidget):
         if ok and nombre:
             self.controller.crear_cuenta_contable(empresa_actual.id, nombre, [])
 
+
+    def eliminar_unidad_ui(self):
+
+        empresa = self.obtener_empresa_actual()
+
+        if not empresa:
+            return
+
+        unidad = self.seccion_ventas.obtener_item_seleccionado()
+
+        if not unidad:
+            QMessageBox.warning(
+                self,
+                "Eliminar unidad",
+                "Seleccione una unidad."
+            )
+            return
+
+        confirmacion = QMessageBox.question(
+            self,
+            "Confirmar eliminación",
+            f"¿Eliminar '{unidad.nombre}'?"
+        )
+
+        if confirmacion == QMessageBox.Yes:
+
+            self.controller.eliminar_unidad(
+                empresa.id,
+                unidad.id
+            )
+
+    def eliminar_cuenta_contable_ui(self):
+
+        empresa = self.obtener_empresa_actual()
+
+        if not empresa:
+            return
+
+        # unidad = self.seccion_ventas.obtener_item_seleccionado()
+        cuenta = self.seccion_gastos.obtener_item_seleccionado()
+
+        if not cuenta:
+            QMessageBox.warning(
+                self,
+                "Eliminar cuenta",
+                "Seleccione una cuenta."
+            )
+            return
+
+        confirmacion = QMessageBox.question(
+            self,
+            "Confirmar eliminación",
+            f"¿Eliminar '{cuenta.nombre}'?"
+        )
+
+        if confirmacion == QMessageBox.Yes:
+
+            self.controller.eliminar_unidad(
+                empresa.id,
+                cuenta.id
+            )
 
 
     def obtener_empresa_actual(self):

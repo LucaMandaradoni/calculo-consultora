@@ -137,9 +137,9 @@ class MainWindow(QMainWindow):
             # TO DO solo actualizar selector
     
         self.boton_crear_empresa.clicked.connect(self.crear_empresa_ui)
-
-
         self.boton_eliminar_empresa.clicked.connect(self.eliminar_empresa_ui)
+
+
 
 
         # self.controller.data_changed.connect(self.refrescar_ui)
@@ -147,6 +147,8 @@ class MainWindow(QMainWindow):
         self.controller.estructura_empresa_cambiada.connect(self.refrescar_ui)
 
         self.controller.valor_unidades_cambiado.connect(self.actualizar_kpis)
+
+
 
     
 

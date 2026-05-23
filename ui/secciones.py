@@ -143,13 +143,15 @@ class SeccionAccionesUnidades(QWidget):
         layout = QHBoxLayout(self)
 
         self.btn_crear_unidad = QPushButton("+ Crear Unidad")
-        self.btn_eliminar = QPushButton("- Eliminar Unidad")
+        self.btn_eliminar_unidad = QPushButton("- Eliminar Unidad")
 
         self.btn_crear_cuenta_contable = QPushButton("+ Crear Cuenta contable")
+        self.btn_eliminar_cuenta_contable = QPushButton("- Eliminar Cuenta contable")
 
         layout.addWidget(self.btn_crear_unidad)
-        layout.addWidget(self.btn_eliminar)
+        layout.addWidget(self.btn_eliminar_unidad)
 
         layout.addWidget(self.btn_crear_cuenta_contable)
+        layout.addWidget(self.btn_eliminar_cuenta_contable)
 
         layout.addStretch()
