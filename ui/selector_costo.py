@@ -13,10 +13,6 @@ class ModoCostoDelegate(QStyledItemDelegate):
         ("% sobre ventas", "porcentaje")
     ]
 
-    # =====================================
-    # CREAR EDITOR
-    # =====================================
-
     def createEditor(self, parent, option, index):
 
         combo = QComboBox(parent)
@@ -26,21 +22,24 @@ class ModoCostoDelegate(QStyledItemDelegate):
             combo.addItem(texto, valor)
 
 
-        combo.currentIndexChanged.connect(
-            self.commitAndCloseEditor
+        # combo.currentIndexChanged.connect(
+        #     self.commitAndCloseEditor
+        # )
+        combo.activated.connect(
+            self.commitEditor
         )
 
         return combo
 
 
-    def commitAndCloseEditor(self):
+    def commitEditor(self):
 
         editor = self.sender()
 
         self.commitData.emit(editor)
 
-        self.closeEditor.emit(editor)
-
+        # self.closeEditor.emit(editor)
+ 
 
     def setEditorData(self, editor, index):
 

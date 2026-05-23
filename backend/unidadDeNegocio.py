@@ -5,6 +5,7 @@ class UnidadDeNegocio:
         self.ventas_pasadas = data.get("ventas_pasadas", [0]*12)
 
         self.costos = data.get("costos", [0]*12)
+
         self.modo_costos = data.get("modo_costos", "manual")
         self.porcentaje_costo = data.get("porcentaje_costo", 0)
 
@@ -12,15 +13,19 @@ class UnidadDeNegocio:
         self.ventas_reales = data.get("ventas_reales", [0]*12)
 
 
+
     def to_dict(self):
         return {
             "id": self.id,
             "nombre": self.nombre,
             "ventas_pasadas": self.ventas_pasadas,
+            
             "costos": self.costos,
             "modo_costos": self.modo_costos,
             "porcentaje_costo": self.porcentaje_costo,
+            
             "ventas_reales": self.ventas_reales
+            
         }
 
 

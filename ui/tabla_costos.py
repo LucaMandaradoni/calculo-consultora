@@ -7,6 +7,18 @@ from selector_costo import ModoCostoDelegate
 
 class TablaCostosModel(TablaMensualModel):
 
+    def __init__(
+        self,
+        *args,
+        set_modo_fn=None,
+        set_porcentaje_fn=None,
+        **kwargs
+    ):
+        super().__init__(*args, **kwargs)
+
+        self.set_modo_fn = set_modo_fn
+        self.set_porcentaje_fn = set_porcentaje_fn
+
     COL_NOMBRE = 0
     COL_MODO = 1
     COL_PORCENTAJE = 2
@@ -237,9 +249,8 @@ class TablaCostosModel(TablaMensualModel):
 
         return None
 
-    # =====================================================
-    # FLAGS
-    # =====================================================
+
+
     def valores_normalizados(self, item):
         valores = self.get_valores(item)
 
@@ -291,9 +302,6 @@ class TablaCostosModel(TablaMensualModel):
 
         return Qt.ItemIsEnabled
 
-    # =====================================================
-    # SET DATA
-    # =====================================================
 
     def setData(self, index, value, role):
 
@@ -305,32 +313,46 @@ class TablaCostosModel(TablaMensualModel):
 
         item = self.items[row]
 
-        # =====================================
-        # CAMBIO MODO
-        # =====================================
 
         if col == self.COL_MODO:
 
-            texto = str(value).lower()
 
-            modo = str(value)
+            # if value == "manual":
+            #     item.usar_costos_manual()
 
-            if modo == "manual":
-                
-                item.usar_costos_manual()
+            # elif value == "porcentaje":
+            #     item.usar_costos_porcentaje(item.porcentaje_costo)
 
-            else:
-                
-                item.usar_costos_porcentaje(item.porcentaje_costo)
-
-            # self.layoutChanged.emit()
-
-            self.dataChanged.emit(
-                self.index(row, 0),
-                self.index(row, 15)
+            self.set_modo_fn(
+                self.empresa,
+                item,
+                value
             )
 
+            self.dataChanged.emit(index, index)
+
+
             return True
+            # texto = str(value).lower()
+
+            # modo = str(value)
+
+            # if modo == "manual":
+                
+            #     item.usar_costos_manual()
+
+            # else:
+                
+            #     item.usar_costos_porcentaje(item.porcentaje_costo)
+
+            # # self.layoutChanged.emit()
+
+            # self.dataChanged.emit(
+            #     self.index(row, 0),
+            #     self.index(row, 15)
+            # )
+
+            # return True
 
         # =====================================
         # PORCENTAJE
@@ -341,7 +363,13 @@ class TablaCostosModel(TablaMensualModel):
             try:
                 porcentaje = float(value)
 
-                item.porcentaje_costo = porcentaje
+                # item.porcentaje_costo = porcentaje
+
+                self.set_porcentaje_fn(
+                    self.empresa,
+                    item,
+                    porcentaje
+                )
 
                 self.dataChanged.emit(
                     self.index(row, 2),

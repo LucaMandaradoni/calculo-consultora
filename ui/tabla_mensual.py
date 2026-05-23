@@ -35,9 +35,7 @@ class TablaMensualModel(QAbstractTableModel):
         row = index.row()
         col = index.column()
 
-        # =========================
-        # FILA DE TOTALES
-        # =========================
+        
         if self.es_fila_total(row):
 
             if role == Qt.DisplayRole:
@@ -69,9 +67,7 @@ class TablaMensualModel(QAbstractTableModel):
 
             return None
 
-        # =========================
-        # FILAS NORMALES
-        # =========================
+        
 
         item = self.items[row]
 
@@ -117,7 +113,6 @@ class TablaMensualModel(QAbstractTableModel):
                 item = self.items[index.row()]
                 mes_idx = index.column() - 1
                 
-                # Llamamos a la función genérica del controlador
                 if self.set_valor(self.empresa, item, mes_idx, nuevo_valor):
                     self.dataChanged.emit(index, index, [Qt.DisplayRole])
 

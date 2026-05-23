@@ -121,6 +121,8 @@ class SeccionTablaMensual(QWidget):
 
                 self.tabla.openPersistentEditor(index)
 
+
+
 class TabCargaDatos(QWidget):
     def __init__(self, controller):
         super().__init__()
@@ -170,6 +172,19 @@ class TabCargaDatos(QWidget):
                         mes,
                         val
                     ),
+                set_modo_fn = lambda emp, uni, modo:
+                    self.controller.actualizar_modo_costos(
+                        emp,
+                        uni,
+                        modo
+                    ),
+
+                set_porcentaje_fn = lambda emp, uni, porcentaje:
+                    self.controller.actualizar_porcentaje_costo(
+                        emp,
+                        uni,
+                        porcentaje
+                    ),
                 nombre_columna_0="Unidad de Negocio"
             )
         )
@@ -195,7 +210,7 @@ class TabCargaDatos(QWidget):
         # Cada tabla tiene una pequenia tab propia        
         tabs_tablas = QTabWidget()
 
-        tabs_tablas.addTab(self.seccion_ventas, "Ventas del anio pasado")
+        tabs_tablas.addTab(self.seccion_ventas, "Ventas del año pasado")
         tabs_tablas.addTab(self.seccion_costos, "Costos por unidad")
         tabs_tablas.addTab(self.seccion_gastos, "Gastos estructura")
 

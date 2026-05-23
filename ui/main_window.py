@@ -131,12 +131,12 @@ class MainWindow(QMainWindow):
 
 
     def conectar_signals(self):
-        # self.selector_empresa.currentIndexChanged.connect(self.cambio_empresa_seleccionada)
+
+        
         self.selector_empresa.currentIndexChanged.connect(self.refrescar_ui)
             # TO DO solo actualizar selector
     
         self.boton_crear_empresa.clicked.connect(self.crear_empresa_ui)
-        # self.boton_crear_unidad.clicked.connect(self.crear_unidad_ui)
 
 
         self.boton_eliminar_empresa.clicked.connect(self.eliminar_empresa_ui)

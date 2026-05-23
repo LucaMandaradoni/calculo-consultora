@@ -242,3 +242,27 @@ class EmpresaController(QObject):
         except Exception as e:
             print(f"Error al actualizar: {e}")
             return False
+
+    def actualizar_modo_costos(self, empresa, unidad, modo):
+
+        if modo == "manual":
+            unidad.usar_costos_manual()
+
+        else:
+            unidad.usar_costos_porcentaje(
+                unidad.porcentaje_costo
+            )
+
+        self.gestor.guardar_estado()
+
+
+    def actualizar_porcentaje_costo(
+        self,
+        empresa,
+        unidad,
+        porcentaje
+    ):
+
+        unidad.porcentaje_costo = porcentaje
+
+        self.gestor.guardar_estado()
