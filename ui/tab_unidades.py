@@ -54,7 +54,7 @@ class SeccionTablaMensual(QWidget):
             QAbstractItemView.EditKeyPressed |
             QAbstractItemView.AnyKeyPressed
         )
-
+        
         
 
         if isinstance(self.model, TablaCostosModel):
@@ -103,6 +103,7 @@ class SeccionTablaMensual(QWidget):
 
 
         layout.addWidget(self.label)
+        
 
         if descripcion:
             layout.addWidget(self.descripcion)
@@ -112,6 +113,7 @@ class SeccionTablaMensual(QWidget):
         if acciones:
             self.acciones = acciones
             layout.addWidget(self.acciones)
+            
 
     def refrescar(self, empresa):
         self.model.actualizar_datos(empresa)
@@ -235,8 +237,8 @@ class TabCargaDatos(QWidget):
             acciones = acciones_ctas
         )
         layout_principal.addWidget(self.parametros)
-        layout_principal.addWidget(acciones_ctas)
-        layout_principal.addWidget(acciones_unidades)
+        # layout_principal.addWidget(acciones_unidades)
+        # layout_principal.addWidget(acciones_ctas)
         
         # layout_principal.addWidget(self.seccion_ventas)
         # layout_principal.addWidget(self.seccion_costos)
