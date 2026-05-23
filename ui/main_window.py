@@ -109,8 +109,6 @@ class MainWindow(QMainWindow):
 
 
         
-
-
         self.layout_principal.addWidget(self.tabs)
 
 

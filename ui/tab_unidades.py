@@ -13,6 +13,8 @@ from tabla_editable import TablaEditable
 from acciones_tablas import BarraAccionesTabla
 
 
+
+
 class SeccionTablaMensual(QWidget):
     def __init__(self, titulo, model, descripcion = None, acciones = None):
 
@@ -236,6 +238,33 @@ class TabCargaDatos(QWidget):
             ),
             acciones = acciones_ctas
         )
+
+
+        # self.seccion_ventas_reales = SeccionTablaMensual(
+
+        #     titulo="Ventas de este año",
+        #     model=TablaMensualModel(
+        #         get_items_fn  = lambda emp: emp.unidades,
+        #         get_nombre_fn = lambda uni: uni.nombre,
+        #         get_valores_fn= lambda uni: uni.ventas_pasadas,
+        #         set_valor_fn  = lambda emp, uni, mes, val: self.controller.actualizar_valor_generico(emp, uni, "ventas_reales", mes, val),
+        #         nombre_columna_0="Unidad de Negocio",
+        #     ),
+        #     acciones = acciones_unidades
+        # )
+
+        self.seccion_ventas_reales = SeccionTablaMensual(
+            titulo="Ventas de este año",
+            model=TablaMensualModel(
+                get_items_fn  = lambda emp: emp.unidades,
+                get_nombre_fn = lambda uni: uni.nombre,
+                get_valores_fn= lambda uni: uni.ventas_reales,
+                set_valor_fn  = lambda emp, uni, mes, val: self.controller.actualizar_valor_generico(emp, uni, "ventas_reales", mes, val),
+                nombre_columna_0="Unidad de Negocio",
+            ),
+            acciones = None
+        )
+
         layout_principal.addWidget(self.parametros)
         # layout_principal.addWidget(acciones_unidades)
         # layout_principal.addWidget(acciones_ctas)
@@ -250,6 +279,7 @@ class TabCargaDatos(QWidget):
         tabs_tablas.addTab(self.seccion_ventas, "Ventas del año pasado")
         tabs_tablas.addTab(self.seccion_costos, "Costos por unidad")
         tabs_tablas.addTab(self.seccion_gastos, "Gastos estructura")
+        tabs_tablas.addTab(self.seccion_ventas_reales, "Presupuesto financiero")
 
 
         layout_principal.addWidget(tabs_tablas)
@@ -266,6 +296,7 @@ class TabCargaDatos(QWidget):
         self.seccion_ventas.refrescar(empresa)
         self.seccion_costos.refrescar(empresa)
         self.seccion_gastos.refrescar(empresa)
+        self.seccion_ventas_reales.refrescar(empresa)
 
 
     def crear_unidad_ui(self):
