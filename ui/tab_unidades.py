@@ -294,71 +294,61 @@ class TabCargaDatos(QWidget):
             self.controller.crear_cuenta_contable(empresa_actual.id, nombre, [])
 
 
-    def eliminar_unidad_ui(self):
 
+
+
+    def eliminar_item_ui(self, seccion, tipo_item, atributo_empresa, titulo_warning, titulo_confirmacion):
         empresa = self.obtener_empresa_actual()
-
         if not empresa:
             return
+        
+        item = seccion.obtener_item_seleccionado()
 
-        unidad = self.seccion_ventas.obtener_item_seleccionado()
-
-        if not unidad:
+        if not item:
             QMessageBox.warning(
                 self,
-                "Eliminar unidad",
-                "Seleccione una unidad."
+                titulo_warning,
+                "Seleccione un/a {tipo_item}."
             )
             return
 
-        confirmacion = QMessageBox.question(
+
+        if self.confirmar_eliminacion(titulo_confirmacion, item.nombre):
+            self.controller.eliminar_de_empresa(empresa.id, atributo_empresa, item.id)    
+
+
+
+    def confirmar_eliminacion(self, titulo, nombre):
+        return QMessageBox.question(
             self,
-            "Confirmar eliminación",
-            f"¿Eliminar '{unidad.nombre}'?"
-        )
+            titulo,
+            f"¿Eliminar '{nombre}'?"
+        ) == QMessageBox.Yes
 
-        if confirmacion == QMessageBox.Yes:
 
-            self.controller.eliminar_unidad(
-                empresa.id,
-                unidad.id
-            )
+    def eliminar_unidad_ui(self):
+        self.eliminar_item_ui(seccion = self.seccion_ventas,
+                              tipo_item = "unidad",
+                              atributo_empresa = "unidades",
+                              titulo_warning = "Eliminar unidad",
+                              titulo_confirmacion = "Confirmar eliminacion"
+                              )
+
+
 
     def eliminar_cuenta_contable_ui(self):
-
-        empresa = self.obtener_empresa_actual()
-
-        if not empresa:
-            return
-
-        # unidad = self.seccion_ventas.obtener_item_seleccionado()
-        cuenta = self.seccion_gastos.obtener_item_seleccionado()
-
-        if not cuenta:
-            QMessageBox.warning(
-                self,
-                "Eliminar cuenta",
-                "Seleccione una cuenta."
-            )
-            return
-
-        confirmacion = QMessageBox.question(
-            self,
-            "Confirmar eliminación",
-            f"¿Eliminar '{cuenta.nombre}'?"
+        self.eliminar_item_ui(
+            seccion=self.seccion_gastos,
+            tipo_item="cuenta",
+            atributo_empresa="cuentas_contables",
+            titulo_warning="Eliminar cuenta",
+            titulo_confirmacion="Confirmar eliminación"
         )
-
-        if confirmacion == QMessageBox.Yes:
-
-            self.controller.eliminar_cuenta_contable(
-                empresa.id,
-                cuenta.id
-            )
 
 
     def obtener_empresa_actual(self):
         return self.empresa
-        # return getattr(self, "empresa", None)
+
 
 
 
