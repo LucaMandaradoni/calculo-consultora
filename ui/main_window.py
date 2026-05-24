@@ -70,17 +70,21 @@ class MainWindow(QMainWindow):
             
         ventas_anual_requeridas = self.controller.obtener_ventas_anuales_proyectadas(self.empresa_seleccionada)
         self.label_venta_anual = QLabel("Objetivo Anual: " + str(ventas_anual_requeridas))
+        self.label_venta_anual.setStyleSheet("font-size: 12px; font-weight: bold; color: #2c3e50;")
 
         ventas_mes_requeridas = self.controller.obtener_ventas_mensuales_proyectadas(self.empresa_seleccionada)
         self.label_venta_mensual = QLabel("Objetivo Mensual: " + str(ventas_mes_requeridas))
+        self.label_venta_mensual.setStyleSheet("font-size: 12px; font-weight: bold; color: #2c3e50;")
 
         total_facturado_anio_pasado = self.controller.obtener_total_facturado_ventas_pasadas(self.empresa_seleccionada.id)
         self.label_total_anio_pasado = QLabel("Total facturado año anterior: " + str(total_facturado_anio_pasado))
+        self.label_total_anio_pasado.setStyleSheet("font-size: 12px; font-weight: bold; color: #2c3e50;")
 
         kpi_main_layout = QVBoxLayout(self.header_kpi)        
         # self.lbl_empresa.setStyleSheet("font-size: 16px; font-weight: bold; color: #2c3e50;")
         # kpi_main_layout.addWidget(self.lbl_empresa)
 
+        
         metas_layout.addWidget(self.titulo_proyeccion)
         metas_layout.addWidget(self.label_venta_anual)
         metas_layout.addWidget(self.label_venta_mensual)
