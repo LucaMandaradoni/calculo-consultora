@@ -11,7 +11,7 @@ class UnidadDeNegocio:
 
 
         self.ventas_reales = data.get("ventas_reales", [0]*12)
-
+        self.crecimiento = data.get("crecimiento", 0)
 
 
     def to_dict(self):
@@ -25,7 +25,7 @@ class UnidadDeNegocio:
             "porcentaje_costo": self.porcentaje_costo,
             
             "ventas_reales": self.ventas_reales
-            
+            "crecimiento": self.crecimiento
         }
 
 
