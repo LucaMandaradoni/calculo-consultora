@@ -162,10 +162,10 @@ class Empresa:
 
         inflacion_rubro = self.calcular_inflacion_del_rubro()
 
-        if inflacion_rubro > 1:
+        if inflacion_rubro >= 1:
            inflacion_rubro = inflacion_rubro/100
 
-        if crecimiento > 1:
+        if crecimiento >= 1:
             crecimiento = crecimiento/100
             # print("crecimiento ", crecimiento)
 
