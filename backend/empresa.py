@@ -175,7 +175,7 @@ class Empresa:
             venta_inflada_rubro = ventas_pasadas[i] * (1 + inflacion_rubro)
             inflacion_del_mes = inflaciones_mes_a_mes[i]
         
-            if inflacion_del_mes > 1:
+            if inflacion_del_mes >= 1:
                 inflacion_del_mes = inflacion_del_mes/100
         
             venta_con_inflaciones_aplicadas = venta_inflada_rubro * (1 + inflacion_del_mes)
