@@ -18,6 +18,7 @@ class Empresa:
         # self.gasto_mensual = data["gasto_mensual"]        
         # self.dolar_blue = data["dolar_blue"]
         # self.inflacion_del_rubro = data["inflacion_del_rubro"]
+        
 
 
 
@@ -91,14 +92,29 @@ class Empresa:
 
 # -------- ELIMINACIONES --------
 
-    def eliminar_unidad(self, id_unidad):
-        self.unidades = [u for u in self.unidades if u.id != id_unidad]
+    def eliminar_de_coleccion(self, nombre_coleccion, id_item):
 
-    def eliminar_rubro(self, id_rubro):
-        self.rubros = [r for r in self.rubros if r.id != id_rubro]
+        coleccion = getattr(self, nombre_coleccion, None)
 
-    def eliminar_cuenta_contable(self, id_cuenta):
-        self.cuentas_contables = [c for c in self.cuentas_contables if c.id != id_cuenta]
+        if coleccion is None:
+            return False
+
+        cantidad_original = len(coleccion)
+
+        coleccion[:] = [item for item in coleccion
+                        if item.id != id_item]
+    
+        return len(coleccion) < cantidad_original
+
+
+    # def eliminar_unidad(self, id_unidad):
+    #     self.unidades = [u for u in self.unidades if u.id != id_unidad]
+
+    # def eliminar_rubro(self, id_rubro):
+    #     self.rubros = [r for r in self.rubros if r.id != id_rubro]
+
+    # def eliminar_cuenta_contable(self, id_cuenta):
+    #     self.cuentas_contables = [c for c in self.cuentas_contables if c.id != id_cuenta]
 
 # -------- LOGICA DE NEGOCIO --------
 
@@ -141,20 +157,22 @@ class Empresa:
 
     def calcular_venta_proyectada_mes_por_mes(self, unidad, inflaciones_mes_a_mes, crecimiento):
         
-        ventas_pasadas = unidad.ventasPasadas()
+        ventas_pasadas = unidad.ventas_pasadas or [0] * 12
         ventas_proyectadas = []
 
-        if self.inflacion_del_rubro > 1:
-            self.inflacion_del_rubro = self.inflacion_del_rubro/100
+        inflacion_rubro = self.calcular_inflacion_del_rubro()
+
+        if inflacion_rubro > 1:
+           inflacion_rubro = inflacion_rubro/100
 
         if crecimiento > 1:
             crecimiento = crecimiento/100
-            print("crecimiento ", crecimiento)
+            # print("crecimiento ", crecimiento)
 
-        factor_acumulado = 1 + self.inflacion_del_rubro
+        factor_acumulado = 1 + inflacion_rubro
 
         for i in range(12):
-            venta_inflada_rubro = ventas_pasadas[i] * (1 + self.inflacion_del_rubro)
+            venta_inflada_rubro = ventas_pasadas[i] * (1 + inflacion_rubro)
             inflacion_del_mes = inflaciones_mes_a_mes[i]
         
             if inflacion_del_mes > 1:

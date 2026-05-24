@@ -24,7 +24,7 @@ class UnidadDeNegocio:
             "modo_costos": self.modo_costos,
             "porcentaje_costo": self.porcentaje_costo,
             
-            "ventas_reales": self.ventas_reales
+            "ventas_reales": self.ventas_reales,
             "crecimiento": self.crecimiento
         }
 

@@ -25,14 +25,6 @@ class GestorEmpresas:
     def obtener_todo_el_json(self):
         return leer_json()
 
-    # def guardar_todo_el_json(self):
-        
-    #     data_para_guardar = {
-    #         "empresas": [e.to_dict() for e in self.empresas]
-    #     }
-
-    #     guardar_json(data_para_guardar)
-
 
 # -------- CREAR OBJETOS DEL JSON --------
 
@@ -198,29 +190,20 @@ class GestorEmpresas:
         self.empresas = [e for e in self.empresas if e.id != id_empresa]
         self.guardar_estado()
 
-    def eliminar_unidad(self, id_empresa, id_unidad):
-        empresa = self.buscar_empresa(id_empresa)
-        if empresa:
-            empresa.eliminar_unidad(id_unidad)
-            self.guardar_estado()
 
-    def eliminar_rubro(self, id_empresa, id_rubro):
+    def eliminar_item_de_empresa(self, id_empresa, coleccion, id_item):
+        
         empresa = self.buscar_empresa(id_empresa)
-        if empresa:
-            empresa.eliminar_rubro(id_rubro)
-            self.guardar_estado()
 
-    def eliminar_cuenta_contable(self, id_empresa, id_cuenta):
-        empresa = self.buscar_empresa(id_empresa)
         if empresa:
-            empresa.eliminar_cuenta_contable(id_cuenta)
-            self.guardar_estado()
 
-    def eliminar_elemento(self, id_rubro, id_elemento):
-        rubro = self.buscar_rubro(id_rubro)
-        if rubro:
-            rubro.eliminar_elemento(id_elemento)
-            self.guardar_estado()
+            eliminado = empresa.eliminar_de_coleccion(coleccion, id_item)
+            # empresa.eliminar_item(queItem, id_item)
+            
+            if eliminado:
+                self.guardar_estado()
+            return eliminado
+
 
 
     def guardar_estado(self):
@@ -241,3 +224,7 @@ class GestorEmpresas:
         return len(empresa.unidades)
 
 
+
+    def obtener_venta_proyectada(self, id_empresa, unidad, inflaciones_mes_a_mes, crecimiento):
+        empresa = self.buscar_empresa(id_empresa)
+        return empresa.calcular_venta_proyectada_mes_por_mes(unidad, inflaciones_mes_a_mes, crecimiento)

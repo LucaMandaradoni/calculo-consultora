@@ -155,26 +155,25 @@ class EmpresaController(QObject):
 
 
     # ELIMINACIONES
+
     def eliminar_empresa(self, id):
         self.gestor.eliminar_empresa(id)
+
+    def eliminar_de_empresa(self, id_empresa, coleccion, id_item):
+        self.gestor.eliminar_item_de_empresa(id_empresa, coleccion, id_item)
+        self.estructura_empresa_cambiada.emit()
+
+    # def eliminar_unidad(self, id_empresa, id_unidad):
+    #     self.gestor.eliminar_unidad(id_empresa, id_unidad)
+    #     self.estructura_empresa_cambiada.emit()
         
+
+    # def eliminar_cuenta_contable(self, id_empresa, id_cuenta):
+    #     self.gestor.eliminar_cuenta_contable(id_empresa, id_cuenta)
+    #     self.estructura_empresa_cambiada.emit()
 
     # INTERACCIONES CON UI
 
-    # def actualizar_valor_unidad(self, empresa, fila, campo, mes, valor):
-    #     unidades = self.obtener_datos_unidades_para_tablas_de_empresa(empresa)
-
-    #     unidad = unidades[fila]
-
-    #     valores = unidad[campo]
-    #     valores += [0] * (12 - len(valores))
-
-    #     valores[mes] = valor
-    #     unidad[campo] = valores
-
-    #     self.data_changed.emit()
-
-    #     self.gestor.guardar_estado()
 
 
     def actualizar_valor_unidad(self, empresa, fila, campo, mes, valor):
@@ -266,3 +265,31 @@ class EmpresaController(QObject):
         unidad.porcentaje_costo = porcentaje
 
         self.gestor.guardar_estado()
+
+    def obtener_venta_proyectada(
+            self,
+            empresa,
+            unidad,
+            inflaciones_mes_a_mes,
+            crecimiento,
+            ):
+        
+        return self.gestor.obtener_venta_proyectada(empresa.id, unidad, inflaciones_mes_a_mes, crecimiento)
+
+
+
+
+    def actualizar_crecimiento_unidad(
+        self,
+        empresa,
+        unidad,
+        crecimiento
+    ):
+
+        unidad.crecimiento = crecimiento
+
+        self.gestor.guardar_estado()
+
+        self.valor_unidades_cambiado.emit()
+
+        return True
