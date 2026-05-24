@@ -5,8 +5,8 @@ from PySide6.QtWidgets import (
     QInputDialog, QHeaderView
 )
 
-from tab_unidades import TabCargaDatos, TabProyeccion, TabPresupuestoEconomico, TabPresupuestoEconomicoReal
-
+from tab_unidades import TabCargaDatos, TabPresupuestoEconomico, TabPresupuestoEconomicoReal
+from tab_presupuesto_economico import TabProyeccion
 
 
 from PySide6.QtCore import Qt
@@ -102,14 +102,17 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
 
         self.tab_carga = TabCargaDatos(self.controller)
-        # self.tab_proyecciones = TabProyeccion(self.controller)
+        self.tab_proyecciones = TabProyeccion(self.controller)
+        
         # self.tab_presupuesto_economico = TabPresupuestoEconomico(self.controller)
         # self.tab_presupuesto_economico_real = TabPresupuestoEconomicoReal(self.controller)
 
         self.tabs.addTab(self.tab_carga, "Cargar Datos")
-        # self.tabs.addTab(self.tab_proyecciones, "Proyeccion anual")
+        self.tabs.addTab(self.tab_proyecciones, "Proyección Económica")
+        
         # self.tabs.addTab(self.tab_presupuesto_economico, "Presupuesto economico")
         # self.tabs.addTab(self.tab_presupuesto_economico_real, "Presupuesto economico real")
+
 
 
         
@@ -286,6 +289,7 @@ class MainWindow(QMainWindow):
         # self.actualizar_tablas(empresa)
 
         self.tab_carga.refrescar(empresa)
+        self.tab_proyecciones.refrescar(empresa)
 
 
     # def actualizar_kpi(self, empresa):

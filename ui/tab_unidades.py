@@ -418,15 +418,18 @@ class TabProyeccionAnual(QWidget):
         # cotizacion del dolar
 
     
-class TabProyeccion(QWidget):
-    def __init__(self, controller):
-        self.controller = controller
-        self.layout_principal = QVBoxLayout(self)
+# class TabProyeccion(QWidget):
+#     def __init__(self, controller):
+#         self.controller = controller
+#         self.layout_principal = QVBoxLayout(self)
 
 class TabPresupuestoEconomico(QWidget):
     def __init__(self, controller):
         self.controller = controller
         self.layout_principal = QVBoxLayout(self)
+
+
+
 
     
 class TabPresupuestoEconomicoReal(QWidget):
