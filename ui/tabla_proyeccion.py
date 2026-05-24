@@ -205,7 +205,7 @@ class TablaProyeccionModel(TablaMensualModel):
                 return self.nombre_columna_0
 
             if section == self.COL_CRECIMIENTO:
-                return "Crec %"
+                return "Crecimiento %"
 
             if section == self.COL_TOTAL:
                 return "Total"

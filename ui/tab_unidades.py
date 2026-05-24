@@ -11,7 +11,7 @@ from tabla_costos import TablaCostosModel
 from selector_costo import ModoCostoDelegate
 from tabla_editable import TablaEditable
 from acciones_tablas import BarraAccionesTabla
-
+from tabla_ventas_reales import TablaVentasRealesModel
 
 
 
@@ -236,16 +236,44 @@ class TabCargaDatos(QWidget):
         )
 
         # SECCION VENTAS REALES
-        self.seccion_ventas_reales = self.crear_seccion_mensual(
+        self.seccion_ventas_reales = SeccionTablaMensual(
             titulo="Ventas de este año",
-            items_fn=lambda emp: emp.unidades,
-            nombre_fn=lambda uni: uni.nombre,
-            valores_fn=lambda uni: uni.ventas_reales,
-            atributo_guardado="ventas_reales",
-            nombre_columna="Unidad de Negocio",
-            acciones = None,
-            tipo_tabla= TablaMensualModel
+            descripcion=(
+                "Muestra las ventas reales ingresadas mes a mes. "
+                "Los meses sin datos completados muestran las ventas estimadas de la proyección "
+                "(en color gris). Los valores reales se destacan en color ROJO y negrita."
+            ),
+            acciones=None,
+            model=TablaVentasRealesModel(
+                controller=self.controller,
+                get_items_fn=lambda emp: emp.unidades,
+                get_nombre_fn=lambda uni: uni.nombre,
+                get_valores_fn=lambda uni: uni.ventas_reales,
+                set_valor_fn=lambda emp, item, mes, val:
+                    self.controller.actualizar_valor_generico(
+                        emp,
+                        item,
+                        "ventas_reales",
+                        mes,
+                        val
+                    ),
+                # Reemplaza estas funciones con los lambdas reales que usas en tu app para obtener 
+                # las inflaciones mensuales y el crecimiento de la unidad de negocio, tal como en TablaProyeccionModel
+                get_inflaciones_fn=lambda emp: getattr(emp, "inflaciones_mensuales", [0]*12), 
+                get_crecimiento_fn=lambda uni: getattr(uni, "crecimiento", 0.0),
+                nombre_columna_0="Unidad de Negocio"
+            )
         )
+        # self.seccion_ventas_reales = self.crear_seccion_mensual(
+        #     titulo="Ventas de este año",
+        #     items_fn=lambda emp: emp.unidades,
+        #     nombre_fn=lambda uni: uni.nombre,
+        #     valores_fn=lambda uni: uni.ventas_reales,
+        #     atributo_guardado="ventas_reales",
+        #     nombre_columna="Unidad de Negocio",
+        #     acciones = None,
+        #     tipo_tabla= TablaMensualModel
+        # )
 
 
         layout_principal.addWidget(self.parametros)
@@ -262,7 +290,7 @@ class TabCargaDatos(QWidget):
         tabs_tablas.addTab(self.seccion_ventas, "Ventas del año pasado")
         tabs_tablas.addTab(self.seccion_costos, "Costos por unidad")
         tabs_tablas.addTab(self.seccion_gastos, "Gastos estructura")
-        tabs_tablas.addTab(self.seccion_ventas_reales, "Presupuesto financiero")
+        tabs_tablas.addTab(self.seccion_ventas_reales, "Presupuesto economico real")
 
 
         layout_principal.addWidget(tabs_tablas)
