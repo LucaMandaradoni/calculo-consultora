@@ -29,6 +29,85 @@ class MainWindow(QMainWindow):
             {"nombre": "Gastos Estructura", "key": self.controller.gastos_pasados_key}
         ]
 
+
+
+        self.setStyleSheet("""
+            QMainWindow {
+                background-color: #f5f7fa;
+            }
+
+            QLabel {
+                color: #2c3e50;
+                font-size: 13px;
+            }
+
+            QComboBox {
+                background: white;
+                border: 1px solid #dcdfe4;
+                border-radius: 8px;
+                padding: 6px 10px;
+                min-height: 32px;
+                font-size: 13px;
+            }
+
+            QPushButton {
+                background-color: #2563eb;
+                color: white;
+                border: none;
+                border-radius: 8px;
+                padding: 8px 16px;
+                font-size: 13px;
+                font-weight: 600;
+            }
+
+            QPushButton:hover {
+                background-color: #1d4ed8;
+            }
+
+            QPushButton:pressed {
+                background-color: #1e40af;
+            }
+
+            QTabWidget::pane {
+                border: none;
+                background: transparent;
+            }
+
+            QTabBar::tab {
+                background: #e5e7eb;
+                padding: 10px 18px;
+                margin-right: 4px;
+                border-top-left-radius: 8px;
+                border-top-right-radius: 8px;
+                font-size: 13px;
+            }
+
+            QTabBar::tab:selected {
+                background: white;
+                font-weight: bold;
+            }
+
+            QTableView {
+                background: white;
+                border-radius: 10px;
+                border: 1px solid #dfe3e8;
+                gridline-color: #edf0f2;
+                font-size: 13px;
+                selection-background-color: #dbeafe;
+                alternate-background-color: #f9fafb;
+            }
+
+            QHeaderView::section {
+                background-color: #f3f4f6;
+                border: none;
+                border-bottom: 1px solid #d1d5db;
+                padding: 10px;
+                font-size: 13px;
+                font-weight: 600;
+            }
+        """)
+
+
         
         self.models = {}
         self.crear_ui()
