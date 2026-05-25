@@ -6,15 +6,15 @@ from PySide6.QtWidgets import (
 )
 
 
-from secciones import SeccionParametrosEmpresa, SeccionAccionesUnidades
-from tabla_mensual import TablaMensualModel
-from tabla_costos import TablaCostosModel
-from selector_costo import ModoCostoDelegate
-from tabla_editable import TablaEditable
-from acciones_tablas import BarraAccionesTabla
+from ui.secciones import SeccionParametrosEmpresa, SeccionAccionesUnidades
+from ui.tabla_mensual import TablaMensualModel
+from ui.tabla_costos import TablaCostosModel
+from ui.selector_costo import ModoCostoDelegate
+from ui.tabla_editable import TablaEditable
+from ui.acciones_tablas import BarraAccionesTabla
 
-from tab_unidades import SeccionTablaMensual
-from tabla_proyeccion import TablaProyeccionModel
+from ui.tab_unidades import SeccionTablaMensual
+from ui.tabla_proyeccion import TablaProyeccionModel
 
 class TabProyeccion(QWidget):
 

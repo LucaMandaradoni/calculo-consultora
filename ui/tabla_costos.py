@@ -1,8 +1,8 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QBrush, QFont
 
-from tabla_mensual import TablaMensualModel
-from selector_costo import ModoCostoDelegate
+from ui.tabla_mensual import TablaMensualModel
+from ui.selector_costo import ModoCostoDelegate
 
 
 class TablaCostosModel(TablaMensualModel):

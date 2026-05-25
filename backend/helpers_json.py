@@ -1,10 +1,22 @@
 import json
 import os
-from empresa import Empresa
+import sys
+from backend.empresa import Empresa
 
 # Path absoluto basado en la ubicación de este script
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-path_json = os.path.join(SCRIPT_DIR, "..", "config", "empresas.json")
+
+# SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+# path_json = os.path.join(SCRIPT_DIR, "..", "config", "empresas.json")
+
+
+if getattr(sys, 'frozen', False):
+    BASE_DIR = os.path.dirname(sys.executable)
+else:
+    BASE_DIR = os.path.dirname(
+        os.path.dirname(os.path.abspath(__file__))
+    )
+
+path_json = os.path.join(BASE_DIR, "config", "empresas.json")
 
 
 # print("Path absoluto:", os.path.abspath(path_json))

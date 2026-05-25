@@ -5,13 +5,13 @@ from PySide6.QtWidgets import (
     QHeaderView, QAbstractItemView, QTabWidget
 )
 
-from secciones import SeccionParametrosEmpresa, SeccionAccionesUnidades
-from tabla_mensual import TablaMensualModel
-from tabla_costos import TablaCostosModel
-from selector_costo import ModoCostoDelegate
-from tabla_editable import TablaEditable
-from acciones_tablas import BarraAccionesTabla
-from tabla_ventas_reales import TablaVentasRealesModel
+from ui.secciones import SeccionParametrosEmpresa, SeccionAccionesUnidades
+from ui.tabla_mensual import TablaMensualModel
+from ui.tabla_costos import TablaCostosModel
+from ui.selector_costo import ModoCostoDelegate
+from ui.tabla_editable import TablaEditable
+from ui.acciones_tablas import BarraAccionesTabla
+from ui.tabla_ventas_reales import TablaVentasRealesModel
 
 
 
@@ -257,25 +257,13 @@ class TabCargaDatos(QWidget):
                         mes,
                         val
                     ),
-                # Reemplaza estas funciones con los lambdas reales que usas en tu app para obtener 
-                # las inflaciones mensuales y el crecimiento de la unidad de negocio, tal como en TablaProyeccionModel
+
                 get_inflaciones_fn=lambda emp: getattr(emp, "inflaciones_mensuales", [0]*12), 
                 get_crecimiento_fn=lambda uni: getattr(uni, "crecimiento", 0.0),
                 nombre_columna_0="Unidad de Negocio"
             )
         )
-        # self.seccion_ventas_reales = self.crear_seccion_mensual(
-        #     titulo="Ventas de este año",
-        #     items_fn=lambda emp: emp.unidades,
-        #     nombre_fn=lambda uni: uni.nombre,
-        #     valores_fn=lambda uni: uni.ventas_reales,
-        #     atributo_guardado="ventas_reales",
-        #     nombre_columna="Unidad de Negocio",
-        #     acciones = None,
-        #     tipo_tabla= TablaMensualModel
-        # )
-
-
+      
         layout_principal.addWidget(self.parametros)
         # layout_principal.addWidget(acciones_unidades)
         # layout_principal.addWidget(acciones_ctas)

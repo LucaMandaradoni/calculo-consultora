@@ -1,6 +1,6 @@
 from PySide6.QtCore import Qt, QModelIndex
 from PySide6.QtGui import QColor, QBrush, QFont
-from tabla_mensual import TablaMensualModel
+from ui.tabla_mensual import TablaMensualModel
 
 class TablaVentasRealesModel(TablaMensualModel):
     COL_NOMBRE = 0

@@ -5,8 +5,8 @@ from PySide6.QtWidgets import (
     QInputDialog, QHeaderView
 )
 
-from tab_unidades import TabCargaDatos, TabPresupuestoEconomico, TabPresupuestoEconomicoReal
-from tab_presupuesto_economico import TabProyeccion
+from ui.tab_unidades import TabCargaDatos, TabPresupuestoEconomico, TabPresupuestoEconomicoReal
+from ui.tab_presupuesto_economico import TabProyeccion
 
 
 from PySide6.QtCore import Qt
