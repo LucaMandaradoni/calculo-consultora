@@ -1,8 +1,8 @@
 
 
-from unidadDeNegocio import UnidadDeNegocio
-from rubro import Rubro
-from cuentaContable import CuentaContable
+from backend.unidadDeNegocio import UnidadDeNegocio
+from backend.rubro import Rubro
+from backend.cuentaContable import CuentaContable
 
 valor_usd = 0
 
