@@ -29,8 +29,6 @@ class MainWindow(QMainWindow):
             {"nombre": "Gastos Estructura", "key": self.controller.gastos_pasados_key}
         ]
 
-        # self.empresa_seleccionada = None
-        # self.tablas = {}
         
         self.models = {}
         self.crear_ui()

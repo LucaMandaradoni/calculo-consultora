@@ -654,44 +654,6 @@
                     ]
                 }
             ]
-        },
-        {
-            "id": 29,
-            "nombre": "AAAAA",
-            "margen": 0,
-            "rent_neta_deseada_mensual": 0,
-            "unidades_de_negocio": [],
-            "rubros": [],
-            "cuentas_contables": []
-        },
-        {
-            "id": 30,
-            "nombre": "marcelo s.a.",
-            "margen": 0,
-            "rent_neta_deseada_mensual": 0,
-            "unidades_de_negocio": [],
-            "rubros": [],
-            "cuentas_contables": []
-        },
-        {
-            "id": 31,
-            "nombre": "holaaa",
-            "margen": 0,
-            "rent_neta_deseada_mensual": 0,
-            "unidades_de_negocio": [
-                {
-                    "id": 82,
-                    "nombre": "aaaa",
-                    "ventas_pasadas": [],
-                    "costos": [],
-                    "modo_costos": "manual",
-                    "porcentaje_costo": 0,
-                    "ventas_reales": [],
-                    "crecimiento": 0
-                }
-            ],
-            "rubros": [],
-            "cuentas_contables": []
         }
     ]
 }
