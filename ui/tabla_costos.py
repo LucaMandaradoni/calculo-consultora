@@ -12,10 +12,10 @@ class TablaCostosModel(TablaMensualModel):
         *args,
         set_modo_fn=None,
         set_porcentaje_fn=None,
-        **kwargs
+        **kwargs,
     ):
         super().__init__(*args, **kwargs)
-
+        # self.controller = controller
         self.set_modo_fn = set_modo_fn
         self.set_porcentaje_fn = set_porcentaje_fn
 
@@ -329,7 +329,12 @@ class TablaCostosModel(TablaMensualModel):
                 value
             )
 
-            self.dataChanged.emit(index, index)
+            self.dataChanged.emit(
+                self.index(row, 0),
+                self.index(row, self.COL_TOTAL)
+            )
+
+            # self.dataChanged.emit(index, index)
 
 
             return True
@@ -392,7 +397,19 @@ class TablaCostosModel(TablaMensualModel):
 
                 mes = col - 3
 
-                item.costos[mes] = nuevo_valor
+                set_valor_func = getattr(self, "set_valor", getattr(self, "set_valor_fn", None))
+
+
+                if set_valor_func:
+                    set_valor_func(self.empresa, item, mes, nuevo_valor)
+                else:
+                    item.costos[mes] = nuevo_valor
+
+                # item.costos[mes] = nuevo_valor
+                # print("seteo costo nuevo ", nuevo_valor, " en el mes ", mes)  
+                
+                # self.controller.cambiar_costo_en_mes(self.empresa, item, nuevo_valor, mes)
+                # self.controller.actualizar_valor_generico(self.empresa, item, "costos", mes, nuevo_valor)                
 
                 self.dataChanged.emit(index, index)
 
