@@ -65,6 +65,19 @@ class TablaMensualModel(QAbstractTableModel):
             if role == Qt.BackgroundRole:
                 return QBrush(QColor("#e9ecef"))  
 
+
+            if role == Qt.BackgroundRole and self.es_fila_total(index.row()):
+                return QBrush(QColor("#f8fafc")) # Un gris muy tenue para el total
+            
+            if role == Qt.ForegroundRole and self.es_fila_total(index.row()):
+                return QBrush(QColor(COLOR_PRIMARIO)) # Texto del total en azul
+
+            if role == Qt.FontRole and self.es_fila_total(index.row()):
+                font = QFont()
+                font.setPixelSize(14)
+                font.setBold(True)
+                return font
+
             return None
 
         

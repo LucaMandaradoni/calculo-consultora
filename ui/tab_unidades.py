@@ -21,21 +21,30 @@ class SeccionTablaMensual(QWidget):
 
         super().__init__()
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 5, 0, 5)
+        # layout.setContentsMargins(0, 5, 0, 5)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(10)
         
-        self.label = QLabel(f"<b>{titulo}</b>")
+        # self.label = QLabel(f"<b>{titulo}</b>")
+        self.label = QLabel(titulo)
+
+        self.label.setStyleSheet("""
+            font-size: 18px;
+            font-weight: 700;
+            color: #1f2937;
+            margin-bottom: 6px;
+        """)
 
         if descripcion:
             self.descripcion = QLabel(descripcion)
             self.descripcion.setWordWrap(True)
             self.descripcion.setStyleSheet("""
                 color: #666;
-                font-size: 11px;
+                font-size: 13px;
                 margin-bottom: 4px;
             """)
             layout.addWidget(self.descripcion)
 
-        # self.label = QLabel(f"<b>{titulo}</b>")
         self.tabla = TablaEditable()
         self.model = model
         self.tabla.setModel(self.model)
@@ -80,28 +89,29 @@ class SeccionTablaMensual(QWidget):
 
 
         self.tabla.verticalHeader().setVisible(False)
+        self.tabla.verticalHeader().setDefaultSectionSize(36)
 
         self.tabla.setShowGrid(True)
 
-        self.tabla.setStyleSheet("""
-            QTableView {
-                gridline-color: #d0d0d0;
-                background: white;
-                alternate-background-color: #f7f7f7;
-                selection-background-color: #cce5ff;
-                font-size: 12px;
-            }
+        # self.tabla.setStyleSheet("""
+        #     QTableView {
+        #         gridline-color: #d0d0d0;
+        #         background: white;
+        #         alternate-background-color: #f7f7f7;
+        #         selection-background-color: #cce5ff;
+        #         font-size: 12px;
+        #     }
 
-            QHeaderView::section {
-                background-color: #e9ecef;
-                padding: 4px;
-                border: 1px solid #d0d0d0;
-                font-weight: bold;
-            }
-        """)
+        #     QHeaderView::section {
+        #         background-color: #e9ecef;
+        #         padding: 4px;
+        #         border: 1px solid #d0d0d0;
+        #         font-weight: bold;
+        #     }
+        # """)
 
         self.tabla.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
-
+        self.tabla.setMinimumHeight(320)
 
 
         layout.addWidget(self.label)
@@ -150,7 +160,8 @@ class TabCargaDatos(QWidget):
         super().__init__()
         self.controller = controller
         layout_principal = QVBoxLayout(self)
-
+        layout_principal.setSpacing(16)
+        layout_principal.setContentsMargins(12, 12, 12, 12)
 
         self.parametros = SeccionParametrosEmpresa(self.controller)
 
@@ -274,6 +285,7 @@ class TabCargaDatos(QWidget):
 
         # Cada tabla tiene una pequenia tab propia        
         tabs_tablas = QTabWidget()
+        tabs_tablas.setDocumentMode(True)
 
         tabs_tablas.addTab(self.seccion_ventas, "Ventas del año pasado")
         tabs_tablas.addTab(self.seccion_costos, "Costos por unidad")
@@ -281,6 +293,8 @@ class TabCargaDatos(QWidget):
         tabs_tablas.addTab(self.seccion_ventas_reales, "Presupuesto economico real")
 
 
+        layout_principal.setSpacing(16)
+        layout_principal.setContentsMargins(12, 12, 12, 12)
         layout_principal.addWidget(tabs_tablas)
         # layout_principal.addStretch()
 
