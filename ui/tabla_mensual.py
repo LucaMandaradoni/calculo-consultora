@@ -1,6 +1,6 @@
 from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex
 from PySide6.QtGui import QFont, QColor, QBrush
-
+from ui.estilos import *
 
 class TablaMensualModel(QAbstractTableModel):
     def __init__(self, get_items_fn, get_nombre_fn, get_valores_fn, set_valor_fn, nombre_columna_0="Item"):
