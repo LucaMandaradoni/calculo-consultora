@@ -405,12 +405,7 @@ class TablaCostosModel(TablaMensualModel):
                 else:
                     item.costos[mes] = nuevo_valor
 
-                # item.costos[mes] = nuevo_valor
-                # print("seteo costo nuevo ", nuevo_valor, " en el mes ", mes)  
-                
-                # self.controller.cambiar_costo_en_mes(self.empresa, item, nuevo_valor, mes)
-                # self.controller.actualizar_valor_generico(self.empresa, item, "costos", mes, nuevo_valor)                
-
+          
                 self.dataChanged.emit(index, index)
 
                 idx_total = self.index(row, 15)

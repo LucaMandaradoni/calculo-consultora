@@ -250,6 +250,7 @@ class MainWindow(QMainWindow):
 
         self.tab_carga.refrescar(empresa)
         self.tab_proyecciones.refrescar(empresa)
+        self.tab_inflacion.refrescar(empresa)
 
 
     # def actualizar_kpi(self, empresa):

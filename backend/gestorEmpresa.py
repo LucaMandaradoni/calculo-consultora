@@ -63,7 +63,7 @@ class GestorEmpresas:
             # return None
         id_rubro = self.generar_id_rubro()
         nuevo_rubro = empresa.agregar_rubro(nombre, id_rubro, incidencia)
-        # self.guardar_todo_el_json()
+
         self.guardar_estado()
         return nuevo_rubro
     

@@ -276,13 +276,8 @@ class TabCargaDatos(QWidget):
         )
       
         layout_principal.addWidget(self.parametros)
-        # layout_principal.addWidget(acciones_unidades)
-        # layout_principal.addWidget(acciones_ctas)
         
-        # layout_principal.addWidget(self.seccion_ventas)
-        # layout_principal.addWidget(self.seccion_costos)
-        # layout_principal.addWidget(self.seccion_gastos)
-
+        
         # Cada tabla tiene una pequenia tab propia        
         tabs_tablas = QTabWidget()
         tabs_tablas.setDocumentMode(True)

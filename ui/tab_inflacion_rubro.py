@@ -2,7 +2,8 @@ from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
     QPushButton,
-    QScrollArea
+    QScrollArea,
+    QInputDialog
 )
 
 from ui.widget_rubro import WidgetRubro
@@ -17,9 +18,7 @@ class TabInflacionRubro(QWidget):
 
         layout = QVBoxLayout(self)
 
-        self.btn_crear_rubro = QPushButton(
-            "+ Crear Rubro"
-        )
+        self.btn_crear_rubro = QPushButton("+ Crear Rubro")
 
         layout.addWidget(self.btn_crear_rubro)
 
@@ -37,6 +36,9 @@ class TabInflacionRubro(QWidget):
         self.scroll.setWidget(
             self.contenedor
         )
+
+        self.btn_crear_rubro.clicked.connect(self.crear_rubro_ui)
+
 
     def refrescar(self, empresa):
 
@@ -59,3 +61,16 @@ class TabInflacionRubro(QWidget):
             self.layout_rubros.addWidget(widget)
 
         self.layout_rubros.addStretch()
+
+    def crear_rubro_ui(self):
+        empresa_actual = self.empresa
+
+        print("Creando Rubro - empresa: ", empresa_actual.nombre)
+
+        if not empresa_actual: return
+
+        nombre, ok = QInputDialog.getText(self, "Nueva Cuenta Contable", "Nombre:")
+
+
+        if ok and nombre:
+            self.controller.crear_rubro(empresa_actual.id, nombre, 0.0)
