@@ -365,14 +365,17 @@ class MainWindow(QMainWindow):
         if empresa:
 
             ventas_anual_requeridas = self.controller.obtener_ventas_anuales_proyectadas(empresa)
-            self.label_venta_anual.setText("Objetivo Anual: " + str(ventas_anual_requeridas))
+            # self.label_venta_anual.setText("Objetivo Anual: " + str(ventas_anual_requeridas))
+            self.label_venta_anual.setText(f"Objetivo Anual: ${ventas_anual_requeridas:,.2f}")
           
+
             ventas_mes_requeridas = self.controller.obtener_ventas_mensuales_proyectadas(empresa)
             # self.label_venta_mensual.setText("Objetivo Mensual: " + str(ventas_mes_requeridas[1]))
-            self.label_venta_mensual.setText(f"Objetivo Mensual: {ventas_mes_requeridas:,.2f}")
+            self.label_venta_mensual.setText(f"Objetivo Mensual: ${ventas_mes_requeridas:,.2f}")
           
             total_facturado_anio_pasado = self.controller.obtener_total_facturado_ventas_pasadas(empresa.id)
-            self.label_total_anio_pasado.setText("Total facturado año anterior: " + str(total_facturado_anio_pasado))
+            # self.label_total_anio_pasado.setText("Total facturado año anterior: " + str(total_facturado_anio_pasado))
+            self.label_venta_anual.setText(f"Objetivo Anual: ${total_facturado_anio_pasado:,.2f}")
             
 
     def refrescar_modelos_completos(self):

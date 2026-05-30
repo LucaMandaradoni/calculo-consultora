@@ -293,3 +293,6 @@ class EmpresaController(QObject):
         self.valor_unidades_cambiado.emit()
 
         return True
+    
+
+
