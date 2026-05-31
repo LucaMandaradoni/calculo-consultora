@@ -22,6 +22,7 @@ class TablaElementosRubroModel(QAbstractTableModel):
         self.items = []
 
     def actualizar_rubro(self, rubro):
+        # print("Elementos encontrados:", len(rubro.elementos))
         self.beginResetModel()
 
         self.rubro = rubro

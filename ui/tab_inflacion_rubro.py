@@ -59,6 +59,7 @@ class TabInflacionRubro(QWidget):
             )
 
             self.layout_rubros.addWidget(widget)
+            widget.refrescar()
 
         self.layout_rubros.addStretch()
 

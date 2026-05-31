@@ -75,12 +75,13 @@ class WidgetRubro(QFrame):
 
     def refrescar(self):
         
-
+        # print("Refrescando rubro:", self.rubro.nombre)
         self.model.actualizar_rubro(self.rubro)
 
         self.label_total.setText(
             f"Inflación del rubro: {self.rubro.inflacion_del_rubro():.2f}%"
         )
+        
 
     def crear_elemento_ui(self):
         
