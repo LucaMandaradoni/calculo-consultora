@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QInputDialog
 )
-
+from PySide6.QtCore import Qt
 from ui.tabla_inflacion import TablaElementosRubroModel
 
 
@@ -49,6 +49,13 @@ class WidgetRubro(QFrame):
         self.tabla = QTableView()
         self.tabla.setModel(self.model)
 
+        self.tabla.setMinimumHeight(220)
+        
+        self.tabla.setVerticalScrollBarPolicy(
+            Qt.ScrollBarAlwaysOff
+        )
+        self.tabla.resizeRowsToContents()
+        
         self.tabla.horizontalHeader().setSectionResizeMode(
             QHeaderView.Stretch
         )
@@ -77,6 +84,22 @@ class WidgetRubro(QFrame):
         
         # print("Refrescando rubro:", self.rubro.nombre)
         self.model.actualizar_rubro(self.rubro)
+
+
+        filas = len(self.rubro.elementos)
+
+        altura_header = self.tabla.horizontalHeader().height()
+        altura_fila = self.tabla.verticalHeader().defaultSectionSize()
+
+        altura_total = (
+            altura_header +
+            (filas * altura_fila) +
+            20
+        )
+
+        self.tabla.setMinimumHeight(
+            max(120, altura_total)
+        )
 
         self.label_total.setText(
             f"Inflación del rubro: {self.rubro.inflacion_del_rubro():.2f}%"

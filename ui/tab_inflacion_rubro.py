@@ -32,6 +32,13 @@ class TabInflacionRubro(QWidget):
         self.layout_rubros = QVBoxLayout(
             self.contenedor
         )
+        self.layout_rubros.setSpacing(24)
+        self.layout_rubros.setContentsMargins(
+            20,
+            20,
+            20,
+            20
+        )
 
         self.scroll.setWidget(
             self.contenedor
