@@ -96,6 +96,7 @@ class GestorEmpresas:
             costo_dic
         )
         # self.guardar_todo_el_json()
+        
         self.guardar_estado()
         return nuevo_elemento
 

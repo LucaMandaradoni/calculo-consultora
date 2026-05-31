@@ -6,7 +6,8 @@ from PySide6.QtWidgets import (
     QPushButton,
     QHBoxLayout,
     QFrame,
-    QHeaderView
+    QHeaderView,
+    QInputDialog
 )
 
 from ui.tabla_inflacion import TablaElementosRubroModel
@@ -68,12 +69,27 @@ class WidgetRubro(QFrame):
 
         layout.addLayout(botones)
 
-        self.refrescar()
+        
+
+        self.btn_agregar.clicked.connect(self.crear_elemento_ui)
 
     def refrescar(self):
+        
 
         self.model.actualizar_rubro(self.rubro)
 
         self.label_total.setText(
             f"Inflación del rubro: {self.rubro.inflacion_del_rubro():.2f}%"
         )
+
+    def crear_elemento_ui(self):
+        
+        
+        print("Creando elemento - rubro: ", self.rubro.nombre)
+
+        
+
+        nombre, ok = QInputDialog.getText(self, "Nueva Cuenta Contable", "Nombre:")
+
+        if ok and nombre:
+            self.controller.crear_elemento(self.rubro.id, nombre, 0.0, 0.0, 0.0)

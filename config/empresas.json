@@ -261,6 +261,33 @@
                     "id": 1,
                     "nombre": "electronica",
                     "incidencia": 0.0,
+                    "elementos": [
+                        {
+                            "id": 1,
+                            "nombre": "zanahorias",
+                            "incidencia": 0.0,
+                            "precio_enero": 0.0,
+                            "precio_diciembre": 0.0
+                        },
+                        {
+                            "id": 2,
+                            "nombre": "aaasaa",
+                            "incidencia": 0.0,
+                            "precio_enero": 0.0,
+                            "precio_diciembre": 0.0
+                        }
+                    ]
+                },
+                {
+                    "id": 2,
+                    "nombre": "electrodomesticos",
+                    "incidencia": 0.0,
+                    "elementos": []
+                },
+                {
+                    "id": 3,
+                    "nombre": "milanesas",
+                    "incidencia": 0.0,
                     "elementos": []
                 }
             ],
@@ -462,7 +489,22 @@
                     "crecimiento": 4.0
                 }
             ],
-            "rubros": [],
+            "rubros": [
+                {
+                    "id": 4,
+                    "nombre": "materias primas",
+                    "incidencia": 0.0,
+                    "elementos": [
+                        {
+                            "id": 3,
+                            "nombre": "materia prima",
+                            "incidencia": 0.0,
+                            "precio_enero": 0.0,
+                            "precio_diciembre": 0.0
+                        }
+                    ]
+                }
+            ],
             "cuentas_contables": [
                 {
                     "id": 5,

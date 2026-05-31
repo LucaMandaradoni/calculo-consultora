@@ -96,6 +96,24 @@ class EmpresaController(QObject):
         # self.gestor.guardar_estado()
         self.estructura_empresa_cambiada.emit()
 
+
+    def crear_elemento(self, id_rubro, nombre, incidencia, costo_ene, costo_dic):
+        if not nombre:
+            nombre = "Sin nombre"
+
+        if not incidencia:
+            incidencia = 0.0
+
+        if not costo_ene:
+            costo_ene = 0.0
+
+        if not costo_dic:
+            costo_dic = 0.0
+        
+        nuevo_rubro = self.gestor.crear_elemento_para_rubro(id_rubro, nombre, incidencia, costo_ene, costo_dic)
+        # self.gestor.guardar_estado()
+        self.estructura_empresa_cambiada.emit()
+
     # GETTERS
     def obtener_empresas(self):
         return self.gestor.empresas

@@ -20,6 +20,8 @@ class ComponenteCosto:
 
 
     def calcular_porcentaje_inflacion(self):
+        if self.precio_enero == 0:
+            return 0
         inflacion = self.precio_diciembre / self.precio_enero * self.incidencia
         return inflacion
 
