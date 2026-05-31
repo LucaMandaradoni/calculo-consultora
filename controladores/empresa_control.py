@@ -38,7 +38,7 @@ class EmpresaController(QObject):
         
         
         nueva = self.gestor.crear_nueva_empresa(nombre, margen, rentabilidad) 
-        self.gestor.guardar_estado()
+        # self.gestor.guardar_estado()
         self.empresa_lista_cambiada.emit()
 
         return nueva
@@ -60,7 +60,7 @@ class EmpresaController(QObject):
 
         nueva_unidad = self.gestor.crear_unidad_para_empresa(id_empresa, nombre, ventas_pasadas, costos, ventas_reales)
 
-        self.gestor.guardar_estado()
+        # self.gestor.guardar_estado()
         self.estructura_empresa_cambiada.emit()
      
 
@@ -78,12 +78,41 @@ class EmpresaController(QObject):
 
         nueva_cuenta = self.gestor.crear_cuenta_contable_para_empresa(id_empresa, nombre, gastos)
 
-        self.gestor.guardar_estado()
+        # self.gestor.guardar_estado()
         self.estructura_empresa_cambiada.emit()
      
 
         return nueva_cuenta
 
+
+    def crear_rubro(self, id_empresa, nombre, incidencia):
+        if not nombre:
+            nombre = "Sin nombre"
+
+        if not incidencia:
+            incidencia = 0.0
+        
+        nuevo_rubro = self.gestor.crear_rubro_para_empresa(id_empresa, nombre, incidencia)
+        # self.gestor.guardar_estado()
+        self.estructura_empresa_cambiada.emit()
+
+
+    def crear_elemento(self, id_rubro, nombre, incidencia, costo_ene, costo_dic):
+        if not nombre:
+            nombre = "Sin nombre"
+
+        if not incidencia:
+            incidencia = 0.0
+
+        if not costo_ene:
+            costo_ene = 0.0
+
+        if not costo_dic:
+            costo_dic = 0.0
+        
+        nuevo_rubro = self.gestor.crear_elemento_para_rubro(id_rubro, nombre, incidencia, costo_ene, costo_dic)
+        # self.gestor.guardar_estado()
+        self.estructura_empresa_cambiada.emit()
 
     # GETTERS
     def obtener_empresas(self):
@@ -293,3 +322,6 @@ class EmpresaController(QObject):
         self.valor_unidades_cambiado.emit()
 
         return True
+    
+
+

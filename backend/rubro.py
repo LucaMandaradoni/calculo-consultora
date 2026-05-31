@@ -1,6 +1,6 @@
 
 
-class Elemento:
+class ComponenteCosto:
     def __init__(self, data):
         self.nombre = data.get("nombre")
         self.incidencia = data.get("incidencia", 0)
@@ -20,6 +20,8 @@ class Elemento:
 
 
     def calcular_porcentaje_inflacion(self):
+        if self.precio_enero == 0:
+            return 0
         inflacion = self.precio_diciembre / self.precio_enero * self.incidencia
         return inflacion
 
@@ -31,7 +33,7 @@ class Rubro:
         self.nombre = data.get("nombre")
         self.incidencia = data.get("incidencia", 0)
         self.id = data.get("id")
-        self.elementos = [Elemento(e) for e in data.get("elementos", [])]
+        self.elementos = [ComponenteCosto(e) for e in data.get("elementos", [])]
 
 
 
@@ -46,7 +48,7 @@ class Rubro:
 
     
     def agregar_elemento(self, nombre, id, incidencia, precio_enero, precio_diciembre):
-        nuevo_elemento = Elemento({
+        nuevo_elemento = ComponenteCosto({
             "nombre": nombre,
             "id": id,
             "incidencia": incidencia,

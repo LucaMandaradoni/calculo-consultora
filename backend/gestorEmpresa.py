@@ -1,6 +1,6 @@
 from backend.empresa import Empresa
 from backend.unidadDeNegocio import UnidadDeNegocio
-from backend.rubro import Rubro, Elemento
+from backend.rubro import Rubro, ComponenteCosto
 
 from backend.helpers_json import leer_json, guardar_json, RepoEmpresa
 import json
@@ -63,7 +63,7 @@ class GestorEmpresas:
             # return None
         id_rubro = self.generar_id_rubro()
         nuevo_rubro = empresa.agregar_rubro(nombre, id_rubro, incidencia)
-        # self.guardar_todo_el_json()
+
         self.guardar_estado()
         return nuevo_rubro
     
@@ -96,6 +96,7 @@ class GestorEmpresas:
             costo_dic
         )
         # self.guardar_todo_el_json()
+        
         self.guardar_estado()
         return nuevo_elemento
 

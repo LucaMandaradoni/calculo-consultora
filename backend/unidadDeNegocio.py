@@ -68,3 +68,5 @@ class UnidadDeNegocio:
     
     def nombre_de_tabla(self):
         return "Unidad de Negocio"
+
+    

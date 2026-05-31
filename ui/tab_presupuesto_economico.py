@@ -2,8 +2,10 @@ from PySide6.QtWidgets import (
     QApplication, QWidget, QListWidget,
     QTableView, QHBoxLayout, QVBoxLayout,
     QLabel, QComboBox, QFormLayout, QDoubleSpinBox, QPushButton, QInputDialog, QMessageBox,
-    QHeaderView, QAbstractItemView, QTabWidget
+    QHeaderView, QAbstractItemView, QTabWidget, QLayoutItem
 )
+
+
 
 
 from ui.secciones import SeccionParametrosEmpresa, SeccionAccionesUnidades
@@ -51,8 +53,9 @@ class TabProyeccion(QWidget):
                 nombre_columna_0="Unidad"
             )
         )
-
+        
         layout.addWidget(self.seccion_proyeccion)
+        
 
     def refrescar(self, empresa):
 
