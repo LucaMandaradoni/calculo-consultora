@@ -21,7 +21,7 @@
             ],
             "inflacion_dic_anterior": 0.0,
             "modo_inflacion_rubro": "manual",
-            "inflacion_rubro_manual": 0.0,
+            "inflacion_rubro_manual": 81.0,
             "unidades_de_negocio": [
                 {
                     "id": 51,
@@ -399,8 +399,8 @@
                 13.0
             ],
             "inflacion_dic_anterior": 1.0,
-            "modo_inflacion_rubro": "manual",
-            "inflacion_rubro_manual": 5.0,
+            "modo_inflacion_rubro": "calculada",
+            "inflacion_rubro_manual": 2.0,
             "unidades_de_negocio": [
                 {
                     "id": 72,
@@ -577,7 +577,7 @@
                 {
                     "id": 4,
                     "nombre": "materias primas",
-                    "incidencia": 0.0,
+                    "incidencia": 75.0,
                     "elementos": [
                         {
                             "id": 3,
@@ -633,7 +633,7 @@
                 {
                     "id": 5,
                     "nombre": "mp2",
-                    "incidencia": 0.0,
+                    "incidencia": 3.0,
                     "elementos": [
                         {
                             "id": 17,

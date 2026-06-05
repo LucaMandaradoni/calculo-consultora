@@ -73,5 +73,11 @@ class Rubro:
         return self.total_porcentajes_elementos() - 100
     
 
+    def aporte_ponderado(self):
+        """Contribución de este rubro a la inflación total: incidencia% × inflación_rubro%."""
+        if self.incidencia == 0:
+            return 0.0
+        return self.inflacion_del_rubro() * (self.incidencia / 100)
+
     def calcular_inflacion(self):
-        return self.inflacion_del_rubro() * self.incidencia
+        return self.aporte_ponderado()
