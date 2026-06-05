@@ -78,6 +78,27 @@ class TablaProyeccionModel(TablaMensualModel):
         col = index.column()
 
         if self.es_fila_total(row):
+            if role == Qt.DisplayRole:
+                if col == self.COL_NOMBRE:
+                    return "TOTAL"
+                if col == self.COL_CRECIMIENTO:
+                    return ""
+                totales = [
+                    self.obtener_valores_proyectados(it)
+                    for it in self.items
+                ]
+                if col == self.COL_TOTAL:
+                    return f"{sum(sum(v) for v in totales):,.2f}"
+                mes = col - self.COL_MESES_DESDE
+                return f"{sum(v[mes] if mes < len(v) else 0 for v in totales):,.2f}"
+            if role == Qt.TextAlignmentRole:
+                return Qt.AlignRight | Qt.AlignVCenter
+            if role == Qt.FontRole:
+                font = QFont()
+                font.setBold(True)
+                return font
+            if role == Qt.BackgroundRole:
+                return QBrush(QColor("#e9ecef"))
             return None
 
         item = self.items[row]

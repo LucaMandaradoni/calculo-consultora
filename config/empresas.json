@@ -485,7 +485,7 @@
                         0.0,
                         0.0
                     ],
-                    "crecimiento": 0.0
+                    "crecimiento": 2.0
                 },
                 {
                     "id": 74,
@@ -521,7 +521,7 @@
                         0.0,
                         0.0
                     ],
-                    "crecimiento": 0.0
+                    "crecimiento": 3.0
                 },
                 {
                     "id": 75,
@@ -570,7 +570,7 @@
                         0.0,
                         0.0
                     ],
-                    "crecimiento": 0.0
+                    "crecimiento": 4.0
                 }
             ],
             "rubros": [
