@@ -62,7 +62,8 @@ class TabInflacionRubro(QWidget):
 
             widget = WidgetRubro(
                 self.controller,
-                rubro
+                rubro,
+                empresa
             )
 
             self.layout_rubros.addWidget(widget)

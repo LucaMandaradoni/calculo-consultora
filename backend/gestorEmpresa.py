@@ -207,6 +207,25 @@ class GestorEmpresas:
 
 
 
+    def actualizar_campo_elemento(self, id_rubro, id_elemento, campo, valor):
+        rubro = self.buscar_rubro(id_rubro)
+        elemento = next((e for e in rubro.elementos if e.id == id_elemento), None)
+        if elemento is None:
+            raise Exception("Elemento no encontrado")
+        setattr(elemento, campo, valor)
+        self.guardar_estado()
+        return True
+
+    def eliminar_elemento_de_rubro(self, id_rubro, id_elemento):
+        rubro = self.buscar_rubro(id_rubro)
+        rubro.eliminar_elemento(id_elemento)
+        self.guardar_estado()
+
+    def actualizar_incidencia_rubro(self, id_rubro, incidencia):
+        rubro = self.buscar_rubro(id_rubro)
+        rubro.incidencia = incidencia
+        self.guardar_estado()
+
     def guardar_estado(self):
         self.repo.guardar_empresas(self.empresas)
 

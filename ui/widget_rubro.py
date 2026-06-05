@@ -7,7 +7,9 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QFrame,
     QHeaderView,
-    QInputDialog
+    QInputDialog,
+    QDoubleSpinBox,
+    QMessageBox
 )
 from PySide6.QtCore import Qt
 from ui.tabla_inflacion import TablaElementosRubroModel
@@ -15,11 +17,12 @@ from ui.tabla_inflacion import TablaElementosRubroModel
 
 class WidgetRubro(QFrame):
 
-    def __init__(self, controller, rubro):
+    def __init__(self, controller, rubro, empresa):
         super().__init__()
 
         self.controller = controller
         self.rubro = rubro
+        self.empresa = empresa
 
         self.setFrameShape(QFrame.StyledPanel)
 
@@ -33,39 +36,55 @@ class WidgetRubro(QFrame):
 
         layout = QVBoxLayout(self)
 
-        titulo = QLabel(
-            f"{rubro.nombre} (Incidencia {rubro.incidencia:.2f}%)"
-        )
+        # — Encabezado: nombre + spinbox incidencia
+        header = QHBoxLayout()
 
-        titulo.setStyleSheet("""
-            font-size:16px;
-            font-weight:bold;
+        lbl_nombre = QLabel(rubro.nombre)
+        lbl_nombre.setStyleSheet("font-size:16px; font-weight:bold;")
+
+        lbl_incidencia = QLabel("Incidencia del rubro:")
+        lbl_incidencia.setStyleSheet("font-size:13px; color:#64748b;")
+
+        self.spin_incidencia = QDoubleSpinBox()
+        self.spin_incidencia.setRange(0.0, 100.0)
+        self.spin_incidencia.setDecimals(2)
+        self.spin_incidencia.setSuffix("%")
+        self.spin_incidencia.setValue(rubro.incidencia)
+        self.spin_incidencia.setFixedWidth(110)
+        self.spin_incidencia.setStyleSheet("""
+            QDoubleSpinBox {
+                border: 1px solid #e2e8f0;
+                border-radius: 6px;
+                padding: 4px 8px;
+                font-size: 13px;
+            }
         """)
+        self.spin_incidencia.editingFinished.connect(self._guardar_incidencia)
 
-        layout.addWidget(titulo)
+        header.addWidget(lbl_nombre)
+        header.addStretch()
+        header.addWidget(lbl_incidencia)
+        header.addWidget(self.spin_incidencia)
 
-        self.model = TablaElementosRubroModel()
+        layout.addLayout(header)
+
+        # — Tabla de elementos
+        self.model = TablaElementosRubroModel(controller=controller)
 
         self.tabla = QTableView()
         self.tabla.setModel(self.model)
-
         self.tabla.setMinimumHeight(220)
-        
-        self.tabla.setVerticalScrollBarPolicy(
-            Qt.ScrollBarAlwaysOff
-        )
+        self.tabla.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.tabla.resizeRowsToContents()
-        
-        self.tabla.horizontalHeader().setSectionResizeMode(
-            QHeaderView.Stretch
-        )
+        self.tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
 
         layout.addWidget(self.tabla)
 
+        # — Inflación calculada
         self.label_total = QLabel()
-
         layout.addWidget(self.label_total)
 
+        # — Botones
         botones = QHBoxLayout()
 
         self.btn_agregar = QPushButton("+ Elemento")
@@ -76,44 +95,52 @@ class WidgetRubro(QFrame):
 
         layout.addLayout(botones)
 
-        
-
         self.btn_agregar.clicked.connect(self.crear_elemento_ui)
+        self.btn_eliminar.clicked.connect(self.eliminar_elemento_ui)
 
     def refrescar(self):
-        
-        # print("Refrescando rubro:", self.rubro.nombre)
         self.model.actualizar_rubro(self.rubro)
 
-
         filas = len(self.rubro.elementos)
-
         altura_header = self.tabla.horizontalHeader().height()
         altura_fila = self.tabla.verticalHeader().defaultSectionSize()
+        altura_total = altura_header + (filas * altura_fila) + 20
 
-        altura_total = (
-            altura_header +
-            (filas * altura_fila) +
-            20
-        )
-
-        self.tabla.setMinimumHeight(
-            max(120, altura_total)
-        )
+        self.tabla.setMinimumHeight(max(120, altura_total))
 
         self.label_total.setText(
             f"Inflación del rubro: {self.rubro.inflacion_del_rubro():.2f}%"
         )
-        
+
+    def _guardar_incidencia(self):
+        nueva = self.spin_incidencia.value()
+        if nueva != self.rubro.incidencia:
+            self.controller.actualizar_incidencia_rubro(
+                self.empresa.id,
+                self.rubro.id,
+                nueva
+            )
 
     def crear_elemento_ui(self):
-        
-        
-        print("Creando elemento - rubro: ", self.rubro.nombre)
-
-        
-
-        nombre, ok = QInputDialog.getText(self, "Nueva Cuenta Contable", "Nombre:")
-
+        nombre, ok = QInputDialog.getText(self, "Nuevo Elemento", "Nombre:")
         if ok and nombre:
             self.controller.crear_elemento(self.rubro.id, nombre, 0.0, 0.0, 0.0)
+
+    def eliminar_elemento_ui(self):
+        index = self.tabla.currentIndex()
+        if not index.isValid():
+            QMessageBox.information(self, "Eliminar elemento", "Seleccioná un elemento de la tabla primero.")
+            return
+
+        elemento = self.rubro.elementos[index.row()]
+
+        confirmacion = QMessageBox.question(
+            self,
+            "Eliminar elemento",
+            f"¿Eliminar «{elemento.nombre}»?",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No
+        )
+
+        if confirmacion == QMessageBox.Yes:
+            self.controller.eliminar_elemento(self.rubro.id, elemento.id)

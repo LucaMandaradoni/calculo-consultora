@@ -185,6 +185,20 @@ class EmpresaController(QObject):
 
     # ELIMINACIONES
 
+    def actualizar_campo_elemento(self, id_rubro, id_elemento, campo, valor):
+        ok = self.gestor.actualizar_campo_elemento(id_rubro, id_elemento, campo, valor)
+        if ok:
+            self.estructura_empresa_cambiada.emit()
+        return ok
+
+    def eliminar_elemento(self, id_rubro, id_elemento):
+        self.gestor.eliminar_elemento_de_rubro(id_rubro, id_elemento)
+        self.estructura_empresa_cambiada.emit()
+
+    def actualizar_incidencia_rubro(self, id_empresa, id_rubro, incidencia):
+        self.gestor.actualizar_incidencia_rubro(id_rubro, incidencia)
+        self.estructura_empresa_cambiada.emit()
+
     def eliminar_empresa(self, id):
         self.gestor.eliminar_empresa(id)
 
