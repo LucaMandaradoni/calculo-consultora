@@ -5,6 +5,23 @@
             "nombre": "GARBARINO",
             "margen": 125.0,
             "rent_neta_deseada_mensual": 12.0,
+            "inflaciones_mensuales": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "inflacion_dic_anterior": 0.0,
+            "modo_inflacion_rubro": "manual",
+            "inflacion_rubro_manual": 0.0,
             "unidades_de_negocio": [
                 {
                     "id": 51,
@@ -367,6 +384,23 @@
             "nombre": "EJEMPLO EXCEL",
             "margen": 108.0,
             "rent_neta_deseada_mensual": 350000000.0,
+            "inflaciones_mensuales": [
+                2.0,
+                3.0,
+                4.0,
+                5.0,
+                6.0,
+                7.0,
+                8.0,
+                9.0,
+                10.0,
+                11.0,
+                12.0,
+                13.0
+            ],
+            "inflacion_dic_anterior": 1.0,
+            "modo_inflacion_rubro": "manual",
+            "inflacion_rubro_manual": 5.0,
             "unidades_de_negocio": [
                 {
                     "id": 72,
@@ -400,7 +434,7 @@
                         0.0
                     ],
                     "modo_costos": "porcentaje",
-                    "porcentaje_costo": 50.0,
+                    "porcentaje_costo": 32.0,
                     "ventas_reales": [
                         100110850.28,
                         98745646.44,
@@ -415,7 +449,7 @@
                         0.0,
                         0.0
                     ],
-                    "crecimiento": 1.0
+                    "crecimiento": 10.0
                 },
                 {
                     "id": 73,
@@ -435,8 +469,8 @@
                         29099343.0
                     ],
                     "costos": [],
-                    "modo_costos": "manual",
-                    "porcentaje_costo": 50.0,
+                    "modo_costos": "porcentaje",
+                    "porcentaje_costo": 4.0,
                     "ventas_reales": [
                         15012465.0,
                         19954992.0,
@@ -451,7 +485,7 @@
                         0.0,
                         0.0
                     ],
-                    "crecimiento": 2.0
+                    "crecimiento": 0.0
                 },
                 {
                     "id": 74,
@@ -487,7 +521,7 @@
                         0.0,
                         0.0
                     ],
-                    "crecimiento": 3.0
+                    "crecimiento": 0.0
                 },
                 {
                     "id": 75,
@@ -536,7 +570,7 @@
                         0.0,
                         0.0
                     ],
-                    "crecimiento": 4.0
+                    "crecimiento": 0.0
                 }
             ],
             "rubros": [

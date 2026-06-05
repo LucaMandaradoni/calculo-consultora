@@ -30,6 +30,14 @@ class Empresa:
             "rent_bruta":       0
         }
 
+        # Parametros de proyeccion (compartidos por toda la empresa)
+        # inflaciones_mensuales: inflacion de cada mes del año proyectado (Ene..Dic)
+        # inflacion_dic_anterior: inflacion de diciembre del año anterior (arranca enero)
+        self.inflaciones_mensuales = data.get("inflaciones_mensuales", [0.0] * 12)
+        self.inflacion_dic_anterior = data.get("inflacion_dic_anterior", 0.0)
+        self.modo_inflacion_rubro = data.get("modo_inflacion_rubro", "calculada")
+        self.inflacion_rubro_manual = data.get("inflacion_rubro_manual", 0.0)
+
         self.unidades = [UnidadDeNegocio(u) for u in data.get("unidades_de_negocio", [])]
         self.rubros = [Rubro(r) for r in data.get("rubros", [])]
         self.cuentas_contables = [CuentaContable(c) for c in data.get("cuentas_contables", [])]
@@ -45,6 +53,10 @@ class Empresa:
             "nombre": self.nombre,
             "margen": self.margen,
             "rent_neta_deseada_mensual": self.rent_neta_deseada_mensual,
+            "inflaciones_mensuales": self.inflaciones_mensuales,
+            "inflacion_dic_anterior": self.inflacion_dic_anterior,
+            "modo_inflacion_rubro": self.modo_inflacion_rubro,
+            "inflacion_rubro_manual": self.inflacion_rubro_manual,
             # La empresa le pide a sus hijos que se conviertan a dict
             "unidades_de_negocio": [u.to_dict() for u in self.unidades],
             "rubros": [r.to_dict() for r in self.rubros],
@@ -155,35 +167,95 @@ class Empresa:
         
         
 
-    def calcular_venta_proyectada_mes_por_mes(self, unidad, inflaciones_mes_a_mes, crecimiento):
-        
-        ventas_pasadas = unidad.ventas_pasadas or [0] * 12
-        ventas_proyectadas = []
+    @staticmethod
+    def _a_fraccion(valor):
+        """Normaliza un porcentaje a fraccion. Acepta 10 (=10%) o 0.10 indistintamente."""
+        return valor / 100 if valor >= 1 else valor
 
-        inflacion_rubro = self.calcular_inflacion_del_rubro()
+    def inflacion_rubro_efectiva(self):
+        """
+        Inflacion del rubro a aplicar en la proyeccion, como fraccion.
+        Segun el modo elegido por el usuario: calculada (suma de rubros) o manual.
+        """
+        if self.modo_inflacion_rubro == "manual":
+            return self._a_fraccion(self.inflacion_rubro_manual)
+        return self._a_fraccion(self.calcular_inflacion_del_rubro())
 
-        if inflacion_rubro >= 1:
-           inflacion_rubro = inflacion_rubro/100
+    def inflaciones_mensuales_normalizadas(self):
+        """Inflacion de cada mes del año proyectado (Ene..Dic), como fraccion."""
+        inflaciones = self.inflaciones_mensuales or [0.0] * 12
+        return [
+            self._a_fraccion(inflaciones[i]) if i < len(inflaciones) else 0.0
+            for i in range(12)
+        ]
 
-        if crecimiento >= 1:
-            crecimiento = crecimiento/100
-            # print("crecimiento ", crecimiento)
+    def inflaciones_para_ventas(self):
+        """
+        Inflacion que aplica a cada mes proyectado de VENTAS/COSTOS (Ene..Dic).
+        Cada mes usa la inflacion del mes INMEDIATAMENTE ANTERIOR: enero arranca
+        con diciembre del año anterior, febrero usa enero, ..., diciembre usa noviembre.
+        """
+        infl = self.inflaciones_mensuales_normalizadas()        # Ene..Dic
+        dic_anterior = self._a_fraccion(self.inflacion_dic_anterior)
+        return [dic_anterior] + infl[0:11]                       # [Dic-ant, Ene..Nov]
 
-        factor_acumulado = 1 + inflacion_rubro
+    def factor_inflacion_acumulada(self):
+        """
+        Factor de inflacion mensual COMPUESTO (acumulado), un valor por mes.
+        Solo lo usan los GASTOS: arrancan en Enero y acumulan hasta cada mes.
+        factor[k] = factor[k-1] * (1 + infl[k]).
+        Replica la fila de 'inflacion acumulada' del Excel (3.0, 3.09, 3.2136, ...).
+        """
+        factores = []
+        acumulado = 1.0
+        for mensual in self.inflaciones_mensuales_normalizadas():
+            acumulado *= (1 + mensual)
+            factores.append(acumulado)
+        return factores
 
+    def proyectar_serie(self, base, crecimiento, aplicar_rubro=True):
+        """
+        Nucleo de proyeccion mes a mes para VENTAS y COSTOS.
+        La inflacion mensual se aplica POR MES (independiente, NO acumulada),
+        tal como lo hace la planilla:
+            proyeccion[mes] = base[mes] * (1+crecimiento) * (1+inflacion_rubro) * (1+inflacion_mes_anterior)
+        """
+        base = (base or [0.0] * 12)[:]
+        if len(base) < 12:
+            base = base + [0.0] * (12 - len(base))
+
+        rubro = self.inflacion_rubro_efectiva() if aplicar_rubro else 0.0
+        crec = self._a_fraccion(crecimiento)
+        inflaciones = self.inflaciones_para_ventas()
+
+        proyectada = []
         for i in range(12):
-            venta_inflada_rubro = ventas_pasadas[i] * (1 + inflacion_rubro)
-            inflacion_del_mes = inflaciones_mes_a_mes[i]
-        
-            if inflacion_del_mes >= 1:
-                inflacion_del_mes = inflacion_del_mes/100
-        
-            venta_con_inflaciones_aplicadas = venta_inflada_rubro * (1 + inflacion_del_mes)
-            venta_proyectada = venta_con_inflaciones_aplicadas * (1 + crecimiento)
-            ventas_proyectadas.append(round(venta_proyectada, 2))
-        
-        return ventas_proyectadas
-        
+            valor = base[i] * (1 + crec) * (1 + rubro) * (1 + inflaciones[i])
+            proyectada.append(round(valor, 2))
+        return proyectada
+
+    def proyectar_ventas(self, unidad):
+        return self.proyectar_serie(unidad.ventas_pasadas, unidad.crecimiento)
+
+    def proyectar_costos(self, unidad):
+        return self.proyectar_serie(unidad.obtener_costos(), unidad.crecimiento)
+
+    def proyectar_gastos(self, cuenta):
+        """
+        Gastos proyectados: el gasto de noviembre se infla mes a mes con la
+        inflacion acumulada (sin crecimiento ni inflacion del rubro).
+        """
+        base_mensual = cuenta.gasto_mes_noviembre()
+        factores = self.factor_inflacion_acumulada()
+        return [round(base_mensual * f, 2) for f in factores]
+
+    def calcular_venta_proyectada_mes_por_mes(self, unidad, inflaciones_mes_a_mes=None, crecimiento=None):
+        """
+        Compatibilidad con llamadores existentes. La inflacion mensual y el
+        crecimiento ahora se toman de la empresa / unidad, no de los argumentos.
+        """
+        return self.proyectar_ventas(unidad)
+
 
     def buscar_unidad(self, id_unidad):
         for u in self.unidades:

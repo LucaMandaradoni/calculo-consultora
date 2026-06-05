@@ -1,9 +1,13 @@
+import datetime
+
 from PySide6.QtWidgets import (
     QApplication, QWidget, QListWidget,
     QTableView, QHBoxLayout, QVBoxLayout,
     QLabel, QComboBox, QFormLayout, QDoubleSpinBox, QPushButton, QInputDialog, QMessageBox,
     QHeaderView, QAbstractItemView
 )
+
+_ANO_ANTERIOR = datetime.date.today().year - 1
 
 
 
@@ -132,7 +136,7 @@ class SeccionParametrosEmpresa(QWidget):
         QMessageBox.information(
             self,
             "¿De donde sale este valor?",
-            "Se toma como referencia el gasto total del mes de noviembre del año pasado"
+            f"Se toma como referencia el gasto total del mes de noviembre de {_ANO_ANTERIOR}"
         )
 
 

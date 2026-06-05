@@ -1,9 +1,14 @@
+import datetime
+
 from PySide6.QtWidgets import (
     QApplication, QWidget, QListWidget,
     QTableView, QHBoxLayout, QVBoxLayout,
     QLabel, QComboBox, QFormLayout, QDoubleSpinBox, QPushButton, QInputDialog, QMessageBox,
     QHeaderView, QAbstractItemView, QTabWidget
 )
+
+_ANO_ACTUAL = datetime.date.today().year
+_ANO_ANTERIOR = _ANO_ACTUAL - 1
 
 from ui.secciones import SeccionParametrosEmpresa, SeccionAccionesUnidades
 from ui.tabla_mensual import TablaMensualModel
@@ -248,7 +253,7 @@ class TabCargaDatos(QWidget):
 
         # SECCION VENTAS REALES
         self.seccion_ventas_reales = SeccionTablaMensual(
-            titulo="Ventas de este año",
+            titulo=f"Ventas {_ANO_ACTUAL}",
             descripcion=(
                 "Muestra las ventas reales ingresadas mes a mes. "
                 "Los meses sin datos completados muestran las ventas estimadas de la proyección "
@@ -282,7 +287,7 @@ class TabCargaDatos(QWidget):
         tabs_tablas = QTabWidget()
         tabs_tablas.setDocumentMode(True)
 
-        tabs_tablas.addTab(self.seccion_ventas, "Ventas del año pasado")
+        tabs_tablas.addTab(self.seccion_ventas, f"Ventas {_ANO_ANTERIOR}")
         tabs_tablas.addTab(self.seccion_costos, "Costos por unidad")
         tabs_tablas.addTab(self.seccion_gastos, "Gastos estructura")
         tabs_tablas.addTab(self.seccion_ventas_reales, "Presupuesto economico real")

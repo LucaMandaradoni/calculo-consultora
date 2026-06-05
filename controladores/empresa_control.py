@@ -313,11 +313,50 @@ class EmpresaController(QObject):
             self,
             empresa,
             unidad,
-            inflaciones_mes_a_mes,
-            crecimiento,
+            inflaciones_mes_a_mes=None,
+            crecimiento=None,
             ):
-        
-        return self.gestor.obtener_venta_proyectada(empresa.id, unidad, inflaciones_mes_a_mes, crecimiento)
+
+        return empresa.proyectar_ventas(unidad)
+
+
+    def obtener_costo_proyectado(self, empresa, unidad):
+        return empresa.proyectar_costos(unidad)
+
+
+    def obtener_gasto_proyectado(self, empresa, cuenta):
+        return empresa.proyectar_gastos(cuenta)
+
+
+    # PARAMETROS DE PROYECCION (INFLACION)
+
+    def actualizar_inflacion_mensual(self, empresa, mes, valor):
+        inflaciones = empresa.inflaciones_mensuales
+        if len(inflaciones) < 12:
+            inflaciones = inflaciones + [0.0] * (12 - len(inflaciones))
+        inflaciones[mes] = valor
+        empresa.inflaciones_mensuales = inflaciones
+        self.reflejar_cambio_en_proyeccion(empresa)
+        return True
+
+    def actualizar_inflacion_dic_anterior(self, empresa, valor):
+        empresa.inflacion_dic_anterior = valor
+        self.reflejar_cambio_en_proyeccion(empresa)
+        return True
+
+    def actualizar_modo_inflacion_rubro(self, empresa, modo):
+        empresa.modo_inflacion_rubro = modo
+        self.gestor.guardar_estado()
+        self.valor_unidades_cambiado.emit()
+
+    def actualizar_inflacion_rubro_manual(self, empresa, valor):
+        empresa.inflacion_rubro_manual = valor
+        self.gestor.guardar_estado()
+        self.valor_unidades_cambiado.emit()
+
+    def obtener_inflacion_rubro_calculada(self, empresa):
+        """Inflacion del rubro calculada (suma de rubros), en %."""
+        return empresa.calcular_inflacion_del_rubro()
 
 
 

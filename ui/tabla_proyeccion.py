@@ -16,9 +16,10 @@ class TablaProyeccionModel(TablaMensualModel):
         controller,
         get_items_fn,
         get_nombre_fn,
-        inflaciones_fn,
         crecimiento_fn,
         set_crecimiento_fn,
+        proyeccion_fn,
+        crecimiento_editable=True,
         nombre_columna_0="Item"
     ):
 
@@ -32,24 +33,16 @@ class TablaProyeccionModel(TablaMensualModel):
 
         self.controller = controller
 
-        self.get_inflaciones = inflaciones_fn
         self.get_crecimiento = crecimiento_fn
         self.set_crecimiento = set_crecimiento_fn
+        self.proyeccion_fn = proyeccion_fn
+        self.crecimiento_editable = crecimiento_editable
 
     def columnCount(self, parent=QModelIndex()):
         return 15
 
     def obtener_valores_proyectados(self, item):
-
-        inflaciones = self.get_inflaciones(self.empresa)
-        crecimiento = self.get_crecimiento(item)
-
-        return self.controller.obtener_venta_proyectada(
-            self.empresa,
-            item,
-            inflaciones,
-            crecimiento
-        )
+        return self.proyeccion_fn(self.empresa, item)
 
     def headerData(self, section, orientation, role):
 
@@ -130,7 +123,7 @@ class TablaProyeccionModel(TablaMensualModel):
         if self.es_fila_total(index.row()):
             return Qt.ItemIsEnabled
 
-        if index.column() == self.COL_CRECIMIENTO:
+        if index.column() == self.COL_CRECIMIENTO and self.crecimiento_editable:
 
             return (
                 Qt.ItemIsEnabled |
@@ -173,3 +166,40 @@ class TablaProyeccionModel(TablaMensualModel):
             return False
 
         return False
+
+
+class TablaGastosProyeccionModel(TablaMensualModel):
+    """
+    Gastos proyectados por cuenta contable. Solo lectura: los valores se
+    calculan inflando el gasto de noviembre con la inflacion acumulada.
+    Reutiliza el layout de TablaMensualModel (Nombre + 12 meses + Total + fila TOTAL).
+    """
+
+    def __init__(
+        self,
+        controller,
+        get_items_fn,
+        get_nombre_fn,
+        proyeccion_fn,
+        nombre_columna_0="Cuenta Contable"
+    ):
+        super().__init__(
+            get_items_fn=get_items_fn,
+            get_nombre_fn=get_nombre_fn,
+            get_valores_fn=self._valores_proyectados,
+            set_valor_fn=None,
+            nombre_columna_0=nombre_columna_0
+        )
+        self.controller = controller
+        self.proyeccion_fn = proyeccion_fn
+
+    def _valores_proyectados(self, item):
+        if self.empresa is None:
+            return [0.0] * 12
+        return self.proyeccion_fn(self.empresa, item)
+
+    def flags(self, index):
+        # Tabla de solo lectura
+        if self.es_fila_total(index.row()):
+            return Qt.ItemIsEnabled | Qt.ItemIsSelectable
+        return Qt.ItemIsEnabled | Qt.ItemIsSelectable
