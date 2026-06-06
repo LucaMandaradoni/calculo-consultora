@@ -38,6 +38,7 @@ class Empresa:
         self.modo_inflacion_rubro = data.get("modo_inflacion_rubro", "calculada")
         self.inflacion_rubro_manual = data.get("inflacion_rubro_manual", 0.0)
         self.cotizacion_dolar = data.get("cotizacion_dolar", 0.0)
+        self.moneda_ganancia = data.get("moneda_ganancia", "USD")
 
         self.unidades = [UnidadDeNegocio(u) for u in data.get("unidades_de_negocio", [])]
         self.rubros = [Rubro(r) for r in data.get("rubros", [])]
@@ -59,6 +60,7 @@ class Empresa:
             "modo_inflacion_rubro": self.modo_inflacion_rubro,
             "inflacion_rubro_manual": self.inflacion_rubro_manual,
             "cotizacion_dolar": self.cotizacion_dolar,
+            "moneda_ganancia": self.moneda_ganancia,
             # La empresa le pide a sus hijos que se conviertan a dict
             "unidades_de_negocio": [u.to_dict() for u in self.unidades],
             "rubros": [r.to_dict() for r in self.rubros],
@@ -143,9 +145,16 @@ class Empresa:
             return
         
 
+        
         gasto_anual = self.gasto_mensual() * 12.5
 
-        renta_anual_deseada = self.rent_neta_deseada_mensual
+        if self.moneda_ganancia == "ARS":
+            renta_anual_deseada = self.rent_neta_deseada_mensual
+        else:  # USD
+            renta_anual_deseada = self.rent_neta_deseada_mensual * self.cotizacion_dolar
+
+        
+
         rent_bruta_anual_necesaria = gasto_anual + renta_anual_deseada
 
         margen_decimal = self.margen
@@ -159,11 +168,11 @@ class Empresa:
         venta_anual_objetivo = costo_anual + rent_bruta_anual_necesaria
         venta_mensual_objetivo = venta_anual_objetivo / 12
 
-        # print("ME LLAMARON A PROYECTAR")
+
 
         self.proyeccion["ventas_mensuales"] = [venta_mensual_objetivo]*12
         self.proyeccion["ventas_anuales"] = venta_anual_objetivo
-        # self.proyeccion["ventas_usd"] = venta_anual_objetivo / self.dolar_blue if self.dolar_blue else 0
+        self.proyeccion["ventas_usd"] = venta_anual_objetivo / self.cotizacion_dolar if self.cotizacion_dolar else 0
         self.proyeccion["gasto_anual"] = gasto_anual
         self.proyeccion["rent_bruta"] = rent_bruta_anual_necesaria
         
@@ -219,7 +228,6 @@ class Empresa:
         """
         Nucleo de proyeccion mes a mes para VENTAS y COSTOS.
         La inflacion mensual se aplica POR MES (independiente, NO acumulada),
-        tal como lo hace la planilla:
             proyeccion[mes] = base[mes] * (1+crecimiento) * (1+inflacion_rubro) * (1+inflacion_mes_anterior)
         """
         base = (base or [0.0] * 12)[:]
@@ -232,7 +240,10 @@ class Empresa:
 
         proyectada = []
         for i in range(12):
-            valor = base[i] * (1 + crec) * (1 + rubro) * (1 + inflaciones[i])
+            valor = base[i] * (1 + rubro) * (1 + crec) * (1 + inflaciones[i])
+                
+
+
             proyectada.append(round(valor, 2))
         return proyectada
 

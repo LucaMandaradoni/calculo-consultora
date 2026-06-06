@@ -23,6 +23,7 @@
             "modo_inflacion_rubro": "manual",
             "inflacion_rubro_manual": 81.0,
             "cotizacion_dolar": 0.0,
+            "moneda_ganancia": "USD",
             "unidades_de_negocio": [
                 {
                     "id": 51,
@@ -510,7 +511,7 @@
             "id": 27,
             "nombre": "EJEMPLO EXCEL",
             "margen": 108.0,
-            "rent_neta_deseada_mensual": 350000000.0,
+            "rent_neta_deseada_mensual": 350000.0,
             "inflaciones_mensuales": [
                 2.0,
                 3.0,
@@ -527,8 +528,9 @@
             ],
             "inflacion_dic_anterior": 1.0,
             "modo_inflacion_rubro": "calculada",
-            "inflacion_rubro_manual": 2.0,
-            "cotizacion_dolar": 0.0,
+            "inflacion_rubro_manual": 85.44,
+            "cotizacion_dolar": 1000.0,
+            "moneda_ganancia": "USD",
             "unidades_de_negocio": [
                 {
                     "id": 72,

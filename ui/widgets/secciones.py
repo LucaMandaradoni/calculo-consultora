@@ -5,7 +5,7 @@ from PySide6.QtWidgets import (
     QApplication, QWidget, QListWidget,
     QTableView, QHBoxLayout, QVBoxLayout, QGridLayout,
     QLabel, QComboBox, QFormLayout, QDoubleSpinBox, QPushButton, QInputDialog, QMessageBox,
-    QHeaderView, QAbstractItemView, QFrame
+    QHeaderView, QAbstractItemView, QFrame, QButtonGroup
 )
 
 from ui.helpers.estilos import (
@@ -39,6 +39,23 @@ _ESTILO_BTN_INFO = f"""
         font-weight: 700;
     }}
     QPushButton:hover {{ background: #eff6ff; }}
+"""
+
+_ESTILO_BTN_MONEDA = f"""
+    QPushButton {{
+        border: 1px solid {COLOR_BORDE};
+        padding: 4px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        background: {COLOR_BLANCO};
+        color: {COLOR_TEXTO_SECUNDARIO};
+    }}
+    QPushButton:checked {{
+        background: {COLOR_PRIMARIO};
+        color: white;
+        border-color: {COLOR_PRIMARIO};
+    }}
+    QPushButton:hover:!checked {{ background: #f1f5f9; }}
 """
 
 
@@ -84,7 +101,7 @@ class SeccionParametrosEmpresa(QFrame):
             sp.setButtonSymbols(QDoubleSpinBox.NoButtons)
 
         self.input_ganancia.setRange(0, MAX_VALOR)
-        self.input_ganancia.setPrefix("US$ ")
+        self.input_ganancia.setPrefix("US$ ")  # se sobreescribe en _aplicar_moneda_ui al refrescar
         self.input_dolar.setRange(0, MAX_VALOR)
         self.input_dolar.setPrefix("$ ")
         self.input_gasto.setRange(0, MAX_VALOR)
@@ -103,8 +120,39 @@ class SeccionParametrosEmpresa(QFrame):
         self.btn_info_gasto.setCursor(Qt.PointingHandCursor)
         self.btn_info_gasto.setStyleSheet(_ESTILO_BTN_INFO)
 
+        # Toggle USD / ARS para la ganancia
+        self.btn_usd = QPushButton("US$")
+        self.btn_ars = QPushButton("ARS")
+        for btn in (self.btn_usd, self.btn_ars):
+            btn.setCheckable(True)
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.setStyleSheet(_ESTILO_BTN_MONEDA)
+            btn.setFixedHeight(32)
+        self.btn_usd.setStyleSheet(
+            _ESTILO_BTN_MONEDA + "QPushButton { border-radius: 6px 0 0 6px; border-right: none; }"
+        )
+        self.btn_ars.setStyleSheet(
+            _ESTILO_BTN_MONEDA + "QPushButton { border-radius: 0 6px 6px 0; }"
+        )
+        self._grupo_moneda = QButtonGroup(self)
+        self._grupo_moneda.setExclusive(True)
+        self._grupo_moneda.addButton(self.btn_usd, 0)
+        self._grupo_moneda.addButton(self.btn_ars, 1)
+        self.btn_usd.setChecked(True)
+
+        toggle_moneda = QHBoxLayout()
+        toggle_moneda.setSpacing(0)
+        toggle_moneda.addWidget(self.btn_usd)
+        toggle_moneda.addWidget(self.btn_ars)
+        toggle_moneda.addStretch()
+
         # Fila 0: Ganancia | Markup
-        grid.addWidget(self._lbl("Ganancia neta esperada (mensual)"), 0, 0)
+        lbl_ganancia_fila = QVBoxLayout()
+        lbl_ganancia_fila.setSpacing(4)
+        lbl_ganancia_fila.addWidget(self._lbl("Ganancia neta esperada (mensual)"))
+        lbl_ganancia_fila.addLayout(toggle_moneda)
+
+        grid.addLayout(lbl_ganancia_fila, 0, 0)
         grid.addWidget(self.input_ganancia, 0, 1)
         grid.addWidget(self._lbl("Markup"), 0, 2)
         grid.addLayout(self._con_boton(self.input_margen, self.btn_info_markup), 0, 3)
@@ -133,6 +181,8 @@ class SeccionParametrosEmpresa(QFrame):
         self.input_margen.valueChanged.connect(self.cambio_margen)
         self.input_dolar.valueChanged.connect(self.cambio_dolar)
         self.input_ganancia.valueChanged.connect(self.cambio_ganancia)
+        self.btn_usd.clicked.connect(lambda: self._cambiar_moneda("USD"))
+        self.btn_ars.clicked.connect(lambda: self._cambiar_moneda("ARS"))
 
         # El gasto mensual se recalcula al cambiar cualquier valor (p.ej. gastos de noviembre)
         self.controller.valor_unidades_cambiado.connect(self._refrescar_gasto_calculado)
@@ -162,8 +212,30 @@ class SeccionParametrosEmpresa(QFrame):
         self.input_gasto.setValue(empresa.gasto_mensual())
         self.input_dolar.setValue(getattr(empresa, "cotizacion_dolar", 0.0))
 
+        moneda = getattr(empresa, "moneda_ganancia", "USD")
+        self._aplicar_moneda_ui(moneda)
+
         for sp in (self.input_margen, self.input_gasto, self.input_dolar, self.input_ganancia):
             sp.blockSignals(False)
+
+    def _cambiar_moneda(self, moneda):
+        if not self.empresa:
+            return
+        self._aplicar_moneda_ui(moneda)
+        self.controller.actualizar_moneda_ganancia(self.empresa, moneda)
+
+    def _aplicar_moneda_ui(self, moneda):
+        """Actualiza el prefijo y el estado de los botones sin emitir señales."""
+        self.btn_usd.blockSignals(True)
+        self.btn_ars.blockSignals(True)
+        if moneda == "ARS":
+            self.btn_ars.setChecked(True)
+            self.input_ganancia.setPrefix("$ ")
+        else:
+            self.btn_usd.setChecked(True)
+            self.input_ganancia.setPrefix("US$ ")
+        self.btn_usd.blockSignals(False)
+        self.btn_ars.blockSignals(False)
 
     def _refrescar_gasto_calculado(self):
         """Mantiene sincronizado el gasto mensual con los gastos de noviembre."""

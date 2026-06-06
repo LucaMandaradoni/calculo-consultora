@@ -295,6 +295,10 @@ class EmpresaController(QObject):
         empresa.rent_neta_deseada_mensual = valor
         self.reflejar_cambio_en_proyeccion(empresa)
 
+    def actualizar_moneda_ganancia(self, empresa, moneda):
+        empresa.moneda_ganancia = moneda
+        self.reflejar_cambio_en_proyeccion(empresa)
+
 
     def reflejar_cambio_en_proyeccion(self, empresa):
         empresa.calcular_proyeccion()
