@@ -11,6 +11,8 @@ class UnidadDeNegocio:
 
 
         self.ventas_reales = data.get("ventas_reales", [0]*12)
+        # costos reales del año en curso (se cargan mes a mes)
+        self.costos_reales = data.get("costos_reales", [0]*12)
         self.crecimiento = data.get("crecimiento", 0)
 
 
@@ -19,12 +21,13 @@ class UnidadDeNegocio:
             "id": self.id,
             "nombre": self.nombre,
             "ventas_pasadas": self.ventas_pasadas,
-            
+
             "costos": self.costos,
             "modo_costos": self.modo_costos,
             "porcentaje_costo": self.porcentaje_costo,
-            
+
             "ventas_reales": self.ventas_reales,
+            "costos_reales": self.costos_reales,
             "crecimiento": self.crecimiento
         }
 

@@ -5,8 +5,10 @@ from PySide6.QtWidgets import (
     QInputDialog, QHeaderView, QGraphicsDropShadowEffect
 )
 
-from ui.tab_unidades import TabCargaDatos, TabPresupuestoEconomico, TabPresupuestoEconomicoReal
+from ui.tab_unidades import TabCargaDatos
 from ui.tab_presupuesto_economico import TabProyeccion
+from ui.tab_presupuesto_real import TabPresupuestoEconomicoReal
+from ui.tab_graficos import TabGraficos
 from ui.tab_inflacion_rubro import TabInflacionRubro
 from ui.estilos import *
 
@@ -78,15 +80,19 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.tab_carga = TabCargaDatos(self.controller)
         self.tab_proyecciones = TabProyeccion(self.controller)
-        
+        self.tab_presupuesto_real = TabPresupuestoEconomicoReal(self.controller)
+        self.tab_graficos = TabGraficos(self.controller)
         self.tab_inflacion = TabInflacionRubro(self.controller)
 
+        self._titulo_tab_carga = "📥  CARGA DE DATOS"
+        self._titulo_tab_real = "📊  PRESUPUESTO REAL"
 
-
-        self.tabs.addTab(self.tab_carga, "📥  CARGA DE DATOS")
+        self._idx_tab_carga = self.tabs.addTab(self.tab_carga, self._titulo_tab_carga)
         self.tabs.addTab(self.tab_proyecciones, "📈  PROYECCIÓN ECONÓMICA")
+        self._idx_tab_real = self.tabs.addTab(self.tab_presupuesto_real, self._titulo_tab_real)
+        self._idx_tab_graficos = self.tabs.addTab(self.tab_graficos, "📉  DESVÍOS")
         self.tabs.addTab(self.tab_inflacion, "💸 INFLACION DEL RUBRO")
-        
+
         main_layout.addWidget(self.tabs)
 
 
@@ -109,6 +115,9 @@ class MainWindow(QMainWindow):
         self.controller.estructura_empresa_cambiada.connect(self.refrescar_ui)
 
         self.controller.valor_unidades_cambiado.connect(self.actualizar_kpis)
+        self.controller.valor_unidades_cambiado.connect(self._on_valores_cambiados)
+
+        self.tabs.currentChanged.connect(self._on_tab_changed)
 
 
 
@@ -250,7 +259,42 @@ class MainWindow(QMainWindow):
 
         self.tab_carga.refrescar(empresa)
         self.tab_proyecciones.refrescar(empresa)
+        self.tab_presupuesto_real.refrescar(empresa)
+        self.tab_graficos.refrescar(empresa)
         self.tab_inflacion.refrescar(empresa)
+
+        self._actualizar_badges_datos_reales()
+
+
+    def _actualizar_badges_datos_reales(self):
+        """Agrega/saca el ⚠️ en las tabs de Carga y Presupuesto real."""
+        pendiente = getattr(self.tab_carga, "hay_datos_pendientes", False)
+        sufijo = "   ⚠️" if pendiente else ""
+        self.tabs.setTabText(self._idx_tab_carga, self._titulo_tab_carga + sufijo)
+        self.tabs.setTabText(self._idx_tab_real, self._titulo_tab_real + sufijo)
+
+
+    def _on_valores_cambiados(self):
+        """Tras editar un valor: recalcula avisos de datos reales y badges."""
+        empresa = self.selector_empresa.currentData()
+        if empresa is None:
+            return
+        self.tab_carga.actualizar_avisos(empresa)
+        self._actualizar_badges_datos_reales()
+
+
+    def _on_tab_changed(self, idx):
+        """Al cambiar de tab, refresca la que se vuelve visible."""
+        empresa = self.selector_empresa.currentData()
+        if empresa is None:
+            return
+        if idx == self._idx_tab_real:
+            self.tab_presupuesto_real.refrescar(empresa)
+        elif idx == self._idx_tab_graficos:
+            self.tab_graficos.refrescar(empresa)
+        elif idx == self._idx_tab_carga:
+            self.tab_carga.actualizar_avisos(empresa)
+        self._actualizar_badges_datos_reales()
 
 
     # def actualizar_kpi(self, empresa):

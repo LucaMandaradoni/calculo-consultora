@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (
     QApplication, QWidget, QListWidget,
     QTableView, QHBoxLayout, QVBoxLayout,
     QLabel, QComboBox, QFormLayout, QDoubleSpinBox, QPushButton, QInputDialog, QMessageBox,
-    QHeaderView, QAbstractItemView, QTabWidget
+    QHeaderView, QAbstractItemView, QTabWidget, QScrollArea
 )
 
 _ANO_ACTUAL = datetime.date.today().year
@@ -16,7 +16,9 @@ from ui.tabla_costos import TablaCostosModel
 from ui.selector_costo import ModoCostoDelegate
 from ui.tabla_editable import TablaEditable
 from ui.acciones_tablas import BarraAccionesTabla
-from ui.tabla_ventas_reales import TablaVentasRealesModel
+from ui.tabla_input_real import TablaInputRealModel
+from ui.banner_aviso import BannerAviso
+from ui.avisos import texto_aviso_datos_reales
 
 
 
@@ -251,55 +253,105 @@ class TabCargaDatos(QWidget):
             tipo_tabla= TablaMensualModel
         )
 
-        # SECCION VENTAS REALES
+        # SUBTAB: CARGA DE DATOS REALES (ventas / costos / gastos del año en curso)
+        self.subtab_datos_reales = self._construir_subtab_datos_reales()
+
+        layout_principal.addWidget(self.parametros)
+
+
+        # Cada tabla tiene una pequenia tab propia
+        self.tabs_tablas = QTabWidget()
+        self.tabs_tablas.setDocumentMode(True)
+
+        self.tabs_tablas.addTab(self.seccion_ventas, f"Ventas {_ANO_ANTERIOR}")
+        self.tabs_tablas.addTab(self.seccion_costos, "Costos por unidad")
+        self.tabs_tablas.addTab(self.seccion_gastos, "Gastos estructura")
+        self._idx_datos_reales = self.tabs_tablas.addTab(
+            self.subtab_datos_reales, self._titulo_subtab_reales()
+        )
+
+        layout_principal.setSpacing(16)
+        layout_principal.setContentsMargins(12, 12, 12, 12)
+        layout_principal.addWidget(self.tabs_tablas)
+
+        # bandera para que el MainWindow sepa si hay datos pendientes
+        self.hay_datos_pendientes = False
+
+
+    def _titulo_subtab_reales(self, pendientes=False):
+        prefijo = "⚠️ " if pendientes else "📋 "
+        return f"{prefijo}Datos reales {_ANO_ACTUAL}"
+
+
+    def _construir_subtab_datos_reales(self):
+        """Subtab con las 3 tablas de input para los datos reales del año."""
+        contenedor = QWidget()
+        layout = QVBoxLayout(contenedor)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(14)
+
+        self.banner_reales = BannerAviso()
+        layout.addWidget(self.banner_reales)
+
+        descripcion = (
+            "Cargá los valores reales de cada mes ya finalizado. "
+            "Los meses que todavía no sucedieron quedan en blanco."
+        )
+
         self.seccion_ventas_reales = SeccionTablaMensual(
-            titulo=f"Ventas {_ANO_ACTUAL}",
-            descripcion=(
-                "Muestra las ventas reales ingresadas mes a mes. "
-                "Los meses sin datos completados muestran las ventas estimadas de la proyección "
-                "(en color gris). Los valores reales se destacan en color ROJO y negrita."
-            ),
-            acciones=None,
-            model=TablaVentasRealesModel(
-                controller=self.controller,
+            titulo=f"Ventas reales {_ANO_ACTUAL}",
+            descripcion=descripcion,
+            model=TablaInputRealModel(
                 get_items_fn=lambda emp: emp.unidades,
                 get_nombre_fn=lambda uni: uni.nombre,
                 get_valores_fn=lambda uni: uni.ventas_reales,
                 set_valor_fn=lambda emp, item, mes, val:
                     self.controller.actualizar_valor_generico(
-                        emp,
-                        item,
-                        "ventas_reales",
-                        mes,
-                        val
+                        emp, item, "ventas_reales", mes, val
                     ),
-
-                get_inflaciones_fn=lambda emp: getattr(emp, "inflaciones_mensuales", [0]*12), 
-                get_crecimiento_fn=lambda uni: getattr(uni, "crecimiento", 0.0),
-                nombre_columna_0="Unidad de Negocio"
-            )
+                nombre_columna_0="Unidad de Negocio",
+            ),
         )
-      
-        layout_principal.addWidget(self.parametros)
-        
-        
-        # Cada tabla tiene una pequenia tab propia        
-        tabs_tablas = QTabWidget()
-        tabs_tablas.setDocumentMode(True)
 
-        tabs_tablas.addTab(self.seccion_ventas, f"Ventas {_ANO_ANTERIOR}")
-        tabs_tablas.addTab(self.seccion_costos, "Costos por unidad")
-        tabs_tablas.addTab(self.seccion_gastos, "Gastos estructura")
-        tabs_tablas.addTab(self.seccion_ventas_reales, "Presupuesto economico real")
+        self.seccion_costos_reales = SeccionTablaMensual(
+            titulo=f"Costos reales {_ANO_ACTUAL}",
+            descripcion=descripcion,
+            model=TablaInputRealModel(
+                get_items_fn=lambda emp: emp.unidades,
+                get_nombre_fn=lambda uni: uni.nombre,
+                get_valores_fn=lambda uni: uni.costos_reales,
+                set_valor_fn=lambda emp, item, mes, val:
+                    self.controller.actualizar_valor_generico(
+                        emp, item, "costos_reales", mes, val
+                    ),
+                nombre_columna_0="Unidad de Negocio",
+            ),
+        )
 
+        self.seccion_gastos_reales = SeccionTablaMensual(
+            titulo=f"Gastos reales {_ANO_ACTUAL}",
+            descripcion=descripcion,
+            model=TablaInputRealModel(
+                get_items_fn=lambda emp: emp.cuentas_contables,
+                get_nombre_fn=lambda cta: cta.nombre,
+                get_valores_fn=lambda cta: cta.gastos_reales,
+                set_valor_fn=lambda emp, item, mes, val:
+                    self.controller.actualizar_valor_generico(
+                        emp, item, "gastos_reales", mes, val
+                    ),
+                nombre_columna_0="Cuenta Contable",
+            ),
+        )
 
-        layout_principal.setSpacing(16)
-        layout_principal.setContentsMargins(12, 12, 12, 12)
-        layout_principal.addWidget(tabs_tablas)
-        # layout_principal.addStretch()
+        layout.addWidget(self.seccion_ventas_reales)
+        layout.addWidget(self.seccion_costos_reales)
+        layout.addWidget(self.seccion_gastos_reales)
 
-
-        # layout_principal.addStretch() # Para empujar todo para rriba
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.NoFrame)
+        scroll.setWidget(contenedor)
+        return scroll
 
 
     def crear_seccion_mensual(
@@ -337,12 +389,33 @@ class TabCargaDatos(QWidget):
 
     def refrescar(self, empresa):
         self.empresa = empresa
-        self.parametros.refrescar(empresa) 
+        self.parametros.refrescar(empresa)
 
         self.seccion_ventas.refrescar(empresa)
         self.seccion_costos.refrescar(empresa)
         self.seccion_gastos.refrescar(empresa)
+
         self.seccion_ventas_reales.refrescar(empresa)
+        self.seccion_costos_reales.refrescar(empresa)
+        self.seccion_gastos_reales.refrescar(empresa)
+
+        self.actualizar_avisos(empresa)
+
+
+    def actualizar_avisos(self, empresa):
+        """Recalcula los meses pendientes y refresca banner + badge del subtab."""
+        if empresa is None:
+            return
+        pendientes = self.controller.meses_pendientes_datos_reales(empresa)
+        self.hay_datos_pendientes = bool(pendientes)
+
+        self.banner_reales.actualizar(
+            texto_aviso_datos_reales(pendientes, _ANO_ACTUAL)
+        )
+        self.tabs_tablas.setTabText(
+            self._idx_datos_reales,
+            self._titulo_subtab_reales(self.hay_datos_pendientes)
+        )
 
 
     def crear_unidad_ui(self):
@@ -425,44 +498,3 @@ class TabCargaDatos(QWidget):
 
     def obtener_empresa_actual(self):
         return self.empresa
-
-
-
-
-class TabProyeccionAnual(QWidget):
-    def __init__(self, controller):
-        self.controller = controller
-        self.layout_principal = QVBoxLayout(self)
-
-
-        #TODO
-        # muestra facturacion total anio pasado
-        # promedio mensual -> facturacion total / 12
-        # margen (rentabilidad bruta sobre el costo)
-        # costo anual y porcentaje del costo sobre la fact
-        # rent bruta -> fact total - costo anual
-        # gasto anual y porcentaje del gasto sobre la fact
-        # muestra gasto mensual (gasto anual / 12,5)
-
-        # renta neta deseada (unidad dolar)
-        # cotizacion del dolar
-
-    
-# class TabProyeccion(QWidget):
-#     def __init__(self, controller):
-#         self.controller = controller
-#         self.layout_principal = QVBoxLayout(self)
-
-class TabPresupuestoEconomico(QWidget):
-    def __init__(self, controller):
-        self.controller = controller
-        self.layout_principal = QVBoxLayout(self)
-
-
-
-
-    
-class TabPresupuestoEconomicoReal(QWidget):
-    def __init__(self, controller):
-        self.controller = controller
-        self.layout_principal = QVBoxLayout(self)

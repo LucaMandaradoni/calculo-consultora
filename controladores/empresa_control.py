@@ -1,3 +1,5 @@
+import datetime
+
 from backend.gestorEmpresa import GestorEmpresas
 from PySide6.QtCore import QObject, Signal
 class EmpresaController(QObject):
@@ -357,6 +359,97 @@ class EmpresaController(QObject):
     def obtener_inflacion_rubro_calculada(self, empresa):
         """Inflacion del rubro calculada (suma de rubros), en %."""
         return empresa.calcular_inflacion_del_rubro()
+
+
+    # SEGUIMIENTO DE DATOS REALES (recordatorio de carga)
+
+    def meses_finalizados(self):
+        """Indices (0..11) de los meses del año en curso que ya terminaron."""
+        mes_actual = datetime.date.today().month   # 1..12
+        return list(range(mes_actual - 1))         # 0..mes_actual-2
+
+    def _mes_tiene_dato_real(self, empresa, mes):
+        for u in empresa.unidades:
+            if mes < len(u.ventas_reales) and u.ventas_reales[mes]:
+                return True
+            costos_reales = getattr(u, "costos_reales", [])
+            if mes < len(costos_reales) and costos_reales[mes]:
+                return True
+        for c in empresa.cuentas_contables:
+            gastos_reales = getattr(c, "gastos_reales", [])
+            if mes < len(gastos_reales) and gastos_reales[mes]:
+                return True
+        return False
+
+    def meses_pendientes_datos_reales(self, empresa):
+        """
+        Meses ya finalizados del año en curso que todavía no tienen ningún
+        dato real cargado (ni ventas, ni costos, ni gastos).
+        """
+        if empresa is None:
+            return []
+        return [
+            mes for mes in self.meses_finalizados()
+            if not self._mes_tiene_dato_real(empresa, mes)
+        ]
+
+
+    # SERIES COMPARATIVAS (real vs proyectado) PARA GRAFICOS
+
+    @staticmethod
+    def _serie_total(items, fn_por_item):
+        """Suma mes a mes (12) de una serie obtenida por item."""
+        total = [0.0] * 12
+        for item in items:
+            valores = fn_por_item(item) or []
+            for mes in range(12):
+                if mes < len(valores):
+                    total[mes] += valores[mes]
+        return total
+
+    def serie_proyectada_total(self, empresa, categoria):
+        """Serie proyectada agregada (12 meses) para 'ventas' | 'costos' | 'gastos'."""
+        if categoria == "ventas":
+            return self._serie_total(empresa.unidades, lambda u: empresa.proyectar_ventas(u))
+        if categoria == "costos":
+            return self._serie_total(empresa.unidades, lambda u: empresa.proyectar_costos(u))
+        if categoria == "gastos":
+            return self._serie_total(empresa.cuentas_contables, lambda c: empresa.proyectar_gastos(c))
+        return [0.0] * 12
+
+    def serie_real_total(self, empresa, categoria):
+        """Serie real agregada (12 meses); 0 en los meses todavía no cargados."""
+        if categoria == "ventas":
+            return self._serie_total(empresa.unidades, lambda u: u.ventas_reales)
+        if categoria == "costos":
+            return self._serie_total(empresa.unidades, lambda u: getattr(u, "costos_reales", []))
+        if categoria == "gastos":
+            return self._serie_total(empresa.cuentas_contables, lambda c: getattr(c, "gastos_reales", []))
+        return [0.0] * 12
+
+    def comparativa_real_vs_proyectado(self, empresa, categoria):
+        """
+        Devuelve dict con proyectado/real/meses_con_real y los acumulados de los
+        meses que tienen dato real (para medir el desvío de forma comparable).
+        """
+        proyectada = self.serie_proyectada_total(empresa, categoria)
+        real = self.serie_real_total(empresa, categoria)
+        meses_con_real = [m for m in range(12) if real[m] > 0]
+
+        acum_proy = sum(proyectada[m] for m in meses_con_real)
+        acum_real = sum(real[m] for m in meses_con_real)
+        desvio_abs = acum_real - acum_proy
+        desvio_pct = (desvio_abs / acum_proy * 100) if acum_proy else 0.0
+
+        return {
+            "proyectada": proyectada,
+            "real": real,
+            "meses_con_real": meses_con_real,
+            "acum_proyectado": acum_proy,
+            "acum_real": acum_real,
+            "desvio_abs": desvio_abs,
+            "desvio_pct": desvio_pct,
+        }
 
 
 
