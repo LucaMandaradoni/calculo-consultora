@@ -3,7 +3,7 @@ import datetime
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QBrush, QFont
 
-from ui.tabla_mensual import TablaMensualModel
+from ui.tablas.mensual import TablaMensualModel
 
 _MES_ACTUAL = datetime.date.today().month   # 1..12
 

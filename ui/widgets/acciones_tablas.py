@@ -3,7 +3,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QPushButton
 )
-from ui.estilos import *
+from ui.helpers.estilos import *
 
 # class BarraAccionesTabla(QWidget):
 

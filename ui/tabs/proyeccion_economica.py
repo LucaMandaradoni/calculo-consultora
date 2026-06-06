@@ -4,9 +4,9 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QTabWidget
 )
 
-from ui.tab_unidades import SeccionTablaMensual
-from ui.tabla_proyeccion import TablaProyeccionModel, TablaGastosProyeccionModel
-from ui.controles_proyeccion import SeccionControlesProyeccion
+from ui.tabs.carga_datos import SeccionTablaMensual
+from ui.tablas.proyeccion import TablaProyeccionModel, TablaGastosProyeccionModel
+from ui.widgets.controles_proyeccion import SeccionControlesProyeccion
 
 _ANO_ACTUAL = datetime.date.today().year
 _ANO_ANTERIOR = _ANO_ACTUAL - 1

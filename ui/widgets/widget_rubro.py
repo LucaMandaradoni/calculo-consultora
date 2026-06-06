@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QMessageBox
 )
 from PySide6.QtCore import Qt
-from ui.tabla_inflacion import TablaElementosRubroModel
+from ui.tablas.inflacion import TablaElementosRubroModel
 
 
 class WidgetRubro(QFrame):

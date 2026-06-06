@@ -1,12 +1,13 @@
 import sys
 import os
 
-ruta_ui = os.path.dirname(os.path.abspath(__file__))
-ruta_raiz = os.path.abspath(os.path.join(ruta_ui, '..'))
-ruta_backend = os.path.join(ruta_raiz, 'backend')
-
-sys.path.append(ruta_raiz)    # Para poder hacer 'from backend.gestorEmpresa ...'
-sys.path.append(ruta_backend) # Para que los archivos de backend se vean entre ellos
+# Raíz del proyecto = carpeta donde vive este main.py.
+# La ponemos primera en sys.path para que 'from backend...', 'from ui...' y
+# 'from controladores...' resuelvan sin importar desde dónde se ejecute
+# (doble clic en Windows, otra carpeta de trabajo, etc.).
+RAIZ_PROYECTO = os.path.dirname(os.path.abspath(__file__))
+if RAIZ_PROYECTO not in sys.path:
+    sys.path.insert(0, RAIZ_PROYECTO)
 
 
 from backend.gestorEmpresa import GestorEmpresas

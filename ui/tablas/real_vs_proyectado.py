@@ -1,6 +1,6 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QBrush, QFont
-from ui.tabla_mensual import TablaMensualModel
+from ui.tablas.mensual import TablaMensualModel
 
 
 class TablaRealVsProyeccionModel(TablaMensualModel):

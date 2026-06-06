@@ -2,10 +2,10 @@ import datetime
 
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QTabWidget
 
-from ui.tab_unidades import SeccionTablaMensual
-from ui.tabla_ventas_reales import TablaRealVsProyeccionModel
-from ui.banner_aviso import BannerAviso
-from ui.avisos import texto_aviso_datos_reales
+from ui.tabs.carga_datos import SeccionTablaMensual
+from ui.tablas.real_vs_proyectado import TablaRealVsProyeccionModel
+from ui.widgets.banner_aviso import BannerAviso
+from ui.helpers.avisos import texto_aviso_datos_reales
 
 _ANO_ACTUAL = datetime.date.today().year
 

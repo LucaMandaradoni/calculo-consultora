@@ -1,6 +1,6 @@
 from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex
 from PySide6.QtGui import QFont, QColor, QBrush
-from ui.estilos import *
+from ui.helpers.estilos import *
 
 from PySide6.QtCore import Qt, QAbstractTableModel
 

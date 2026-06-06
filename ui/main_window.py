@@ -5,12 +5,12 @@ from PySide6.QtWidgets import (
     QInputDialog, QHeaderView, QGraphicsDropShadowEffect
 )
 
-from ui.tab_unidades import TabCargaDatos
-from ui.tab_presupuesto_economico import TabProyeccion
-from ui.tab_presupuesto_real import TabPresupuestoEconomicoReal
-from ui.tab_graficos import TabGraficos
-from ui.tab_inflacion_rubro import TabInflacionRubro
-from ui.estilos import *
+from ui.tabs.carga_datos import TabCargaDatos
+from ui.tabs.proyeccion_economica import TabProyeccion
+from ui.tabs.presupuesto_real import TabPresupuestoEconomicoReal
+from ui.tabs.graficos import TabGraficos
+from ui.tabs.inflacion_rubro import TabInflacionRubro
+from ui.helpers.estilos import *
 
 from PySide6.QtCore import Qt
 

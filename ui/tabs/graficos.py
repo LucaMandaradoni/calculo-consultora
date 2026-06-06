@@ -9,9 +9,9 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QTabWidget
 )
 
-from ui.banner_aviso import BannerAviso
-from ui.avisos import texto_aviso_datos_reales
-from ui.estilos import (
+from ui.widgets.banner_aviso import BannerAviso
+from ui.helpers.avisos import texto_aviso_datos_reales
+from ui.helpers.estilos import (
     COLOR_PRIMARIO, COLOR_TEXTO_SECUNDARIO, COLOR_BORDE,
     COLOR_BLANCO, COLOR_EXITO, COLOR_PELIGRO,
 )

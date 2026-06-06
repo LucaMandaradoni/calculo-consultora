@@ -10,15 +10,15 @@ from PySide6.QtWidgets import (
 _ANO_ACTUAL = datetime.date.today().year
 _ANO_ANTERIOR = _ANO_ACTUAL - 1
 
-from ui.secciones import SeccionParametrosEmpresa, SeccionAccionesUnidades
-from ui.tabla_mensual import TablaMensualModel
-from ui.tabla_costos import TablaCostosModel
-from ui.selector_costo import ModoCostoDelegate
-from ui.tabla_editable import TablaEditable
-from ui.acciones_tablas import BarraAccionesTabla
-from ui.tabla_input_real import TablaInputRealModel
-from ui.banner_aviso import BannerAviso
-from ui.avisos import texto_aviso_datos_reales
+from ui.widgets.secciones import SeccionParametrosEmpresa, SeccionAccionesUnidades
+from ui.tablas.mensual import TablaMensualModel
+from ui.tablas.costos import TablaCostosModel
+from ui.widgets.selector_costo import ModoCostoDelegate
+from ui.widgets.tabla_editable import TablaEditable
+from ui.widgets.acciones_tablas import BarraAccionesTabla
+from ui.tablas.input_real import TablaInputRealModel
+from ui.widgets.banner_aviso import BannerAviso
+from ui.helpers.avisos import texto_aviso_datos_reales
 
 
 

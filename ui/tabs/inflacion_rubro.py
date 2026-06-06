@@ -13,8 +13,8 @@ from PySide6.QtWidgets import (
     QInputDialog,
 )
 
-from ui.widget_rubro import WidgetRubro
-from ui.estilos import (
+from ui.widgets.widget_rubro import WidgetRubro
+from ui.helpers.estilos import (
     COLOR_PRIMARIO,
     COLOR_BORDE,
     COLOR_BLANCO,

@@ -23,13 +23,15 @@ path_json = os.path.join(BASE_DIR, "config", "empresas.json")
 
 
 def guardar_json(data):
-    
-    with open(path_json, "w") as f:
+    # Aseguramos que exista la carpeta destino (p. ej. en una instalación nueva en Windows)
+    os.makedirs(os.path.dirname(path_json), exist_ok=True)
+    # encoding explícito: el default de Windows puede no ser UTF-8
+    with open(path_json, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=4)
 
 def leer_json():
     try:
-        with open(path_json, "r") as f:
+        with open(path_json, "r", encoding="utf-8") as f:
             return json.load(f)
     except:
         return {"empresas": []}

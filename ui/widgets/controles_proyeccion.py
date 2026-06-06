@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
 )
 
-from ui.estilos import (
+from ui.helpers.estilos import (
     COLOR_PRIMARIO,
     COLOR_TEXTO_SECUNDARIO,
     COLOR_BORDE,
