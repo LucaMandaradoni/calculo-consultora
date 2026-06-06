@@ -204,6 +204,44 @@ class EmpresaController(QObject):
     def eliminar_empresa(self, id):
         self.gestor.eliminar_empresa(id)
 
+
+    # RENOMBRAR (validan nombre no vacío; devuelven True si se aplicó)
+
+    def renombrar_empresa(self, id_empresa, nombre):
+        if not nombre or not nombre.strip():
+            return False
+        self.gestor.renombrar_empresa(id_empresa, nombre.strip())
+        self.empresa_lista_cambiada.emit()
+        return True
+
+    def renombrar_unidad(self, id_unidad, nombre):
+        if not nombre or not nombre.strip():
+            return False
+        self.gestor.renombrar_unidad(id_unidad, nombre.strip())
+        self.estructura_empresa_cambiada.emit()
+        return True
+
+    def renombrar_cuenta_contable(self, id_cuenta, nombre):
+        if not nombre or not nombre.strip():
+            return False
+        self.gestor.renombrar_cuenta_contable(id_cuenta, nombre.strip())
+        self.estructura_empresa_cambiada.emit()
+        return True
+
+    def renombrar_rubro(self, id_rubro, nombre):
+        if not nombre or not nombre.strip():
+            return False
+        self.gestor.renombrar_rubro(id_rubro, nombre.strip())
+        self.estructura_empresa_cambiada.emit()
+        return True
+
+    def renombrar_elemento(self, id_rubro, id_elemento, nombre):
+        if not nombre or not nombre.strip():
+            return False
+        self.gestor.renombrar_elemento(id_rubro, id_elemento, nombre.strip())
+        self.estructura_empresa_cambiada.emit()
+        return True
+
     def eliminar_de_empresa(self, id_empresa, coleccion, id_item):
         self.gestor.eliminar_item_de_empresa(id_empresa, coleccion, id_item)
         self.estructura_empresa_cambiada.emit()
@@ -249,7 +287,7 @@ class EmpresaController(QObject):
         self.reflejar_cambio_en_proyeccion(empresa)
  
     def actualizar_dolar(self, empresa, valor):
-        empresa.gasto_mensual_valor = valor
+        empresa.cotizacion_dolar = valor
         self.reflejar_cambio_en_proyeccion(empresa)
 
 

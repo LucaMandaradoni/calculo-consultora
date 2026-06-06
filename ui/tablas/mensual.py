@@ -3,12 +3,14 @@ from PySide6.QtGui import QFont, QColor, QBrush
 from ui.helpers.estilos import *
 
 class TablaMensualModel(QAbstractTableModel):
-    def __init__(self, get_items_fn, get_nombre_fn, get_valores_fn, set_valor_fn, nombre_columna_0="Item"):
+    def __init__(self, get_items_fn, get_nombre_fn, get_valores_fn, set_valor_fn,
+                 nombre_columna_0="Item", set_nombre_fn=None):
         super().__init__()
         self.get_items = get_items_fn
         self.get_nombre = get_nombre_fn
         self.get_valores = get_valores_fn
         self.set_valor = set_valor_fn
+        self.set_nombre = set_nombre_fn   # opcional: permite renombrar el item (columna 0)
         self.nombre_columna_0 = nombre_columna_0
         self.empresa = None
         self.items = []
@@ -106,7 +108,10 @@ class TablaMensualModel(QAbstractTableModel):
 
         # EDIT
         if role == Qt.EditRole:
-            if col == 0 or col == 13:
+            if col == 0:
+                # Si se puede renombrar, devolvemos el nombre para precargar el editor
+                return self.get_nombre(item) if self.set_nombre else None
+            if col == 13:
                 return None
             return valor
 
@@ -120,19 +125,34 @@ class TablaMensualModel(QAbstractTableModel):
 
 
     def setData(self, index, value, role):
-        if role == Qt.EditRole and self.empresa and 1 <= index.column() <= 12:
+        if role != Qt.EditRole or not self.empresa:
+            return False
+
+        col = index.column()
+
+        # Renombrar el item (columna 0), si está habilitado
+        if col == 0 and self.set_nombre and not self.es_fila_total(index.row()):
+            nombre = str(value).strip()
+            if not nombre:
+                return False
+            item = self.items[index.row()]
+            self.set_nombre(self.empresa, item, nombre)
+            return True
+
+        if 1 <= col <= 12:
             try:
                 nuevo_valor = float(value)
                 item = self.items[index.row()]
-                mes_idx = index.column() - 1
-                
+                mes_idx = col - 1
+
                 if self.set_valor(self.empresa, item, mes_idx, nuevo_valor):
                     self.dataChanged.emit(index, index, [Qt.DisplayRole])
 
                     idx_total = self.index(index.row(), 13)
                     self.dataChanged.emit(idx_total, idx_total, [Qt.DisplayRole])
                     return True
-            except ValueError: return False
+            except ValueError:
+                return False
         return False
 
     def headerData(self, section, orientation, role):
@@ -147,7 +167,13 @@ class TablaMensualModel(QAbstractTableModel):
         if self.es_fila_total(index.row()):
             return Qt.ItemIsEnabled | Qt.ItemIsSelectable
 
-        if index.column() == 0 or index.column() == 13:
+        col = index.column()
+
+        if col == 0:
+            base = Qt.ItemIsEnabled | Qt.ItemIsSelectable
+            return base | Qt.ItemIsEditable if self.set_nombre else base
+
+        if col == 13:
             return Qt.ItemIsEnabled | Qt.ItemIsSelectable
 
         return Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsEditable

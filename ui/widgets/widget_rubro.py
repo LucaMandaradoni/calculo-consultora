@@ -2,6 +2,7 @@ from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
     QLabel,
+    QLineEdit,
     QTableView,
     QPushButton,
     QHBoxLayout,
@@ -36,11 +37,24 @@ class WidgetRubro(QFrame):
 
         layout = QVBoxLayout(self)
 
-        # — Encabezado: nombre + spinbox incidencia
+        # — Encabezado: nombre editable + spinbox incidencia
         header = QHBoxLayout()
 
-        lbl_nombre = QLabel(rubro.nombre)
-        lbl_nombre.setStyleSheet("font-size:16px; font-weight:bold;")
+        self.edit_nombre = QLineEdit(rubro.nombre)
+        self.edit_nombre.setToolTip("Hacé clic para renombrar el rubro")
+        self.edit_nombre.setStyleSheet("""
+            QLineEdit {
+                font-size: 16px;
+                font-weight: bold;
+                border: 1px solid transparent;
+                border-radius: 6px;
+                padding: 3px 6px;
+                background: transparent;
+            }
+            QLineEdit:hover { border: 1px solid #e2e8f0; background: #f8fafc; }
+            QLineEdit:focus { border: 1px solid #2563eb; background: white; }
+        """)
+        self.edit_nombre.editingFinished.connect(self._guardar_nombre)
 
         lbl_incidencia = QLabel("Incidencia del rubro:")
         lbl_incidencia.setStyleSheet("font-size:13px; color:#64748b;")
@@ -61,7 +75,7 @@ class WidgetRubro(QFrame):
         """)
         self.spin_incidencia.editingFinished.connect(self._guardar_incidencia)
 
-        header.addWidget(lbl_nombre)
+        header.addWidget(self.edit_nombre, stretch=1)
         header.addStretch()
         header.addWidget(lbl_incidencia)
         header.addWidget(self.spin_incidencia)
@@ -77,6 +91,22 @@ class WidgetRubro(QFrame):
         self.tabla.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.tabla.resizeRowsToContents()
         self.tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+
+        # Numeración de filas (1,2,3...) con ancho suficiente para que no se corte
+        vh = self.tabla.verticalHeader()
+        vh.setVisible(True)
+        vh.setFixedWidth(38)
+        vh.setDefaultSectionSize(38)
+        self.tabla.setStyleSheet("""
+            QHeaderView::section:vertical {
+                padding: 2px 4px;
+                background: #f8fafc;
+                color: #94a3b8;
+                font-weight: 600;
+                border: none;
+                border-right: 1px solid #eef2f7;
+            }
+        """)
 
         layout.addWidget(self.tabla)
 
@@ -120,6 +150,11 @@ class WidgetRubro(QFrame):
                 self.rubro.id,
                 nueva
             )
+
+    def _guardar_nombre(self):
+        nuevo = self.edit_nombre.text().strip()
+        if nuevo and nuevo != self.rubro.nombre:
+            self.controller.renombrar_rubro(self.rubro.id, nuevo)
 
     def crear_elemento_ui(self):
         nombre, ok = QInputDialog.getText(self, "Nuevo Elemento", "Nombre:")

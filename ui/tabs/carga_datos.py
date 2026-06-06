@@ -192,14 +192,16 @@ class TabCargaDatos(QWidget):
 
         self.seccion_ventas = self.crear_seccion_mensual(
             titulo="Ventas del Año Pasado",
+            descripcion="💡 Doble clic en el nombre de una unidad para renombrarla.",
             items_fn=lambda emp: emp.unidades,
             nombre_fn=lambda uni: uni.nombre,
             valores_fn=lambda uni: uni.ventas_pasadas,
             atributo_guardado="ventas_pasadas",
             nombre_columna="Unidad de Negocio",
             acciones=acciones_unidades,
-            
-            tipo_tabla= TablaMensualModel
+            tipo_tabla=TablaMensualModel,
+            set_nombre_fn=lambda emp, item, nombre:
+                self.controller.renombrar_unidad(item.id, nombre),
         )
 
         # SECCION COSTOS OPERATIVOS
@@ -243,14 +245,16 @@ class TabCargaDatos(QWidget):
         # SECCION GASTOS
         self.seccion_gastos = self.crear_seccion_mensual(
             titulo="Gastos de la Estructura",
+            descripcion="💡 Doble clic en el nombre de una cuenta para renombrarla.",
             items_fn=lambda emp: emp.cuentas_contables,
             nombre_fn=lambda cta: cta.nombre,
             valores_fn=lambda cta: cta.gastos_mes_a_mes,
             atributo_guardado="gastos_mes_a_mes",
             nombre_columna="Cuenta Contable",
             acciones=acciones_ctas,
-            
-            tipo_tabla= TablaMensualModel
+            tipo_tabla=TablaMensualModel,
+            set_nombre_fn=lambda emp, item, nombre:
+                self.controller.renombrar_cuenta_contable(item.id, nombre),
         )
 
         # SUBTAB: CARGA DE DATOS REALES (ventas / costos / gastos del año en curso)
@@ -364,7 +368,8 @@ class TabCargaDatos(QWidget):
         nombre_columna,
         acciones=None,
         descripcion=None,
-        tipo_tabla = None
+        tipo_tabla = None,
+        set_nombre_fn=None
     ):
         return SeccionTablaMensual(
             titulo=titulo,
@@ -382,7 +387,8 @@ class TabCargaDatos(QWidget):
                         mes,
                         val
                     ),
-                nombre_columna_0=nombre_columna
+                nombre_columna_0=nombre_columna,
+                set_nombre_fn=set_nombre_fn
             )
         )
 

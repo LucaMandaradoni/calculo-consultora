@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QInputDialog,
+    QMessageBox,
 )
 
 from ui.widgets.widget_rubro import WidgetRubro
@@ -184,12 +185,48 @@ class TabInflacionRubro(QWidget):
         layout.setContentsMargins(16, 16, 16, 16)
         layout.setSpacing(14)
 
+        # — Encabezado con título + botón de ayuda
+        encabezado = QHBoxLayout()
+        titulo = QLabel("Inflación del Rubro")
+        titulo.setStyleSheet("font-size: 20px; font-weight: 800; color: #1f2937;")
+        encabezado.addWidget(titulo)
+
+        self.btn_ayuda = QPushButton("❓  ¿Qué es esto?")
+        self.btn_ayuda.setCursor(Qt.PointingHandCursor)
+        self.btn_ayuda.setStyleSheet(f"""
+            QPushButton {{
+                background: #eff6ff;
+                color: {COLOR_PRIMARIO};
+                border: 1px solid #bfdbfe;
+                border-radius: 8px;
+                padding: 8px 14px;
+                font-weight: 600;
+            }}
+            QPushButton:hover {{ background: #dbeafe; }}
+        """)
+        self.btn_ayuda.clicked.connect(self.mostrar_ayuda)
+        encabezado.addStretch()
+        encabezado.addWidget(self.btn_ayuda)
+        layout.addLayout(encabezado)
+
         # Panel de resumen (arriba, fijo)
         self.panel_resumen = PanelResumenInflacion()
         layout.addWidget(self.panel_resumen)
 
         # Botón crear rubro
-        self.btn_crear_rubro = QPushButton("+ Crear Rubro")
+        self.btn_crear_rubro = QPushButton("➕  Crear Rubro")
+        self.btn_crear_rubro.setCursor(Qt.PointingHandCursor)
+        self.btn_crear_rubro.setStyleSheet(f"""
+            QPushButton {{
+                background: #f0fdf4;
+                color: {COLOR_EXITO};
+                border: 1px solid #bbf7d0;
+                border-radius: 8px;
+                padding: 10px 16px;
+                font-weight: 600;
+            }}
+            QPushButton:hover {{ background: #dcfce7; }}
+        """)
         layout.addWidget(self.btn_crear_rubro)
 
         # Scroll con los widgets de cada rubro
@@ -231,3 +268,23 @@ class TabInflacionRubro(QWidget):
         nombre, ok = QInputDialog.getText(self, "Nuevo Rubro", "Nombre:")
         if ok and nombre:
             self.controller.crear_rubro(self.empresa.id, nombre, 0.0)
+
+    def mostrar_ayuda(self):
+        QMessageBox.information(
+            self,
+            "¿Qué es la inflación del rubro?",
+            "La inflación del rubro mide cuánto aumentaron, en promedio, los costos "
+            "de tu actividad durante el año. Es el número que después se usa para "
+            "proyectar las ventas y los costos del año que viene.\n\n"
+            "CÓMO COMPLETARLO (es simple):\n\n"
+            "1)  Creá un rubro por cada grupo de costos (por ejemplo «Materias primas»).\n\n"
+            "2)  Dentro de cada rubro, agregá sus elementos (materia prima, sueldos, "
+            "alquiler, etc.) y para cada uno cargá:\n"
+            "      •  Incidencia %: cuánto pesa ese elemento dentro del costo.\n"
+            "      •  Costo Enero y Costo Diciembre: el precio al principio y al final del año.\n\n"
+            "3)  Indicá la «Incidencia del rubro»: cuánto representa ese rubro sobre el costo total.\n\n"
+            "La app calcula sola cuánto subió cada cosa y te muestra arriba la "
+            "INFLACIÓN TOTAL DEL RUBRO.\n\n"
+            "💡 Tip: podés hacer doble clic en el nombre de un rubro o de un elemento "
+            "para cambiarlo."
+        )

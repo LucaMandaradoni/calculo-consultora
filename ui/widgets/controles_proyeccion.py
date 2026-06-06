@@ -186,13 +186,18 @@ class SeccionControlesProyeccion(QFrame):
         self.tabla_infl.setModel(self.model_infl)
         self.tabla_infl.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.tabla_infl.verticalHeader().setVisible(False)
-        self.tabla_infl.setFixedHeight(64)
+        self.tabla_infl.verticalHeader().setDefaultSectionSize(34)
+        # No fijamos una altura "mágica": en Windows el header+fila supera 64px y
+        # la fila se ve cortada. La calculamos a partir de las alturas reales.
+        self.tabla_infl.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.tabla_infl.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.tabla_infl.setEditTriggers(
             QAbstractItemView.DoubleClicked
             | QAbstractItemView.AnyKeyPressed
             | QAbstractItemView.EditKeyPressed
         )
         layout.addWidget(self.tabla_infl)
+        self._ajustar_altura_tabla()
 
         # Conexiones
         self.combo_modo.currentIndexChanged.connect(self._cambio_modo)
@@ -217,7 +222,23 @@ class SeccionControlesProyeccion(QFrame):
         self.spin_manual.blockSignals(False)
 
         self.model_infl.actualizar_datos(empresa)
+        self._ajustar_altura_tabla()
         self._actualizar_visibilidad()
+
+    def _ajustar_altura_tabla(self):
+        """
+        Altura = header + 1 fila + bordes (+ scroll horizontal si aparece).
+        Evita que en Windows la fila quede cortada por una altura fija.
+        """
+        t = self.tabla_infl
+        alto_header = t.horizontalHeader().height()
+        alto_fila = t.sizeHintForRow(0)
+        if alto_fila <= 0:
+            alto_fila = t.verticalHeader().defaultSectionSize()
+        extra = 2 * t.frameWidth() + 6
+        if t.horizontalScrollBar().isVisible():
+            extra += t.horizontalScrollBar().sizeHint().height()
+        t.setFixedHeight(alto_header + alto_fila + extra)
 
     def _actualizar_visibilidad(self):
         if self.empresa is None:

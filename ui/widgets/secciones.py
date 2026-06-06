@@ -1,142 +1,208 @@
 import datetime
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication, QWidget, QListWidget,
-    QTableView, QHBoxLayout, QVBoxLayout,
+    QTableView, QHBoxLayout, QVBoxLayout, QGridLayout,
     QLabel, QComboBox, QFormLayout, QDoubleSpinBox, QPushButton, QInputDialog, QMessageBox,
-    QHeaderView, QAbstractItemView
+    QHeaderView, QAbstractItemView, QFrame
+)
+
+from ui.helpers.estilos import (
+    COLOR_PRIMARIO, COLOR_TEXTO_SECUNDARIO, COLOR_TEXTO_PRINCIPAL,
+    COLOR_BORDE, COLOR_BLANCO,
 )
 
 _ANO_ANTERIOR = datetime.date.today().year - 1
 
+MAX_VALOR = 99999999999999.0
+
+_ESTILO_INPUT = f"""
+    QDoubleSpinBox {{
+        border: 1px solid {COLOR_BORDE};
+        border-radius: 8px;
+        padding: 7px 10px;
+        background: {COLOR_BLANCO};
+        font-size: 13px;
+        min-height: 20px;
+    }}
+    QDoubleSpinBox:focus {{ border: 1px solid {COLOR_PRIMARIO}; }}
+    QDoubleSpinBox:read-only {{ background: #f1f5f9; color: {COLOR_TEXTO_SECUNDARIO}; }}
+"""
+
+_ESTILO_BTN_INFO = f"""
+    QPushButton {{
+        border: 1px solid {COLOR_BORDE};
+        border-radius: 13px;
+        background: {COLOR_BLANCO};
+        color: {COLOR_PRIMARIO};
+        font-weight: 700;
+    }}
+    QPushButton:hover {{ background: #eff6ff; }}
+"""
 
 
-class SeccionParametrosEmpresa(QWidget):
+class SeccionParametrosEmpresa(QFrame):
+    """Panel-tarjeta con los parámetros de la empresa (grilla 2×2)."""
+
     def __init__(self, controller):
+        super().__init__()
         self.controller = controller
         self.empresa = None
 
-        ## SECCION PARAMETROS GLOBALES
-        ## SECCION BOTONES
-        ## SECCION DE TABLAS PARA COMPLETAR
+        self.setObjectName("PanelParametros")
+        self.setStyleSheet(f"""
+            #PanelParametros {{
+                background: {COLOR_BLANCO};
+                border: 1px solid {COLOR_BORDE};
+                border-radius: 14px;
+            }}
+        """)
 
-        super().__init__()
-        self.controller = controller
+        root = QVBoxLayout(self)
+        root.setContentsMargins(18, 14, 18, 16)
+        root.setSpacing(12)
 
-        layout = QFormLayout(self)
+        titulo = QLabel("Parámetros de la empresa")
+        titulo.setStyleSheet("font-size: 15px; font-weight: 700;")
+        root.addWidget(titulo)
 
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(28)
+        grid.setVerticalSpacing(12)
+        grid.setColumnStretch(1, 1)
+        grid.setColumnStretch(3, 1)
+
+        # Inputs
         self.input_ganancia = QDoubleSpinBox()
         self.input_dolar = QDoubleSpinBox()
         self.input_gasto = QDoubleSpinBox()
         self.input_margen = QDoubleSpinBox()
-        MAX_VALOR = 99999999999999.0 
+
+        for sp in (self.input_ganancia, self.input_dolar, self.input_gasto, self.input_margen):
+            sp.setStyleSheet(_ESTILO_INPUT)
+            sp.setButtonSymbols(QDoubleSpinBox.NoButtons)
 
         self.input_ganancia.setRange(0, MAX_VALOR)
+        self.input_ganancia.setPrefix("US$ ")
         self.input_dolar.setRange(0, MAX_VALOR)
+        self.input_dolar.setPrefix("$ ")
         self.input_gasto.setRange(0, MAX_VALOR)
+        self.input_gasto.setPrefix("$ ")
         self.input_gasto.setReadOnly(True)
         self.input_margen.setRange(0, 10000)
+        self.input_margen.setSuffix(" %")
 
         self.btn_info_markup = QPushButton("?")
-        self.btn_info_markup.setFixedWidth(30)
+        self.btn_info_markup.setFixedSize(26, 26)
+        self.btn_info_markup.setCursor(Qt.PointingHandCursor)
+        self.btn_info_markup.setStyleSheet(_ESTILO_BTN_INFO)
 
         self.btn_info_gasto = QPushButton("?")
-        self.btn_info_gasto.setFixedWidth(30)
+        self.btn_info_gasto.setFixedSize(26, 26)
+        self.btn_info_gasto.setCursor(Qt.PointingHandCursor)
+        self.btn_info_gasto.setStyleSheet(_ESTILO_BTN_INFO)
 
-        markup_layout = QHBoxLayout()
-        markup_layout.addWidget(self.input_margen)
-        markup_layout.addWidget(self.btn_info_markup)
-        
-        gasto_layout = QHBoxLayout()
-        gasto_layout.addWidget(self.input_gasto)
-        gasto_layout.addWidget(self.btn_info_gasto)
+        # Fila 0: Ganancia | Markup
+        grid.addWidget(self._lbl("Ganancia neta esperada (mensual)"), 0, 0)
+        grid.addWidget(self.input_ganancia, 0, 1)
+        grid.addWidget(self._lbl("Markup"), 0, 2)
+        grid.addLayout(self._con_boton(self.input_margen, self.btn_info_markup), 0, 3)
 
-        layout.addRow("Ganancia esperada (USD):", self.input_ganancia)
-        layout.addRow("Cotización dólar:", self.input_dolar)
-        layout.addRow("Gasto mensual:", gasto_layout)
-        layout.addRow("Markup:", markup_layout)
+        # Fila 1: Dólar | Gasto mensual
+        grid.addWidget(self._lbl("Cotización dólar"), 1, 0)
+        grid.addWidget(self.input_dolar, 1, 1)
+        grid.addWidget(self._lbl("Gasto mensual (automático)"), 1, 2)
+        grid.addLayout(self._con_boton(self.input_gasto, self.btn_info_gasto), 1, 3)
 
+        root.addLayout(grid)
+
+        self.lbl_hint_gasto = QLabel(
+            f"💡 El gasto mensual se calcula solo con el total de gastos de noviembre "
+            f"de {_ANO_ANTERIOR} (pestaña «Gastos estructura»)."
+        )
+        self.lbl_hint_gasto.setWordWrap(True)
+        self.lbl_hint_gasto.setStyleSheet(
+            f"color: {COLOR_TEXTO_SECUNDARIO}; font-size: 11px;"
+        )
+        root.addWidget(self.lbl_hint_gasto)
+
+        # Conexiones (el gasto es derivado: NO se edita a mano)
         self.btn_info_markup.clicked.connect(self.mostrar_info_markup)
         self.btn_info_gasto.clicked.connect(self.mostrar_info_gasto_mensual)
-
         self.input_margen.valueChanged.connect(self.cambio_margen)
-        self.input_gasto.valueChanged.connect(self.cambio_gasto)
         self.input_dolar.valueChanged.connect(self.cambio_dolar)
         self.input_ganancia.valueChanged.connect(self.cambio_ganancia)
 
+        # El gasto mensual se recalcula al cambiar cualquier valor (p.ej. gastos de noviembre)
+        self.controller.valor_unidades_cambiado.connect(self._refrescar_gasto_calculado)
 
+    def _lbl(self, texto):
+        lbl = QLabel(texto)
+        lbl.setStyleSheet(f"color: {COLOR_TEXTO_PRINCIPAL}; font-size: 13px; font-weight: 600;")
+        return lbl
+
+    def _con_boton(self, input_widget, boton):
+        fila = QHBoxLayout()
+        fila.setSpacing(6)
+        fila.addWidget(input_widget, stretch=1)
+        fila.addWidget(boton)
+        return fila
 
     def refrescar(self, empresa):
         self.empresa = empresa
-
         if not empresa:
             return
 
-        
-        self.input_margen.blockSignals(True)
-        self.input_gasto.blockSignals(True)
-        self.input_dolar.blockSignals(True)
-        self.input_ganancia.blockSignals(True)
+        for sp in (self.input_margen, self.input_gasto, self.input_dolar, self.input_ganancia):
+            sp.blockSignals(True)
 
-        
         self.input_margen.setValue(empresa.margen)
         self.input_ganancia.setValue(empresa.rent_neta_deseada_mensual)
         self.input_gasto.setValue(empresa.gasto_mensual())
-        # self.input_dolar.setValue(getattr(empresa, "dolar_blue", 0))
-        
-        # self.input_dolar.setValue(self.ingrese_dolar())
-            # TODO Hacer que se guarde la misma cotizacion de dolar
-            # para TODAS LAS EMPRESAS. Es un valor global
-        
+        self.input_dolar.setValue(getattr(empresa, "cotizacion_dolar", 0.0))
 
-        
-        self.input_margen.blockSignals(False)
+        for sp in (self.input_margen, self.input_gasto, self.input_dolar, self.input_ganancia):
+            sp.blockSignals(False)
+
+    def _refrescar_gasto_calculado(self):
+        """Mantiene sincronizado el gasto mensual con los gastos de noviembre."""
+        if not self.empresa:
+            return
+        self.input_gasto.blockSignals(True)
+        self.input_gasto.setValue(self.empresa.gasto_mensual())
         self.input_gasto.blockSignals(False)
-        self.input_dolar.blockSignals(False)
-        self.input_ganancia.blockSignals(False)
-
 
     def obtener_empresa_actual(self):
         return self.empresa
-        # return getattr(self, "empresa", None)
-
-
 
     def cambio_margen(self, valor):
-        empresa = self.obtener_empresa_actual()
-        if not empresa:
-            return
-        self.controller.actualizar_margen(empresa, valor)
-
-    def cambio_gasto(self, valor):
-        empresa = self.obtener_empresa_actual()
-        if empresa:
-            self.controller.actualizar_gasto(empresa, valor)
+        if self.empresa:
+            self.controller.actualizar_margen(self.empresa, valor)
 
     def cambio_dolar(self, valor):
-        empresa = self.obtener_empresa_actual()
-        if empresa:
-            self.controller.actualizar_dolar(empresa, valor)
+        if self.empresa:
+            self.controller.actualizar_dolar(self.empresa, valor)
 
     def cambio_ganancia(self, valor):
-        empresa = self.obtener_empresa_actual()
-        if empresa:
-            self.controller.actualizar_ganancia(empresa, valor)
-
+        if self.empresa:
+            self.controller.actualizar_ganancia(self.empresa, valor)
 
     def mostrar_info_markup(self):
         QMessageBox.information(
             self,
             "¿Qué es el markup?",
-            "El markup es el porcentaje que se suma al costo para definir el precio de venta.\n\nEj: costo 100, markup 50% → precio 150"
+            "El markup es el porcentaje que se le suma al costo para definir el "
+            "precio de venta.\n\nEjemplo: costo $100 + markup 50% → precio $150."
         )
-
 
     def mostrar_info_gasto_mensual(self):
         QMessageBox.information(
             self,
-            "¿De donde sale este valor?",
-            f"Se toma como referencia el gasto total del mes de noviembre de {_ANO_ANTERIOR}"
+            "¿De dónde sale el gasto mensual?",
+            "Es un valor calculado automáticamente: se toma el total de los gastos "
+            f"de la estructura del mes de noviembre de {_ANO_ANTERIOR}.\n\n"
+            "Si cargás o cambiás esos gastos, este número se actualiza solo."
         )
 
 

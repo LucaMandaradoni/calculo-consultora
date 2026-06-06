@@ -37,6 +37,7 @@ class Empresa:
         self.inflacion_dic_anterior = data.get("inflacion_dic_anterior", 0.0)
         self.modo_inflacion_rubro = data.get("modo_inflacion_rubro", "calculada")
         self.inflacion_rubro_manual = data.get("inflacion_rubro_manual", 0.0)
+        self.cotizacion_dolar = data.get("cotizacion_dolar", 0.0)
 
         self.unidades = [UnidadDeNegocio(u) for u in data.get("unidades_de_negocio", [])]
         self.rubros = [Rubro(r) for r in data.get("rubros", [])]
@@ -57,6 +58,7 @@ class Empresa:
             "inflacion_dic_anterior": self.inflacion_dic_anterior,
             "modo_inflacion_rubro": self.modo_inflacion_rubro,
             "inflacion_rubro_manual": self.inflacion_rubro_manual,
+            "cotizacion_dolar": self.cotizacion_dolar,
             # La empresa le pide a sus hijos que se conviertan a dict
             "unidades_de_negocio": [u.to_dict() for u in self.unidades],
             "rubros": [r.to_dict() for r in self.rubros],

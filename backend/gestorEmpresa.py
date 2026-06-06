@@ -226,6 +226,32 @@ class GestorEmpresas:
         rubro.incidencia = incidencia
         self.guardar_estado()
 
+
+    # -------- RENOMBRAR --------
+
+    def renombrar_empresa(self, id_empresa, nombre):
+        empresa = self.buscar_empresa(id_empresa)
+        empresa.nombre = nombre
+        self.guardar_estado()
+
+    def renombrar_unidad(self, id_unidad, nombre):
+        unidad = self.buscar_unidad(id_unidad)
+        unidad.nombre = nombre
+        self.guardar_estado()
+
+    def renombrar_cuenta_contable(self, id_cuenta, nombre):
+        cuenta = self.buscar_cuenta_contable(id_cuenta)
+        cuenta.nombre = nombre
+        self.guardar_estado()
+
+    def renombrar_rubro(self, id_rubro, nombre):
+        rubro = self.buscar_rubro(id_rubro)
+        rubro.nombre = nombre
+        self.guardar_estado()
+
+    def renombrar_elemento(self, id_rubro, id_elemento, nombre):
+        return self.actualizar_campo_elemento(id_rubro, id_elemento, "nombre", nombre)
+
     def guardar_estado(self):
         self.repo.guardar_empresas(self.empresas)
 
