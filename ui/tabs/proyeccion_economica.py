@@ -119,7 +119,31 @@ class TabProyeccion(QWidget):
     def refrescar(self, empresa):
         self.empresa = empresa
         self.controles.refrescar(empresa)
+        self._actualizar_etiquetas_anio(empresa)
         self._refrescar_tablas()
+
+    def _actualizar_etiquetas_anio(self, empresa):
+        if empresa is None:
+            return
+        anio = empresa.anio_base
+        anterior = anio - 1
+
+        self.tabs.setTabText(0, f"Ventas {anio}")
+        self.tabs.setTabText(1, f"Costos {anio}")
+        self.tabs.setTabText(2, f"Gastos {anio}")
+
+        self.seccion_ventas.descripcion.setText(
+            f"Ventas de {anterior} ajustadas por crecimiento, inflación del rubro "
+            f"e inflación mensual de {anio}."
+        )
+        self.seccion_costos.descripcion.setText(
+            f"Costos de {anterior} ajustados por crecimiento, inflación del rubro "
+            f"e inflación mensual de {anio}."
+        )
+        self.seccion_gastos.descripcion.setText(
+            f"Gastos de estructura de {anio} proyectados a partir del valor "
+            f"de noviembre de {anterior}, con inflación mensual acumulada."
+        )
 
     def _refrescar_tablas(self):
         if self.empresa is None:

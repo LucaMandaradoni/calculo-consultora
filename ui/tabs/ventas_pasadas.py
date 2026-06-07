@@ -51,6 +51,8 @@ class TabVentasPasadas(QWidget):
 
     def refrescar(self, empresa):
         self.empresa = empresa
+        if empresa is not None:
+            self.seccion.label.setText(f"Ventas {empresa.anio_base - 1}")
         self.seccion.refrescar(empresa)
 
     def _crear_unidad(self):

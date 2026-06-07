@@ -15,11 +15,14 @@ from ui.tabs.proyeccion_economica import TabProyeccion
 from ui.tabs.presupuesto_real import TabPresupuestoEconomicoReal
 from ui.tabs.graficos import TabGraficos
 from ui.tabs.inflacion_rubro import TabInflacionRubro
+from ui.tabs.historial import TabHistorial
+from ui.helpers.avisos import listar_meses
 from ui.helpers.estilos import *
 
 _ANO_ANTERIOR = datetime.date.today().year - 1
 
 # Definición de la navegación: (ícono, título corto, atributo de la página)
+# El título de "tab_ventas_pasadas" es dinámico (se ajusta al año de la empresa).
 NAV = [
     ("📥", "Carga de Datos", "tab_carga"),
     ("📊", f"Ventas {_ANO_ANTERIOR}", "tab_ventas_pasadas"),
@@ -27,6 +30,7 @@ NAV = [
     ("🧾", "Presupuesto Real", "tab_presupuesto_real"),
     ("📉", "Desvíos", "tab_graficos"),
     ("💸", "Inflación del Rubro", "tab_inflacion"),
+    ("📚", "Historial", "tab_historial"),
 ]
 
 
@@ -34,6 +38,9 @@ class MainWindow(QMainWindow):
     def __init__(self, controller):
         super().__init__()
         self.controller = controller
+        # Empresas a las que ya les ofrecimos cerrar el año en esta sesión
+        # (para no repetir el aviso automático si el usuario eligió «Después»).
+        self._cierre_ofrecido = set()
         self.setWindowTitle("Consultora Pro")
         self.resize(1320, 860)
         self.setStyleSheet(GLOBAL_STYLES)
@@ -139,6 +146,7 @@ class MainWindow(QMainWindow):
         self.tab_presupuesto_real = TabPresupuestoEconomicoReal(self.controller)
         self.tab_graficos = TabGraficos(self.controller)
         self.tab_inflacion = TabInflacionRubro(self.controller)
+        self.tab_historial = TabHistorial(self.controller)
 
         for _icono, _titulo, attr in NAV:
             self.stack.addWidget(getattr(self, attr))
@@ -179,6 +187,14 @@ class MainWindow(QMainWindow):
         barra.addLayout(cont_selector)
         barra.addStretch()
 
+        self.boton_cerrar_anio = QPushButton("🔄  Cerrar año")
+        self.boton_cerrar_anio.setCursor(Qt.PointingHandCursor)
+        self.boton_cerrar_anio.setToolTip(
+            "Cierra el ejercicio: los datos reales pasan a ser el año pasado y "
+            "se archiva una copia en el Historial."
+        )
+        self.boton_cerrar_anio.setStyleSheet(self._estilo_boton_cerrar_anio())
+
         self.boton_crear_empresa = QPushButton("＋  Nueva empresa")
         self.boton_eliminar_empresa = QPushButton("🗑  Eliminar")
         self.boton_crear_empresa.setCursor(Qt.PointingHandCursor)
@@ -186,9 +202,24 @@ class MainWindow(QMainWindow):
         self.boton_crear_empresa.setStyleSheet(ESTILO_BOTON_PRIMARIO)
         self.boton_eliminar_empresa.setStyleSheet(ESTILO_BOTON_PELIGRO)
 
+        barra.addWidget(self.boton_cerrar_anio)
         barra.addWidget(self.boton_crear_empresa)
         barra.addWidget(self.boton_eliminar_empresa)
         return barra
+
+    def _estilo_boton_cerrar_anio(self):
+        return f"""
+            QPushButton {{
+                background: {COLOR_BLANCO};
+                border: 1px solid {COLOR_BORDE};
+                border-radius: 10px;
+                padding: 9px 14px;
+                font-size: 13px;
+                font-weight: 600;
+                color: {COLOR_TEXTO_PRINCIPAL};
+            }}
+            QPushButton:hover {{ background: #fff7ed; border-color: #fdba74; color: #c2410c; }}
+        """
 
     def _crear_kpis(self):
         fila = QHBoxLayout()
@@ -282,6 +313,7 @@ class MainWindow(QMainWindow):
         self.boton_crear_empresa.clicked.connect(self.crear_empresa_ui)
         self.boton_eliminar_empresa.clicked.connect(self.eliminar_empresa_ui)
         self.boton_renombrar_empresa.clicked.connect(self.renombrar_empresa_ui)
+        self.boton_cerrar_anio.clicked.connect(self.cerrar_anio_ui)
 
         self.controller.empresa_lista_cambiada.connect(self.refrescar_ui)
         self.controller.estructura_empresa_cambiada.connect(self.refrescar_ui)
@@ -384,8 +416,11 @@ class MainWindow(QMainWindow):
         self.tab_presupuesto_real.refrescar(empresa)
         self.tab_graficos.refrescar(empresa)
         self.tab_inflacion.refrescar(empresa)
+        self.tab_historial.refrescar(empresa)
 
+        self._actualizar_etiquetas_anio(empresa)
         self._actualizar_badges_datos_reales()
+        self._ofrecer_cierre_si_corresponde(empresa)
 
     def actualizar_kpi(self, empresa):
         v_anual = self.controller.obtener_ventas_anuales_proyectadas(empresa)
@@ -402,13 +437,80 @@ class MainWindow(QMainWindow):
             self.actualizar_kpi(empresa)
 
     def _actualizar_badges_datos_reales(self):
-        """Agrega/saca el ⚠️ en los botones de Carga y Presupuesto real."""
+        """Agrega/saca el ⚠️ en los botones de Carga y Presupuesto real, y
+        ajusta el año del botón «Ventas {año}» al año base de la empresa."""
         pendiente = getattr(self.tab_carga, "hay_datos_pendientes", False)
+        empresa = self.selector_empresa.currentData()
+        anio_pasado = (empresa.anio_base - 1) if empresa else _ANO_ANTERIOR
         for i, (icono, titulo, _attr) in enumerate(NAV):
+            if _attr == "tab_ventas_pasadas":
+                titulo = f"Ventas {anio_pasado}"
             texto = f"  {icono}   {titulo}"
             if pendiente and _attr in ("tab_carga", "tab_presupuesto_real"):
                 texto += "   ⚠️"
             self.nav_buttons[i].setText(texto)
+
+    # --------------------------------------------------------- cierre de año
+
+    def _actualizar_etiquetas_anio(self, empresa):
+        """Sincroniza el texto del botón «Cerrar año» con el año base de la empresa."""
+        if empresa is None:
+            return
+        self.boton_cerrar_anio.setText(f"🔄  Cerrar año {empresa.anio_base}")
+
+    def cerrar_anio_ui(self):
+        """Cierre disparado manualmente desde el botón de la barra superior."""
+        empresa = self.selector_empresa.currentData()
+        self._cerrar_anio_ui(empresa)
+
+    def _ofrecer_cierre_si_corresponde(self, empresa):
+        """Si el calendario avanzó respecto al año base, ofrece cerrar (una vez por sesión)."""
+        if empresa is None or empresa.id in self._cierre_ofrecido:
+            return
+        if not self.controller.debe_cerrar_anio(empresa):
+            return
+        self._cierre_ofrecido.add(empresa.id)
+        self._cerrar_anio_ui(empresa)
+
+    def _cerrar_anio_ui(self, empresa):
+        """Diálogo de confirmación + ejecución del cierre de año (compartido)."""
+        if empresa is None:
+            return
+        anio = empresa.anio_base
+
+        cuerpo = (
+            f"Vas a cerrar el ejercicio {anio}.\n\n"
+            f"•  Los datos reales {anio} (ventas, costos y gastos) pasan a ser el "
+            f"«año pasado».\n"
+            f"•  Las columnas de datos reales quedan en blanco para empezar a cargar {anio + 1}.\n"
+            f"•  Se guarda una copia del año {anio} en el Historial.\n"
+        )
+        pendientes = self.controller.meses_finalizados_sin_dato(empresa)
+        if pendientes:
+            meses = listar_meses(pendientes)
+            cuerpo += (
+                f"\n⚠️  Atención: hay meses ya finalizados sin datos reales cargados "
+                f"({meses}). Esos meses pasarán al año pasado como 0.\n"
+            )
+        cuerpo += "\n¿Querés cerrar el año ahora?"
+
+        resp = QMessageBox.question(
+            self,
+            f"Cerrar año {anio}",
+            cuerpo,
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+        if resp != QMessageBox.Yes:
+            return
+
+        self.controller.cerrar_anio(empresa)
+        QMessageBox.information(
+            self,
+            "Año cerrado",
+            f"El ejercicio {anio} se archivó en el Historial.\n"
+            f"Ahora estás trabajando sobre el año {empresa.anio_base}."
+        )
 
     def _on_valores_cambiados(self):
         empresa = self.selector_empresa.currentData()

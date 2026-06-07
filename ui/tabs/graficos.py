@@ -163,7 +163,8 @@ class _GraficoComparativo(QWidget):
         titulo_font.setBold(True)
         chart.setTitleFont(titulo_font)
         chart.setTitleBrush(QColor(COLOR_TEXTO_SECUNDARIO))
-        chart.setTitle(f"{self.categoria.capitalize()}: real vs. proyectado · {_ANO_ACTUAL}")
+        anio = self.empresa.anio_base if self.empresa else _ANO_ACTUAL
+        chart.setTitle(f"{self.categoria.capitalize()}: real vs. proyectado · {anio}")
 
         valores_para_max = list(proyectada) + [real[m] for m in meses_con_real] + [1.0]
         maximo = max(valores_para_max)
@@ -274,4 +275,4 @@ class TabGraficos(QWidget):
         self.graf_gastos.refrescar(empresa)
 
         pendientes = self.controller.meses_pendientes_datos_reales(empresa)
-        self.banner.actualizar(texto_aviso_datos_reales(pendientes, _ANO_ACTUAL))
+        self.banner.actualizar(texto_aviso_datos_reales(pendientes, empresa.anio_base))

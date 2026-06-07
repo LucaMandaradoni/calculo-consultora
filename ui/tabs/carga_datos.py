@@ -287,9 +287,9 @@ class TabCargaDatos(QWidget):
         self.hay_datos_pendientes = False
 
 
-    def _titulo_subtab_reales(self, pendientes=False):
+    def _titulo_subtab_reales(self, anio=_ANO_ACTUAL, pendientes=False):
         prefijo = "⚠️ " if pendientes else "📋 "
-        return f"{prefijo}Datos reales {_ANO_ACTUAL}"
+        return f"{prefijo}Datos reales {anio}"
 
 
     def _construir_subtab_datos_reales(self):
@@ -404,6 +404,8 @@ class TabCargaDatos(QWidget):
         self.empresa = empresa
         self.parametros.refrescar(empresa)
 
+        self._actualizar_etiquetas_anio(empresa)
+
         self.seccion_ventas.refrescar(empresa)
         self.seccion_costos.refrescar(empresa)
         self.seccion_gastos.refrescar(empresa)
@@ -414,6 +416,19 @@ class TabCargaDatos(QWidget):
 
         self.actualizar_avisos(empresa)
 
+    def _actualizar_etiquetas_anio(self, empresa):
+        """Sincroniza los títulos con el año base de la empresa (no con el reloj)."""
+        if empresa is None:
+            return
+        anio = empresa.anio_base
+        anterior = anio - 1
+
+        self.tabs_tablas.setTabText(0, f"Ventas {anterior}")
+        self.seccion_ventas.label.setText(f"Ventas del Año Pasado ({anterior})")
+        self.seccion_ventas_reales.label.setText(f"Ventas reales {anio}")
+        self.seccion_costos_reales.label.setText(f"Costos reales {anio}")
+        self.seccion_gastos_reales.label.setText(f"Gastos reales {anio}")
+
 
     def actualizar_avisos(self, empresa):
         """Recalcula los meses pendientes y refresca banner + badge del subtab."""
@@ -423,11 +438,11 @@ class TabCargaDatos(QWidget):
         self.hay_datos_pendientes = bool(pendientes)
 
         self.banner_reales.actualizar(
-            texto_aviso_datos_reales(pendientes, _ANO_ACTUAL)
+            texto_aviso_datos_reales(pendientes, empresa.anio_base)
         )
         self.tabs_tablas.setTabText(
             self._idx_datos_reales,
-            self._titulo_subtab_reales(self.hay_datos_pendientes)
+            self._titulo_subtab_reales(empresa.anio_base, self.hay_datos_pendientes)
         )
 
 

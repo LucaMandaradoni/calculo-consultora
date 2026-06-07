@@ -1,5 +1,7 @@
 
 
+import datetime
+
 from backend.unidadDeNegocio import UnidadDeNegocio
 from backend.rubro import Rubro
 from backend.cuentaContable import CuentaContable
@@ -40,6 +42,13 @@ class Empresa:
         self.cotizacion_dolar = data.get("cotizacion_dolar", 0.0)
         self.moneda_ganancia = data.get("moneda_ganancia", "USD")
 
+        # Calendario de la empresa:
+        # anio_base = año que representan las columnas "reales" (ventas/costos/gastos reales).
+        # anio_base - 1 = año de ventas_pasadas / costos / gastos_mes_a_mes.
+        self.anio_base = data.get("anio_base", datetime.date.today().year)
+        # historial: lista de fotos inmutables de años ya cerrados ({"anio": int, ...empresa...}).
+        self.historial = data.get("historial", [])
+
         self.unidades = [UnidadDeNegocio(u) for u in data.get("unidades_de_negocio", [])]
         self.rubros = [Rubro(r) for r in data.get("rubros", [])]
         self.cuentas_contables = [CuentaContable(c) for c in data.get("cuentas_contables", [])]
@@ -61,6 +70,8 @@ class Empresa:
             "inflacion_rubro_manual": self.inflacion_rubro_manual,
             "cotizacion_dolar": self.cotizacion_dolar,
             "moneda_ganancia": self.moneda_ganancia,
+            "anio_base": self.anio_base,
+            "historial": self.historial,
             # La empresa le pide a sus hijos que se conviertan a dict
             "unidades_de_negocio": [u.to_dict() for u in self.unidades],
             "rubros": [r.to_dict() for r in self.rubros],
@@ -302,6 +313,49 @@ class Empresa:
     def total_anio_pasado(self):
         # return self.unidades.ventas_total()
         return sum(u.ventas_total() for u in self.unidades)
+
+
+    # -------- CIERRE DE AÑO / HISTORIAL --------
+
+    def snapshot_anual(self):
+        """
+        Foto inmutable del año en curso (anio_base): todo el estado economico
+        excepto el propio historial (para no anidarlo recursivamente).
+        Se reconstruye luego con Empresa(snapshot) para renderizar solo lectura.
+        """
+        d = self.to_dict()
+        d.pop("historial", None)
+        d["anio"] = self.anio_base
+        return d
+
+    def cerrar_anio(self):
+        """
+        Cierra el ejercicio anio_base: guarda la foto en el historial, mueve los
+        datos reales a "año pasado", deja los reales en blanco y avanza un año.
+        Cierra UN año por llamada.
+        """
+        self.historial.append(self.snapshot_anual())
+
+        for u in self.unidades:
+            u.ventas_pasadas = (u.ventas_reales or [0] * 12)[:]
+            u.ventas_reales = [0] * 12
+            # Los costos reales heredados son numeros absolutos: forzamos modo manual
+            # para que obtener_costos() los devuelva tal cual (sin recalcular por %).
+            u.costos = (getattr(u, "costos_reales", None) or [0] * 12)[:]
+            u.modo_costos = "manual"
+            u.costos_reales = [0] * 12
+
+        for c in self.cuentas_contables:
+            c.gastos_mes_a_mes = (getattr(c, "gastos_reales", None) or [0] * 12)[:]
+            c.gastos_reales = [0] * 12
+
+        # La inflacion de diciembre del año cerrado es la semilla de enero del nuevo.
+        inflaciones = self.inflaciones_mensuales or [0.0] * 12
+        if len(inflaciones) >= 12:
+            self.inflacion_dic_anterior = inflaciones[11]
+
+        self.anio_base += 1
+        self.calcular_proyeccion()
 
 
 

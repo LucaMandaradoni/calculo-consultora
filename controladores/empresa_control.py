@@ -1,6 +1,7 @@
 import datetime
 
 from backend.gestorEmpresa import GestorEmpresas
+from backend.empresa import Empresa
 from PySide6.QtCore import QObject, Signal
 class EmpresaController(QObject):
     
@@ -405,10 +406,21 @@ class EmpresaController(QObject):
 
     # SEGUIMIENTO DE DATOS REALES (recordatorio de carga)
 
-    def meses_finalizados(self):
-        """Indices (0..11) de los meses del año en curso que ya terminaron."""
-        mes_actual = datetime.date.today().month   # 1..12
-        return list(range(mes_actual - 1))         # 0..mes_actual-2
+    def meses_finalizados(self, empresa):
+        """
+        Indices (0..11) de los meses ya finalizados del año BASE de la empresa.
+        - Si el año base ya es pasado (anio_base < año calendario): los 12 meses.
+        - Si es el año en curso: los meses ya transcurridos (range(mes_actual-1)).
+        - Si fuese futuro: ninguno.
+        """
+        if empresa is None:
+            return []
+        hoy = datetime.date.today()
+        if empresa.anio_base < hoy.year:
+            return list(range(12))
+        if empresa.anio_base == hoy.year:
+            return list(range(hoy.month - 1))      # 0..mes_actual-2
+        return []
 
     def _mes_tiene_dato_real(self, empresa, mes):
         for u in empresa.unidades:
@@ -431,9 +443,51 @@ class EmpresaController(QObject):
         if empresa is None:
             return []
         return [
-            mes for mes in self.meses_finalizados()
+            mes for mes in self.meses_finalizados(empresa)
             if not self._mes_tiene_dato_real(empresa, mes)
         ]
+
+    # alias semántico para el diálogo de cierre de año
+    def meses_finalizados_sin_dato(self, empresa):
+        """Meses finalizados sin ningún real (usado para avisar antes de cerrar)."""
+        return self.meses_pendientes_datos_reales(empresa)
+
+
+    # CIERRE DE AÑO / HISTORIAL
+
+    def debe_cerrar_anio(self, empresa):
+        """True si el año base de la empresa quedó por detrás del calendario."""
+        if empresa is None:
+            return False
+        return empresa.anio_base < datetime.date.today().year
+
+    def cerrar_anio(self, empresa):
+        """
+        Cierra el ejercicio: archiva el año en el historial, mueve los reales a
+        'año pasado', deja los reales en blanco y avanza el año base.
+        """
+        empresa.cerrar_anio()
+        self.gestor.guardar_estado()
+        self.estructura_empresa_cambiada.emit()
+
+    def anios_historial(self, empresa):
+        """Años cerrados disponibles en el historial (más reciente primero)."""
+        if empresa is None:
+            return []
+        anios = [h.get("anio") for h in empresa.historial if h.get("anio") is not None]
+        return sorted(anios, reverse=True)
+
+    def empresa_historica(self, empresa, anio):
+        """
+        Reconstruye una Empresa (transitoria, solo lectura) a partir del snapshot
+        del año pedido. No se agrega al gestor: sirve únicamente para renderizar.
+        """
+        if empresa is None:
+            return None
+        for h in empresa.historial:
+            if h.get("anio") == anio:
+                return Empresa(h)
+        return None
 
 
     # SERIES COMPARATIVAS (real vs proyectado) PARA GRAFICOS

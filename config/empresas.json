@@ -24,6 +24,8 @@
             "inflacion_rubro_manual": 81.0,
             "cotizacion_dolar": 0.0,
             "moneda_ganancia": "USD",
+            "anio_base": 2026,
+            "historial": [],
             "unidades_de_negocio": [
                 {
                     "id": 51,
@@ -531,6 +533,8 @@
             "inflacion_rubro_manual": 85.44,
             "cotizacion_dolar": 1000.0,
             "moneda_ganancia": "USD",
+            "anio_base": 2026,
+            "historial": [],
             "unidades_de_negocio": [
                 {
                     "id": 72,

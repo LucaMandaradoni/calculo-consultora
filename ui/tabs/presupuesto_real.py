@@ -124,12 +124,30 @@ class TabPresupuestoEconomicoReal(QWidget):
 
     def refrescar(self, empresa):
         self.empresa = empresa
+        self._actualizar_etiquetas_anio(empresa)
         self.seccion_resumen.refrescar(empresa)
         self.seccion_ventas.refrescar(empresa)
         self.seccion_costos.refrescar(empresa)
         self.seccion_gastos.refrescar(empresa)
         self.actualizar_avisos(empresa)
 
+    def _actualizar_etiquetas_anio(self, empresa):
+        if empresa is None:
+            return
+        anio = empresa.anio_base
+
+        self.tabs.setTabText(0, f"Ventas {anio}")
+        self.tabs.setTabText(1, f"Costos {anio}")
+        self.tabs.setTabText(2, f"Gastos {anio}")
+
+        descripcion = (
+            f"Valores proyectados para {anio} en gris. "
+            "A medida que cargás los datos reales, reemplazan la estimación "
+            "y se muestran en ROJO."
+        )
+        for seccion in (self.seccion_ventas, self.seccion_costos, self.seccion_gastos):
+            seccion.descripcion.setText(descripcion)
+
     def actualizar_avisos(self, empresa):
         pendientes = self.controller.meses_pendientes_datos_reales(empresa)
-        self.banner.actualizar(texto_aviso_datos_reales(pendientes, _ANO_ACTUAL))
+        self.banner.actualizar(texto_aviso_datos_reales(pendientes, empresa.anio_base))

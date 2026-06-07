@@ -28,12 +28,8 @@ _ANO_ANTERIOR = _ANO_ACTUAL - 1
 _MESES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun",
                  "Jul", "Ago", "Sep", "Oct", "Nov"]
 
-# 13 encabezados: Dic año anterior → Ene…Nov → Dic año actual
-HEADERS_INFLACION = (
-    [f"Dic {_ANO_ANTERIOR}"]
-    + _MESES_CORTOS
-    + [f"Dic {_ANO_ACTUAL}"]
-)
+# Los 13 encabezados (Dic año anterior → Ene…Nov → Dic año actual) se construyen
+# dinámicamente a partir del año base de la empresa en TablaInflacionMensualModel._headers.
 
 
 class TablaInflacionMensualModel(QAbstractTableModel):
@@ -89,11 +85,16 @@ class TablaInflacionMensualModel(QAbstractTableModel):
 
         return None
 
+    def _headers(self):
+        """Encabezados [Dic {anterior}, Ene..Nov, Dic {anio}] según el año base."""
+        anio = getattr(self.empresa, "anio_base", _ANO_ACTUAL) if self.empresa else _ANO_ACTUAL
+        return [f"Dic {anio - 1}"] + _MESES_CORTOS + [f"Dic {anio}"]
+
     def headerData(self, section, orientation, role):
         if role != Qt.DisplayRole:
             return None
         if orientation == Qt.Horizontal:
-            return HEADERS_INFLACION[section]
+            return self._headers()[section]
         return None
 
     def flags(self, index):
@@ -176,16 +177,15 @@ class SeccionControlesProyeccion(QFrame):
         layout.addLayout(fila_rubro)
 
         # --- Tabla de inflacion mensual (13 columnas) ---
-        lbl_infl = QLabel(
+        self.lbl_infl = QLabel(
             f"Inflación mensual  —  {_ANO_ANTERIOR} / {_ANO_ACTUAL}   "
-            f"(la fila «Acum. gastos» es la inflación compuesta que se aplica "
-            f"a los gastos en cada mes)"
+            f"(diciembre del año anterior arranca la proyección de enero)"
         )
-        lbl_infl.setWordWrap(True)
-        lbl_infl.setStyleSheet(
+        self.lbl_infl.setWordWrap(True)
+        self.lbl_infl.setStyleSheet(
             f"color: {COLOR_TEXTO_SECUNDARIO}; font-size: 12px; font-weight: 600;"
         )
-        layout.addWidget(lbl_infl)
+        layout.addWidget(self.lbl_infl)
 
         self.model_infl = TablaInflacionMensualModel(controller)
         self.tabla_infl = QTableView()
@@ -226,6 +226,11 @@ class SeccionControlesProyeccion(QFrame):
 
         self.combo_modo.blockSignals(False)
         self.spin_manual.blockSignals(False)
+
+        self.lbl_infl.setText(
+            f"Inflación mensual  —  {empresa.anio_base - 1} / {empresa.anio_base}   "
+            f"(diciembre del año anterior arranca la proyección de enero)"
+        )
 
         self.model_infl.actualizar_datos(empresa)
         self._ajustar_altura_tabla()

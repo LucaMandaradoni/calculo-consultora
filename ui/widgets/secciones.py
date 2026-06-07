@@ -212,6 +212,12 @@ class SeccionParametrosEmpresa(QFrame):
         self.input_gasto.setValue(empresa.gasto_mensual())
         self.input_dolar.setValue(getattr(empresa, "cotizacion_dolar", 0.0))
 
+        anterior = empresa.anio_base - 1
+        self.lbl_hint_gasto.setText(
+            f"💡 El gasto mensual se calcula solo con el total de gastos de noviembre "
+            f"de {anterior} (pestaña «Gastos estructura»)."
+        )
+
         moneda = getattr(empresa, "moneda_ganancia", "USD")
         self._aplicar_moneda_ui(moneda)
 
@@ -269,11 +275,12 @@ class SeccionParametrosEmpresa(QFrame):
         )
 
     def mostrar_info_gasto_mensual(self):
+        anterior = self.empresa.anio_base - 1 if self.empresa else _ANO_ANTERIOR
         QMessageBox.information(
             self,
             "¿De dónde sale el gasto mensual?",
             "Es un valor calculado automáticamente: se toma el total de los gastos "
-            f"de la estructura del mes de noviembre de {_ANO_ANTERIOR}.\n\n"
+            f"de la estructura del mes de noviembre de {anterior}.\n\n"
             "Si cargás o cambiás esos gastos, este número se actualiza solo."
         )
 

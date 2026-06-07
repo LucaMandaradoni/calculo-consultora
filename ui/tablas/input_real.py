@@ -5,8 +5,6 @@ from PySide6.QtGui import QColor, QBrush, QFont
 
 from ui.tablas.mensual import TablaMensualModel
 
-_MES_ACTUAL = datetime.date.today().month   # 1..12
-
 
 class TablaInputRealModel(TablaMensualModel):
     """
@@ -17,6 +15,20 @@ class TablaInputRealModel(TablaMensualModel):
       con un fondo tenue para indicar que aún no corresponde cargarlos.
     - Los valores cargados se resaltan en rojo (es un dato real).
     """
+
+    def _mes_limite(self):
+        """
+        Último mes (1..12) que ya corresponde cargar, según el año BASE de la
+        empresa: un año ya pasado habilita los 12 meses; el año en curso, hasta
+        el mes actual; un año futuro, ninguno.
+        """
+        hoy = datetime.date.today()
+        anio = getattr(self.empresa, "anio_base", hoy.year) if self.empresa else hoy.year
+        if anio < hoy.year:
+            return 12
+        if anio == hoy.year:
+            return hoy.month
+        return 0
 
     def _valor_mes(self, item, mes_idx):
         valores = self.get_valores(item) or []
@@ -36,7 +48,7 @@ class TablaInputRealModel(TablaMensualModel):
             item = self.items[row]
             mes_idx = col - 1
             valor = self._valor_mes(item, mes_idx)
-            es_futuro = (mes_idx + 1) > _MES_ACTUAL
+            es_futuro = (mes_idx + 1) > self._mes_limite()
             cargado = bool(valor)
 
             if role == Qt.DisplayRole:
