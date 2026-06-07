@@ -26,17 +26,23 @@ class TablaRealVsProyeccionModel(TablaMensualModel):
         get_reales_fn,
         set_real_fn,
         proyeccion_fn,
-        nombre_columna_0="Item"
+        nombre_columna_0="Item",
+        facturacion_fn=None
     ):
         super().__init__(
             get_items_fn=get_items_fn,
             get_nombre_fn=get_nombre_fn,
             get_valores_fn=get_reales_fn,
             set_valor_fn=set_real_fn,
-            nombre_columna_0=nombre_columna_0
+            nombre_columna_0=nombre_columna_0,
+            facturacion_fn=facturacion_fn
         )
         self.controller = controller
         self.proyeccion_fn = proyeccion_fn
+
+    def _valor_anual_para_porcentaje(self, row):
+        # El % usa el total con overlay real (real si está cargado, si no proyectado)
+        return self.obtener_total_fila(row)
 
     # --- Acceso a valores ---
 

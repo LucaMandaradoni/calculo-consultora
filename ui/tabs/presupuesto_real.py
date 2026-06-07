@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QWidget, QVBoxLayout, QTabWidget
 
 from ui.tabs.carga_datos import SeccionTablaMensual
 from ui.tablas.real_vs_proyectado import TablaRealVsProyeccionModel
+from ui.widgets.seccion_resumen import SeccionResumen
 from ui.widgets.banner_aviso import BannerAviso
 from ui.helpers.avisos import texto_aviso_datos_reales
 
@@ -55,6 +56,8 @@ class TabPresupuestoEconomicoReal(QWidget):
                 proyeccion_fn=lambda emp, uni:
                     controller.obtener_venta_proyectada(emp, uni),
                 nombre_columna_0="Unidad de Negocio",
+                facturacion_fn=lambda emp:
+                    controller.facturacion_anual_real(emp),
             ),
         )
 
@@ -74,6 +77,8 @@ class TabPresupuestoEconomicoReal(QWidget):
                 proyeccion_fn=lambda emp, uni:
                     controller.obtener_costo_proyectado(emp, uni),
                 nombre_columna_0="Unidad de Negocio",
+                facturacion_fn=lambda emp:
+                    controller.facturacion_anual_real(emp),
             ),
         )
 
@@ -93,17 +98,33 @@ class TabPresupuestoEconomicoReal(QWidget):
                 proyeccion_fn=lambda emp, cta:
                     controller.obtener_gasto_proyectado(emp, cta),
                 nombre_columna_0="Cuenta Contable",
+                facturacion_fn=lambda emp:
+                    controller.facturacion_anual_real(emp),
             ),
         )
 
-        self.tabs.addTab(self.seccion_ventas, "Ventas")
-        self.tabs.addTab(self.seccion_costos, "Costos")
-        self.tabs.addTab(self.seccion_gastos, "Gastos")
+        # --- Resumen real (overlay real/proyectado) ---
+        self.seccion_resumen = SeccionResumen(
+            controller,
+            series_fn=lambda emp: controller.resumen_series(emp, "real"),
+            descripcion=(
+                "Estado de resultados real mes a mes (usa el dato real cargado "
+                "y completa con la proyección los meses pendientes). "
+                "Resultado bruto = ventas − costos. "
+                "Rentabilidad neta = ventas − costos − gastos."
+            ),
+        )
+
+        self.tabs.addTab(self.seccion_ventas, f"Ventas {_ANO_ACTUAL}")
+        self.tabs.addTab(self.seccion_costos, f"Costos {_ANO_ACTUAL}")
+        self.tabs.addTab(self.seccion_gastos, f"Gastos {_ANO_ACTUAL}")
+        self.tabs.addTab(self.seccion_resumen, "Resumen")
 
         layout.addWidget(self.tabs)
 
     def refrescar(self, empresa):
         self.empresa = empresa
+        self.seccion_resumen.refrescar(empresa)
         self.seccion_ventas.refrescar(empresa)
         self.seccion_costos.refrescar(empresa)
         self.seccion_gastos.refrescar(empresa)

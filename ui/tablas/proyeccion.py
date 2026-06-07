@@ -10,6 +10,7 @@ class TablaProyeccionModel(TablaMensualModel):
     COL_CRECIMIENTO = 1
     COL_MESES_DESDE = 2
     COL_TOTAL = 14
+    COL_PORCENTAJE = 15
 
     def __init__(
         self,
@@ -20,7 +21,8 @@ class TablaProyeccionModel(TablaMensualModel):
         set_crecimiento_fn,
         proyeccion_fn,
         crecimiento_editable=True,
-        nombre_columna_0="Item"
+        nombre_columna_0="Item",
+        facturacion_fn=None
     ):
 
         super().__init__(
@@ -37,12 +39,18 @@ class TablaProyeccionModel(TablaMensualModel):
         self.set_crecimiento = set_crecimiento_fn
         self.proyeccion_fn = proyeccion_fn
         self.crecimiento_editable = crecimiento_editable
+        self.facturacion_fn = facturacion_fn
 
     def columnCount(self, parent=QModelIndex()):
-        return 15
+        return 16 if self.facturacion_fn else 15
 
     def obtener_valores_proyectados(self, item):
         return self.proyeccion_fn(self.empresa, item)
+
+    def _facturacion_total(self):
+        if not self.facturacion_fn or self.empresa is None:
+            return 0.0
+        return self.facturacion_fn(self.empresa) or 0.0
 
     def headerData(self, section, orientation, role):
 
@@ -59,6 +67,9 @@ class TablaProyeccionModel(TablaMensualModel):
 
             if section == self.COL_TOTAL:
                 return "Total"
+
+            if section == self.COL_PORCENTAJE:
+                return "% Fact."
 
             meses = [
                 "Ene","Feb","Mar","Abr","May","Jun",
@@ -89,6 +100,10 @@ class TablaProyeccionModel(TablaMensualModel):
                 ]
                 if col == self.COL_TOTAL:
                     return f"{sum(sum(v) for v in totales):,.2f}"
+                if col == self.COL_PORCENTAJE:
+                    anual = sum(sum(v) for v in totales)
+                    fact = self._facturacion_total()
+                    return f"{(anual / fact * 100) if fact else 0:.1f}%"
                 mes = col - self.COL_MESES_DESDE
                 return f"{sum(v[mes] if mes < len(v) else 0 for v in totales):,.2f}"
             if role == Qt.TextAlignmentRole:
@@ -114,6 +129,10 @@ class TablaProyeccionModel(TablaMensualModel):
         elif col == self.COL_TOTAL:
             valor = sum(valores)
 
+        elif col == self.COL_PORCENTAJE:
+            fact = self._facturacion_total()
+            valor = (sum(valores) / fact * 100) if fact else 0.0
+
         else:
             mes_idx = col - self.COL_MESES_DESDE
             valor = valores[mes_idx]
@@ -126,6 +145,9 @@ class TablaProyeccionModel(TablaMensualModel):
                 return valor
 
             if col == self.COL_CRECIMIENTO:
+                return f"{valor:.1f}%"
+
+            if col == self.COL_PORCENTAJE:
                 return f"{valor:.1f}%"
 
             return f"{valor:,.2f}"
@@ -202,14 +224,16 @@ class TablaGastosProyeccionModel(TablaMensualModel):
         get_items_fn,
         get_nombre_fn,
         proyeccion_fn,
-        nombre_columna_0="Cuenta Contable"
+        nombre_columna_0="Cuenta Contable",
+        facturacion_fn=None
     ):
         super().__init__(
             get_items_fn=get_items_fn,
             get_nombre_fn=get_nombre_fn,
             get_valores_fn=self._valores_proyectados,
             set_valor_fn=None,
-            nombre_columna_0=nombre_columna_0
+            nombre_columna_0=nombre_columna_0,
+            facturacion_fn=facturacion_fn
         )
         self.controller = controller
         self.proyeccion_fn = proyeccion_fn

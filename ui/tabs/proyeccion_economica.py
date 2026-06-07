@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
 from ui.tabs.carga_datos import SeccionTablaMensual
 from ui.tablas.proyeccion import TablaProyeccionModel, TablaGastosProyeccionModel
 from ui.widgets.controles_proyeccion import SeccionControlesProyeccion
+from ui.widgets.seccion_resumen import SeccionResumen
 
 _ANO_ACTUAL = datetime.date.today().year
 _ANO_ANTERIOR = _ANO_ACTUAL - 1
@@ -51,7 +52,9 @@ class TabProyeccion(QWidget):
                 proyeccion_fn=lambda emp, uni:
                     controller.obtener_venta_proyectada(emp, uni),
                 crecimiento_editable=True,
-                nombre_columna_0="Unidad"
+                nombre_columna_0="Unidad",
+                facturacion_fn=lambda emp:
+                    controller.facturacion_anual_proyectada(emp),
             )
         )
 
@@ -71,7 +74,9 @@ class TabProyeccion(QWidget):
                 proyeccion_fn=lambda emp, uni:
                     controller.obtener_costo_proyectado(emp, uni),
                 crecimiento_editable=False,
-                nombre_columna_0="Unidad"
+                nombre_columna_0="Unidad",
+                facturacion_fn=lambda emp:
+                    controller.facturacion_anual_proyectada(emp),
             )
         )
 
@@ -87,13 +92,27 @@ class TabProyeccion(QWidget):
                 get_nombre_fn=lambda cta: cta.nombre,
                 proyeccion_fn=lambda emp, cta:
                     controller.obtener_gasto_proyectado(emp, cta),
-                nombre_columna_0="Cuenta Contable"
+                nombre_columna_0="Cuenta Contable",
+                facturacion_fn=lambda emp:
+                    controller.facturacion_anual_proyectada(emp),
             )
         )
 
-        self.tabs.addTab(self.seccion_ventas, "Ventas")
-        self.tabs.addTab(self.seccion_costos, "Costos")
-        self.tabs.addTab(self.seccion_gastos, "Gastos")
+        # --- Resumen (resultado bruto y rentabilidad neta) ---
+        self.seccion_resumen = SeccionResumen(
+            controller,
+            series_fn=lambda emp: controller.resumen_series(emp, "proyectado"),
+            descripcion=(
+                "Estado de resultados proyectado mes a mes. "
+                "Resultado bruto = ventas − costos. "
+                "Rentabilidad neta = ventas − costos − gastos de estructura."
+            ),
+        )
+
+        self.tabs.addTab(self.seccion_ventas, f"Ventas {_ANO_ACTUAL}")
+        self.tabs.addTab(self.seccion_costos, f"Costos {_ANO_ACTUAL}")
+        self.tabs.addTab(self.seccion_gastos, f"Gastos {_ANO_ACTUAL}")
+        self.tabs.addTab(self.seccion_resumen, "Resumen")
 
         layout.addWidget(self.tabs)
 
@@ -108,3 +127,4 @@ class TabProyeccion(QWidget):
         self.seccion_ventas.refrescar(self.empresa)
         self.seccion_costos.refrescar(self.empresa)
         self.seccion_gastos.refrescar(self.empresa)
+        self.seccion_resumen.refrescar(self.empresa)

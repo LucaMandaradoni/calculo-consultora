@@ -7,17 +7,22 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 
+import datetime
+
 from ui.tabs.carga_datos import TabCargaDatos
+from ui.tabs.ventas_pasadas import TabVentasPasadas
 from ui.tabs.proyeccion_economica import TabProyeccion
 from ui.tabs.presupuesto_real import TabPresupuestoEconomicoReal
 from ui.tabs.graficos import TabGraficos
 from ui.tabs.inflacion_rubro import TabInflacionRubro
 from ui.helpers.estilos import *
 
+_ANO_ANTERIOR = datetime.date.today().year - 1
 
 # Definición de la navegación: (ícono, título corto, atributo de la página)
 NAV = [
     ("📥", "Carga de Datos", "tab_carga"),
+    ("📊", f"Ventas {_ANO_ANTERIOR}", "tab_ventas_pasadas"),
     ("📈", "Proyección Económica", "tab_proyecciones"),
     ("🧾", "Presupuesto Real", "tab_presupuesto_real"),
     ("📉", "Desvíos", "tab_graficos"),
@@ -129,6 +134,7 @@ class MainWindow(QMainWindow):
         # Stack con las páginas
         self.stack = QStackedWidget()
         self.tab_carga = TabCargaDatos(self.controller)
+        self.tab_ventas_pasadas = TabVentasPasadas(self.controller)
         self.tab_proyecciones = TabProyeccion(self.controller)
         self.tab_presupuesto_real = TabPresupuestoEconomicoReal(self.controller)
         self.tab_graficos = TabGraficos(self.controller)
@@ -373,6 +379,7 @@ class MainWindow(QMainWindow):
 
         self.actualizar_kpi(empresa)
         self.tab_carga.refrescar(empresa)
+        self.tab_ventas_pasadas.refrescar(empresa)
         self.tab_proyecciones.refrescar(empresa)
         self.tab_presupuesto_real.refrescar(empresa)
         self.tab_graficos.refrescar(empresa)

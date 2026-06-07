@@ -38,9 +38,9 @@ HEADERS_INFLACION = (
 
 class TablaInflacionMensualModel(QAbstractTableModel):
     """
-    Una fila con 13 valores de inflación:
-    - columna 0:   diciembre del año anterior (semilla para enero proyectado)
-    - columnas 1–12: enero a diciembre del año proyectado
+    Una fila × 13 columnas (Dic año anterior → Ene…Nov → Dic año actual).
+    Col 0 = diciembre del año anterior (semilla para enero proyectado),
+    col 1–12 = Ene…Dic. Toda la fila es editable.
     """
 
     def __init__(self, controller):
@@ -59,7 +59,7 @@ class TablaInflacionMensualModel(QAbstractTableModel):
     def columnCount(self, parent=QModelIndex()):
         return 13
 
-    def _valor_columna(self, col):
+    def _valor_mensual(self, col):
         if self.empresa is None:
             return 0.0
         if col == 0:
@@ -72,7 +72,8 @@ class TablaInflacionMensualModel(QAbstractTableModel):
         if not index.isValid() or self.empresa is None:
             return None
 
-        valor = self._valor_columna(index.column())
+        col = index.column()
+        valor = self._valor_mensual(col)
 
         if role == Qt.DisplayRole:
             return f"{valor:.2f}%"
@@ -93,7 +94,7 @@ class TablaInflacionMensualModel(QAbstractTableModel):
             return None
         if orientation == Qt.Horizontal:
             return HEADERS_INFLACION[section]
-        return "Inflación %"
+        return None
 
     def flags(self, index):
         if self.empresa is None:
@@ -140,8 +141,8 @@ class SeccionControlesProyeccion(QFrame):
         """)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(12)
+        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setSpacing(6)
 
         # --- Fila: modo de inflacion del rubro ---
         fila_rubro = QHBoxLayout()
@@ -175,7 +176,12 @@ class SeccionControlesProyeccion(QFrame):
         layout.addLayout(fila_rubro)
 
         # --- Tabla de inflacion mensual (13 columnas) ---
-        lbl_infl = QLabel(f"Inflación mensual  —  {_ANO_ANTERIOR} / {_ANO_ACTUAL}")
+        lbl_infl = QLabel(
+            f"Inflación mensual  —  {_ANO_ANTERIOR} / {_ANO_ACTUAL}   "
+            f"(la fila «Acum. gastos» es la inflación compuesta que se aplica "
+            f"a los gastos en cada mes)"
+        )
+        lbl_infl.setWordWrap(True)
         lbl_infl.setStyleSheet(
             f"color: {COLOR_TEXTO_SECUNDARIO}; font-size: 12px; font-weight: 600;"
         )
@@ -226,16 +232,11 @@ class SeccionControlesProyeccion(QFrame):
         self._actualizar_visibilidad()
 
     def _ajustar_altura_tabla(self):
-        """
-        Altura = header + 1 fila + bordes (+ scroll horizontal si aparece).
-        Evita que en Windows la fila quede cortada por una altura fija.
-        """
         t = self.tabla_infl
         alto_header = t.horizontalHeader().height()
-        alto_fila = t.sizeHintForRow(0)
-        if alto_fila <= 0:
-            alto_fila = t.verticalHeader().defaultSectionSize()
-        extra = 2 * t.frameWidth() + 6
+        base_fila = t.verticalHeader().defaultSectionSize()
+        alto_fila = max(t.sizeHintForRow(0), base_fila)
+        extra = 2 * t.frameWidth() + 4
         if t.horizontalScrollBar().isVisible():
             extra += t.horizontalScrollBar().sizeHint().height()
         t.setFixedHeight(alto_header + alto_fila + extra)

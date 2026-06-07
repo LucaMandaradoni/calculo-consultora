@@ -469,6 +469,40 @@ class EmpresaController(QObject):
             return self._serie_total(empresa.cuentas_contables, lambda c: getattr(c, "gastos_reales", []))
         return [0.0] * 12
 
+    def serie_overlay_total(self, empresa, categoria):
+        """
+        Serie agregada (12 meses) que usa el dato REAL cuando existe (>0) y la
+        proyección en los meses que todavía no tienen real. Es la serie que se
+        ve en la tab «Presupuesto Real».
+        """
+        proy = self.serie_proyectada_total(empresa, categoria)
+        real = self.serie_real_total(empresa, categoria)
+        return [real[m] if real[m] > 0 else proy[m] for m in range(12)]
+
+    def facturacion_anual_proyectada(self, empresa):
+        """Total anual de ventas proyectadas (denominador de los % de participación)."""
+        return sum(self.serie_proyectada_total(empresa, "ventas"))
+
+    def facturacion_anual_real(self, empresa):
+        """Total anual de ventas con overlay real (denominador de los % en la tab real)."""
+        return sum(self.serie_overlay_total(empresa, "ventas"))
+
+    def resumen_series(self, empresa, modo):
+        """
+        Devuelve {'ventas','costos','gastos'} con la serie de 12 meses según el
+        modo: 'proyectado' (todo proyectado) o 'real' (overlay real/proyectado).
+        Se usa para armar la tabla Resumen (resultado bruto y renta neta).
+        """
+        if modo == "real":
+            fuente = self.serie_overlay_total
+        else:
+            fuente = self.serie_proyectada_total
+        return {
+            "ventas": fuente(empresa, "ventas"),
+            "costos": fuente(empresa, "costos"),
+            "gastos": fuente(empresa, "gastos"),
+        }
+
     def comparativa_real_vs_proyectado(self, empresa, categoria):
         """
         Devuelve dict con proyectado/real/meses_con_real y los acumulados de los

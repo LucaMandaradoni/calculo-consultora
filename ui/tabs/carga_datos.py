@@ -245,7 +245,11 @@ class TabCargaDatos(QWidget):
         # SECCION GASTOS
         self.seccion_gastos = self.crear_seccion_mensual(
             titulo="Gastos de la Estructura",
-            descripcion="💡 Doble clic en el nombre de una cuenta para renombrarla.",
+            descripcion=(
+                "💡 Doble clic en el nombre de una cuenta para renombrarla. "
+                "La columna «Prom./mes» es el total anual dividido en 12 "
+                "(cuánto sale por mes en promedio)."
+            ),
             items_fn=lambda emp: emp.cuentas_contables,
             nombre_fn=lambda cta: cta.nombre,
             valores_fn=lambda cta: cta.gastos_mes_a_mes,
@@ -255,6 +259,7 @@ class TabCargaDatos(QWidget):
             tipo_tabla=TablaMensualModel,
             set_nombre_fn=lambda emp, item, nombre:
                 self.controller.renombrar_cuenta_contable(item.id, nombre),
+            mostrar_promedio=True,
         )
 
         # SUBTAB: CARGA DE DATOS REALES (ventas / costos / gastos del año en curso)
@@ -369,7 +374,8 @@ class TabCargaDatos(QWidget):
         acciones=None,
         descripcion=None,
         tipo_tabla = None,
-        set_nombre_fn=None
+        set_nombre_fn=None,
+        mostrar_promedio=False
     ):
         return SeccionTablaMensual(
             titulo=titulo,
@@ -388,7 +394,8 @@ class TabCargaDatos(QWidget):
                         val
                     ),
                 nombre_columna_0=nombre_columna,
-                set_nombre_fn=set_nombre_fn
+                set_nombre_fn=set_nombre_fn,
+                mostrar_promedio=mostrar_promedio
             )
         )
 
