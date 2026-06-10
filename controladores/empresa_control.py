@@ -3,6 +3,8 @@ import datetime
 from backend.gestorEmpresa import GestorEmpresas
 from backend.empresa import Empresa
 from PySide6.QtCore import QObject, Signal
+
+from helpers.helper import *
 class EmpresaController(QObject):
     
     
@@ -247,15 +249,6 @@ class EmpresaController(QObject):
         self.gestor.eliminar_item_de_empresa(id_empresa, coleccion, id_item)
         self.estructura_empresa_cambiada.emit()
 
-    # def eliminar_unidad(self, id_empresa, id_unidad):
-    #     self.gestor.eliminar_unidad(id_empresa, id_unidad)
-    #     self.estructura_empresa_cambiada.emit()
-        
-
-    # def eliminar_cuenta_contable(self, id_empresa, id_cuenta):
-    #     self.gestor.eliminar_cuenta_contable(id_empresa, id_cuenta)
-    #     self.estructura_empresa_cambiada.emit()
-
     # INTERACCIONES CON UI
 
 
@@ -272,10 +265,6 @@ class EmpresaController(QObject):
         setattr(unidad, campo, valores)
 
         self.reflejar_cambio_en_proyeccion(empresa)
-
-        # empresa.calcular_proyeccion()
-        # self.gestor.guardar_estado()
-        # self.valor_unidades_cambiado.emit()
 
 
     def actualizar_margen(self, empresa, nuevo_valor):
@@ -314,11 +303,10 @@ class EmpresaController(QObject):
         try:
             # Obtenemos la lista actual (ej: unidad.ventas_pasadas)
             valores = getattr(objeto, atributo)
-            
-            # Aseguramos que tenga 12 meses
-            if len(valores) < 12:
-                valores = valores + [0.0] * (12 - len(valores))
+            normalizar_largo_12(valores)
                 
+
+
             valores[mes] = valor
             # Guardamos el cambio en el objeto
             setattr(objeto, atributo, valores)
@@ -329,6 +317,9 @@ class EmpresaController(QObject):
         except Exception as e:
             print(f"Error al actualizar: {e}")
             return False
+
+
+
 
     def actualizar_modo_costos(self, empresa, unidad, modo):
 

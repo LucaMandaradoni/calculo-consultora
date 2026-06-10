@@ -5,6 +5,7 @@ from PySide6.QtGui import QColor, QBrush, QFont
 
 from ui.tablas.mensual import TablaMensualModel
 from ui.helpers.formato import formatear_monto
+from helpers.helper import*
 
 
 class TablaCostosModel(TablaMensualModel):
@@ -61,7 +62,7 @@ class TablaCostosModel(TablaMensualModel):
 
     def valores_normalizados(self, item):
         valores = self.get_valores(item) or []
-        return list(valores) + [0] * (12 - len(valores))
+        return normalizar_largo_12(list(valores))
 
     def _proyectados(self, item):
         if self.proyeccion_fn is None or self.empresa is None:
