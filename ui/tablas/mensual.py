@@ -1,6 +1,7 @@
 from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex
 from PySide6.QtGui import QFont, QColor, QBrush
 from ui.helpers.estilos import *
+from ui.helpers.formato import formatear_monto
 
 class TablaMensualModel(QAbstractTableModel):
 
@@ -92,7 +93,7 @@ class TablaMensualModel(QAbstractTableModel):
                 )
             else:
                 anual = sum(self.get_valores(self.items[row]) or [])
-            return f"{anual / 12:,.2f}"
+            return formatear_monto(anual / 12)
 
         return None
 
@@ -125,7 +126,7 @@ class TablaMensualModel(QAbstractTableModel):
                         if col - 1 < len(valores):
                             total += valores[col - 1]
 
-                return f"{total:,.2f}"
+                return formatear_monto(total)
 
             if role == Qt.TextAlignmentRole:
                 return Qt.AlignRight | Qt.AlignVCenter
@@ -172,10 +173,7 @@ class TablaMensualModel(QAbstractTableModel):
             if col == 0:
                 return str(valor)
 
-            try:
-                return f"{float(valor):,.2f}"
-            except (ValueError, TypeError):
-                return "0.00"
+            return formatear_monto(valor)
 
         # EDIT
         if role == Qt.EditRole:

@@ -1,6 +1,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QBrush, QFont
 from ui.tablas.mensual import TablaMensualModel
+from ui.helpers.formato import formatear_monto
 
 
 class TablaRealVsProyeccionModel(TablaMensualModel):
@@ -92,14 +93,14 @@ class TablaRealVsProyeccionModel(TablaMensualModel):
                         self.obtener_total_fila(r)
                         for r in range(len(self.items))
                     )
-                    return f"{total_general:,.2f}"
+                    return formatear_monto(total_general)
                 if self.COL_MESES_DESDE <= col < self.COL_TOTAL:
                     mes_idx = col - self.COL_MESES_DESDE
                     total_mes = sum(
                         self.obtener_valor_celda(r, mes_idx)
                         for r in range(len(self.items))
                     )
-                    return f"{total_mes:,.2f}"
+                    return formatear_monto(total_mes)
 
             if role == Qt.TextAlignmentRole:
                 if col > 0:
@@ -117,7 +118,7 @@ class TablaRealVsProyeccionModel(TablaMensualModel):
 
         if col == self.COL_TOTAL:
             if role == Qt.DisplayRole:
-                return f"{self.obtener_total_fila(row):,.2f}"
+                return formatear_monto(self.obtener_total_fila(row))
             if role == Qt.TextAlignmentRole:
                 return Qt.AlignRight | Qt.AlignVCenter
             return super().data(index, role)
@@ -134,7 +135,7 @@ class TablaRealVsProyeccionModel(TablaMensualModel):
             )
 
             if role == Qt.DisplayRole:
-                return f"{val_mostrar:,.2f}"
+                return formatear_monto(val_mostrar)
 
             if role == Qt.EditRole:
                 return val_real if val_real is not None else 0.0

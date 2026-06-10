@@ -94,7 +94,7 @@ class TabHistorial(QWidget):
                 set_real_fn=lambda *a: None,
                 proyeccion_fn=lambda emp, uni:
                     self.controller.obtener_venta_proyectada(emp, uni),
-                nombre_columna_0="Unidad de Negocio",
+                nombre_columna_0="Unidad",
                 facturacion_fn=lambda emp:
                     self.controller.facturacion_anual_real(emp),
             ),
@@ -107,11 +107,11 @@ class TabHistorial(QWidget):
                 controller=self.controller,
                 get_items_fn=lambda emp: emp.unidades,
                 get_nombre_fn=lambda uni: uni.nombre,
-                get_reales_fn=lambda uni: uni.costos_reales,
+                get_reales_fn=lambda uni: uni.obtener_costos_reales(),
                 set_real_fn=lambda *a: None,
                 proyeccion_fn=lambda emp, uni:
                     self.controller.obtener_costo_proyectado(emp, uni),
-                nombre_columna_0="Unidad de Negocio",
+                nombre_columna_0="Unidad",
                 facturacion_fn=lambda emp:
                     self.controller.facturacion_anual_real(emp),
             ),

@@ -13,8 +13,12 @@ node_modules
 
 
 ui/venv/
+venv/
+.venv/
 ui/__pycache__
 ui/tabs/__pycache__
 config/empresas.json
-excel lleno marce.xlsx
-ChatGPT Image 6 jun 2026, 11_41_03.png
+*.pyc
+dist/
+
+*.spec

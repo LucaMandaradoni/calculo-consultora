@@ -4,6 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QBrush, QFont
 
 from ui.tablas.mensual import TablaMensualModel
+from ui.helpers.formato import formatear_monto
 
 
 class TablaInputRealModel(TablaMensualModel):
@@ -52,7 +53,7 @@ class TablaInputRealModel(TablaMensualModel):
             cargado = bool(valor)
 
             if role == Qt.DisplayRole:
-                return f"{valor:,.2f}" if cargado else ""
+                return formatear_monto(valor) if cargado else ""
 
             if role == Qt.EditRole:
                 return valor if cargado else 0.0

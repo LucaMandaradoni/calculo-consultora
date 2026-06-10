@@ -2,6 +2,7 @@ from PySide6.QtCore import Qt, QModelIndex
 from PySide6.QtGui import QColor, QBrush, QFont
 
 from ui.tablas.mensual import TablaMensualModel
+from ui.helpers.formato import formatear_monto
 
 
 class TablaProyeccionModel(TablaMensualModel):
@@ -63,7 +64,7 @@ class TablaProyeccionModel(TablaMensualModel):
                 return self.nombre_columna_0
 
             if section == self.COL_CRECIMIENTO:
-                return "Crecimiento %"
+                return "Crec. %"
 
             if section == self.COL_TOTAL:
                 return "Total"
@@ -99,13 +100,13 @@ class TablaProyeccionModel(TablaMensualModel):
                     for it in self.items
                 ]
                 if col == self.COL_TOTAL:
-                    return f"{sum(sum(v) for v in totales):,.2f}"
+                    return formatear_monto(sum(sum(v) for v in totales))
                 if col == self.COL_PORCENTAJE:
                     anual = sum(sum(v) for v in totales)
                     fact = self._facturacion_total()
                     return f"{(anual / fact * 100) if fact else 0:.1f}%"
                 mes = col - self.COL_MESES_DESDE
-                return f"{sum(v[mes] if mes < len(v) else 0 for v in totales):,.2f}"
+                return formatear_monto(sum(v[mes] if mes < len(v) else 0 for v in totales))
             if role == Qt.TextAlignmentRole:
                 return Qt.AlignRight | Qt.AlignVCenter
             if role == Qt.FontRole:
@@ -150,7 +151,7 @@ class TablaProyeccionModel(TablaMensualModel):
             if col == self.COL_PORCENTAJE:
                 return f"{valor:.1f}%"
 
-            return f"{valor:,.2f}"
+            return formatear_monto(valor)
 
         # ALIGN
 

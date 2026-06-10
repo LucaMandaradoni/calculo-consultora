@@ -19,6 +19,7 @@ from ui.widgets.acciones_tablas import BarraAccionesTabla
 from ui.tablas.input_real import TablaInputRealModel
 from ui.widgets.banner_aviso import BannerAviso
 from ui.helpers.avisos import texto_aviso_datos_reales
+from ui.helpers.tablas import hacer_tabla_proporcional, ajustar_anchos_proporcionales
 
 
 
@@ -83,9 +84,12 @@ class SeccionTablaMensual(QWidget):
             
 
         
-        self.tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        # Anchos: cada columna al ancho de su contenido (nada se corta) y el
+        # espacio sobrante repartido en partes iguales (sin columna gigante).
+        self.tabla.horizontalHeader().setMinimumSectionSize(46)
+        hacer_tabla_proporcional(self.tabla)
         self.tabla.setAlternatingRowColors(True)
-        
+
 
         self.tabla.setAlternatingRowColors(True)
         # self.tabla.setStyleSheet("""
@@ -145,6 +149,9 @@ class SeccionTablaMensual(QWidget):
 
                 self.tabla.openPersistentEditor(index)
 
+        # Re-ajustar los anchos al nuevo contenido (números más largos, etc.)
+        ajustar_anchos_proporcionales(self.tabla)
+
 
 
     def obtener_item_seleccionado(self):
@@ -197,7 +204,7 @@ class TabCargaDatos(QWidget):
             nombre_fn=lambda uni: uni.nombre,
             valores_fn=lambda uni: uni.ventas_pasadas,
             atributo_guardado="ventas_pasadas",
-            nombre_columna="Unidad de Negocio",
+            nombre_columna="Unidad",
             acciones=acciones_unidades,
             tipo_tabla=TablaMensualModel,
             set_nombre_fn=lambda emp, item, nombre:
@@ -237,7 +244,7 @@ class TabCargaDatos(QWidget):
                         uni,
                         porcentaje
                     ),
-                nombre_columna_0="Unidad de Negocio"
+                nombre_columna_0="Unidad"
             )
         )
 
@@ -318,22 +325,33 @@ class TabCargaDatos(QWidget):
                     self.controller.actualizar_valor_generico(
                         emp, item, "ventas_reales", mes, val
                     ),
-                nombre_columna_0="Unidad de Negocio",
+                nombre_columna_0="Unidad",
             ),
         )
 
         self.seccion_costos_reales = SeccionTablaMensual(
             titulo=f"Costos reales {_ANO_ACTUAL}",
-            descripcion=descripcion,
-            model=TablaInputRealModel(
+            descripcion=(
+                descripcion + " Podés cargarlos mes a mes o elegir el modo "
+                "«% sobre ventas» para que se calculen como un porcentaje de las "
+                "ventas reales."
+            ),
+            model=TablaCostosModel(
                 get_items_fn=lambda emp: emp.unidades,
                 get_nombre_fn=lambda uni: uni.nombre,
-                get_valores_fn=lambda uni: uni.costos_reales,
+                get_valores_fn=lambda uni: uni.obtener_costos_reales(),
                 set_valor_fn=lambda emp, item, mes, val:
                     self.controller.actualizar_valor_generico(
                         emp, item, "costos_reales", mes, val
                     ),
-                nombre_columna_0="Unidad de Negocio",
+                set_modo_fn=lambda emp, uni, modo:
+                    self.controller.actualizar_modo_costos_reales(emp, uni, modo),
+                set_porcentaje_fn=lambda emp, uni, pct:
+                    self.controller.actualizar_porcentaje_costos_reales(emp, uni, pct),
+                get_modo_fn=lambda uni: uni.modo_costos_reales,
+                get_porcentaje_fn=lambda uni: uni.porcentaje_costos_reales,
+                nombre_columna_0="Unidad",
+                estilo="input",
             ),
         )
 

@@ -13,6 +13,11 @@ class UnidadDeNegocio:
         self.ventas_reales = data.get("ventas_reales", [0]*12)
         # costos reales del año en curso (se cargan mes a mes)
         self.costos_reales = data.get("costos_reales", [0]*12)
+        # modo de los costos REALES, independiente del modo de los costos base:
+        #  - "manual": se cargan mes a mes (costos_reales)
+        #  - "porcentaje": se calculan como porcentaje_costos_reales % de ventas_reales
+        self.modo_costos_reales = data.get("modo_costos_reales", "manual")
+        self.porcentaje_costos_reales = data.get("porcentaje_costos_reales", 0)
         self.crecimiento = data.get("crecimiento", 0)
 
 
@@ -28,6 +33,8 @@ class UnidadDeNegocio:
 
             "ventas_reales": self.ventas_reales,
             "costos_reales": self.costos_reales,
+            "modo_costos_reales": self.modo_costos_reales,
+            "porcentaje_costos_reales": self.porcentaje_costos_reales,
             "crecimiento": self.crecimiento
         }
 
@@ -48,7 +55,28 @@ class UnidadDeNegocio:
 
     def usar_costos_porcentaje(self, porcentaje):
         self.modo_costos = "porcentaje"
-        self.porcentaje_costo = porcentaje    
+        self.porcentaje_costo = porcentaje
+
+    def obtener_costos_reales(self):
+        """
+        Costos reales efectivos del año en curso. Si el modo es "porcentaje",
+        se calculan como porcentaje_costos_reales % de las ventas reales de cada
+        mes (los meses sin venta real cargada quedan en 0); si es "manual",
+        devuelve los costos reales cargados mes a mes.
+        """
+        if self.modo_costos_reales == "porcentaje":
+            return [
+                venta * self.porcentaje_costos_reales / 100
+                for venta in self.ventas_reales
+            ]
+        return self.costos_reales
+
+    def usar_costos_reales_manual(self):
+        self.modo_costos_reales = "manual"
+
+    def usar_costos_reales_porcentaje(self, porcentaje):
+        self.modo_costos_reales = "porcentaje"
+        self.porcentaje_costos_reales = porcentaje
 
 
     def costo_total(self):
@@ -70,6 +98,6 @@ class UnidadDeNegocio:
         return f"Unidad(nombre='{self.nombre}')"
     
     def nombre_de_tabla(self):
-        return "Unidad de Negocio"
+        return "Unidad"
 
     

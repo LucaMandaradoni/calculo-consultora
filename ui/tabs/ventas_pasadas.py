@@ -40,7 +40,7 @@ class TabVentasPasadas(QWidget):
                     controller.actualizar_valor_generico(
                         emp, item, "ventas_pasadas", mes, val
                     ),
-                nombre_columna_0="Unidad de Negocio",
+                nombre_columna_0="Unidad",
                 set_nombre_fn=lambda emp, item, nombre:
                     controller.renombrar_unidad(item.id, nombre),
             ),

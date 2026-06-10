@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QWidget, QVBoxLayout, QTabWidget
 
 from ui.tabs.carga_datos import SeccionTablaMensual
 from ui.tablas.real_vs_proyectado import TablaRealVsProyeccionModel
+from ui.tablas.costos import TablaCostosModel
 from ui.widgets.seccion_resumen import SeccionResumen
 from ui.widgets.banner_aviso import BannerAviso
 from ui.helpers.avisos import texto_aviso_datos_reales
@@ -55,30 +56,36 @@ class TabPresupuestoEconomicoReal(QWidget):
                     ),
                 proyeccion_fn=lambda emp, uni:
                     controller.obtener_venta_proyectada(emp, uni),
-                nombre_columna_0="Unidad de Negocio",
+                nombre_columna_0="Unidad",
                 facturacion_fn=lambda emp:
                     controller.facturacion_anual_real(emp),
             ),
         )
 
-        # --- Costos ---
+        # --- Costos (con selector de Modo / % sobre ventas reales) ---
         self.seccion_costos = SeccionTablaMensual(
             titulo="Costos reales vs. proyectados",
             descripcion=descripcion_comun,
-            model=TablaRealVsProyeccionModel(
-                controller=controller,
+            model=TablaCostosModel(
                 get_items_fn=lambda emp: emp.unidades,
                 get_nombre_fn=lambda uni: uni.nombre,
-                get_reales_fn=lambda uni: uni.costos_reales,
-                set_real_fn=lambda emp, uni, mes, val:
+                get_valores_fn=lambda uni: uni.obtener_costos_reales(),
+                set_valor_fn=lambda emp, uni, mes, val:
                     controller.actualizar_valor_generico(
                         emp, uni, "costos_reales", mes, val
                     ),
+                set_modo_fn=lambda emp, uni, modo:
+                    controller.actualizar_modo_costos_reales(emp, uni, modo),
+                set_porcentaje_fn=lambda emp, uni, pct:
+                    controller.actualizar_porcentaje_costos_reales(emp, uni, pct),
+                get_modo_fn=lambda uni: uni.modo_costos_reales,
+                get_porcentaje_fn=lambda uni: uni.porcentaje_costos_reales,
                 proyeccion_fn=lambda emp, uni:
                     controller.obtener_costo_proyectado(emp, uni),
-                nombre_columna_0="Unidad de Negocio",
+                nombre_columna_0="Unidad",
                 facturacion_fn=lambda emp:
                     controller.facturacion_anual_real(emp),
+                estilo="overlay",
             ),
         )
 

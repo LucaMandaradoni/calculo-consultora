@@ -354,6 +354,21 @@ class EmpresaController(QObject):
 
         self.gestor.guardar_estado()
 
+    # --- Modo de los COSTOS REALES (independiente del modo base) ---
+
+    def actualizar_modo_costos_reales(self, empresa, unidad, modo):
+        if modo == "porcentaje":
+            unidad.usar_costos_reales_porcentaje(unidad.porcentaje_costos_reales)
+        else:
+            unidad.usar_costos_reales_manual()
+        self.gestor.guardar_estado()
+        self.valor_unidades_cambiado.emit()
+
+    def actualizar_porcentaje_costos_reales(self, empresa, unidad, porcentaje):
+        unidad.porcentaje_costos_reales = porcentaje
+        self.gestor.guardar_estado()
+        self.valor_unidades_cambiado.emit()
+
     def obtener_venta_proyectada(
             self,
             empresa,
@@ -503,35 +518,58 @@ class EmpresaController(QObject):
                     total[mes] += valores[mes]
         return total
 
+    def _items_y_funciones(self, empresa, categoria):
+        """
+        Devuelve (items, real_fn, proy_fn) por categoría. Centraliza qué valor real
+        y qué valor proyectado le corresponde a cada item, para que TODAS las series
+        (real, proyectada, overlay) usen exactamente lo mismo que muestran las tablas.
+        Los costos reales pasan por obtener_costos_reales() (respeta modo manual/%).
+        """
+        if categoria == "ventas":
+            return (empresa.unidades,
+                    lambda u: u.ventas_reales,
+                    lambda u: empresa.proyectar_ventas(u))
+        if categoria == "costos":
+            return (empresa.unidades,
+                    lambda u: u.obtener_costos_reales(),
+                    lambda u: empresa.proyectar_costos(u))
+        if categoria == "gastos":
+            return (empresa.cuentas_contables,
+                    lambda c: getattr(c, "gastos_reales", []),
+                    lambda c: empresa.proyectar_gastos(c))
+        return ([], lambda x: [], lambda x: [])
+
     def serie_proyectada_total(self, empresa, categoria):
         """Serie proyectada agregada (12 meses) para 'ventas' | 'costos' | 'gastos'."""
-        if categoria == "ventas":
-            return self._serie_total(empresa.unidades, lambda u: empresa.proyectar_ventas(u))
-        if categoria == "costos":
-            return self._serie_total(empresa.unidades, lambda u: empresa.proyectar_costos(u))
-        if categoria == "gastos":
-            return self._serie_total(empresa.cuentas_contables, lambda c: empresa.proyectar_gastos(c))
-        return [0.0] * 12
+        items, _real_fn, proy_fn = self._items_y_funciones(empresa, categoria)
+        return self._serie_total(items, proy_fn)
 
     def serie_real_total(self, empresa, categoria):
         """Serie real agregada (12 meses); 0 en los meses todavía no cargados."""
-        if categoria == "ventas":
-            return self._serie_total(empresa.unidades, lambda u: u.ventas_reales)
-        if categoria == "costos":
-            return self._serie_total(empresa.unidades, lambda u: getattr(u, "costos_reales", []))
-        if categoria == "gastos":
-            return self._serie_total(empresa.cuentas_contables, lambda c: getattr(c, "gastos_reales", []))
-        return [0.0] * 12
+        items, real_fn, _proy_fn = self._items_y_funciones(empresa, categoria)
+        return self._serie_total(items, real_fn)
 
     def serie_overlay_total(self, empresa, categoria):
         """
-        Serie agregada (12 meses) que usa el dato REAL cuando existe (>0) y la
-        proyección en los meses que todavía no tienen real. Es la serie que se
-        ve en la tab «Presupuesto Real».
+        Serie agregada (12 meses) con overlay POR ITEM: para cada unidad/cuenta usa
+        su dato REAL cuando existe (>0) y su proyección cuando todavía no lo tiene,
+        y recién después suma. Es EXACTAMENTE lo que muestran las tablas de la tab
+        «Presupuesto Real» en su fila TOTAL (por eso el % Fact de ventas da 100%).
+
+        Hacerlo a nivel agregado (sumar reales y recién ahí decidir) daba un total
+        más chico cuando algunas unidades tenían real y otras no en el mismo mes:
+        descartaba la proyección de las no cargadas y el % superaba el 100%.
         """
-        proy = self.serie_proyectada_total(empresa, categoria)
-        real = self.serie_real_total(empresa, categoria)
-        return [real[m] if real[m] > 0 else proy[m] for m in range(12)]
+        items, real_fn, proy_fn = self._items_y_funciones(empresa, categoria)
+        total = [0.0] * 12
+        for item in items:
+            real = real_fn(item) or []
+            proy = proy_fn(item) or []
+            for m in range(12):
+                rv = real[m] if m < len(real) else 0
+                pv = proy[m] if m < len(proy) else 0
+                total[m] += rv if rv > 0 else pv
+        return total
 
     def facturacion_anual_proyectada(self, empresa):
         """Total anual de ventas proyectadas (denominador de los % de participación)."""

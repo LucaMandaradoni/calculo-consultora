@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
 
 from ui.tablas.resumen import TablaResumenModel
 from ui.helpers.estilos import COLOR_TEXTO_SECUNDARIO
+from ui.helpers.tablas import hacer_tabla_proporcional, ajustar_anchos_proporcionales
 
 
 class SeccionResumen(QWidget):
@@ -28,7 +29,8 @@ class SeccionResumen(QWidget):
         self.model = TablaResumenModel(controller, series_fn)
         self.tabla = QTableView()
         self.tabla.setModel(self.model)
-        self.tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.tabla.horizontalHeader().setMinimumSectionSize(46)
+        hacer_tabla_proporcional(self.tabla)
         self.tabla.verticalHeader().setVisible(False)
         self.tabla.verticalHeader().setDefaultSectionSize(38)
         self.tabla.setAlternatingRowColors(True)
@@ -41,6 +43,7 @@ class SeccionResumen(QWidget):
 
     def refrescar(self, empresa):
         self.model.actualizar_datos(empresa)
+        ajustar_anchos_proporcionales(self.tabla)
         self._ajustar_altura()
 
     def _ajustar_altura(self):

@@ -2,6 +2,7 @@ from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex
 from PySide6.QtGui import QColor, QBrush, QFont
 
 from ui.helpers.estilos import COLOR_PRIMARIO, COLOR_EXITO, COLOR_PELIGRO
+from ui.helpers.formato import formatear_monto
 
 _MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun",
           "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
@@ -28,8 +29,8 @@ class TablaResumenModel(QAbstractTableModel):
         ("Ventas", "ventas", False),
         ("Costos", "costos", False),
         ("Gastos de estructura", "gastos", False),
-        ("Resultado bruto", "bruto", True),
-        ("Rentabilidad neta", "neta", True),
+        ("Rtado. bruto", "bruto", True),
+        ("Renta neta", "neta", True),
     ]
 
     COL_CONCEPTO = 0
@@ -88,8 +89,8 @@ class TablaResumenModel(QAbstractTableModel):
             if col == self.COL_CONCEPTO:
                 return etiqueta
             if col == self.COL_TOTAL:
-                return f"{sum(valores):,.2f}"
-            return f"{valores[col - 1]:,.2f}"
+                return formatear_monto(sum(valores))
+            return formatear_monto(valores[col - 1])
 
         if role == Qt.TextAlignmentRole:
             if col == self.COL_CONCEPTO:
