@@ -3,10 +3,7 @@ from PySide6.QtGui import QColor, QBrush, QFont
 
 from ui.helpers.estilos import COLOR_PRIMARIO, COLOR_EXITO, COLOR_PELIGRO
 from ui.helpers.formato import formatear_monto
-
-_MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun",
-          "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
-
+from helpers.helper import*
 
 class TablaResumenModel(QAbstractTableModel):
     """
@@ -127,7 +124,7 @@ class TablaResumenModel(QAbstractTableModel):
                 return "Concepto"
             if section == self.COL_TOTAL:
                 return "Total"
-            return _MESES[section - 1]
+            return MESES_NOMBRES[section - 1]
         return None
 
     def flags(self, index):

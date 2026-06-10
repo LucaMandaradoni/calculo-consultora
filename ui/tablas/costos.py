@@ -109,8 +109,10 @@ class TablaCostosModel(TablaMensualModel):
             return "Total"
         if section == self.col_porcentaje:
             return "% Fact."
-        meses = ["Ene", "Feb", "Mar", "Abr", "May", "Jun",
-                 "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
+        # meses = ["Ene", "Feb", "Mar", "Abr", "May", "Jun",
+        #          "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
+
+        meses = MESES_NOMBRES
         return meses[section - self.COL_MES_INI]
 
     # ------------------------------------------------------------------ data

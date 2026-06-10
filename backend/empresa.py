@@ -243,9 +243,6 @@ class Empresa:
             proyeccion[mes] = base[mes] * (1+crecimiento) * (1+inflacion_rubro) * (1+inflacion_mes_anterior)
         """
         base = (base or [0.0] * 12)[:]
-        # if len(base) < 12:
-        #     base = base + [0.0] * (12 - len(base))
-
         normalizar_largo_12(base)
 
         rubro = self.inflacion_rubro_efectiva() if aplicar_rubro else 0.0
@@ -256,8 +253,6 @@ class Empresa:
         for i in range(12):
             valor = base[i] * (1 + rubro) * (1 + crec) * (1 + inflaciones[i])
                 
-
-
             proyectada.append(round(valor, 2))
         return proyectada
 
@@ -302,8 +297,6 @@ class Empresa:
         for cuenta in self.cuentas_contables:
             
             gastos = cuenta.gastos_mes_a_mes
-            # if len(gastos) < 12:
-            #     gastos += [0.0] * (12 - len(gastos))
 
             normalizar_largo_12(gastos)
 

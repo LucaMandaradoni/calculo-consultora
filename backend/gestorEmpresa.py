@@ -73,10 +73,10 @@ class GestorEmpresas:
         empresa = self.buscar_empresa(id_empresa)
         if not empresa:
             raise Exception("No se pudo crear cuenta contable")
-            # return None
+            
         nuevo_id = self.generar_id_cuenta_contable()
         nueva_cuenta = empresa.agregar_cuenta_contable(nombre_cuenta, nuevo_id, gastos)
-        # self.guardar_todo_el_json()
+        
         self.guardar_estado()
         return nueva_cuenta
 
@@ -86,7 +86,7 @@ class GestorEmpresas:
         rubro = self.buscar_rubro(id_rubro)
         if not rubro: 
             raise Exception("Rubro no encontrado")
-            # return None    
+        
         id_elemento = self.generar_id_elemento()
         nuevo_elemento = rubro.agregar_elemento(
             nombre,
@@ -95,18 +95,10 @@ class GestorEmpresas:
             costo_ene,
             costo_dic
         )
-        # self.guardar_todo_el_json()
         
         self.guardar_estado()
         return nuevo_elemento
 
-
-        
-
-
-
-        
-    
 
 
 # -------- GENERACION DE IDs --------:
@@ -158,7 +150,7 @@ class GestorEmpresas:
             if e.id == id:
                 return e
         raise Exception("Empresa no encontrada")
-        # return None
+
     
     def buscar_unidad(self, id):
         for e in self.empresas:    
@@ -166,7 +158,7 @@ class GestorEmpresas:
                 if u.id == id:
                     return u
         raise Exception("Unidad no encontrada")
-        # return None
+
 
     def buscar_rubro(self, id):
         for e in self.empresas: 
@@ -174,7 +166,6 @@ class GestorEmpresas:
                 if r.id == id:
                     return r
         raise Exception("Rubro no encontrado")
-        # return None
 
 
     def buscar_cuenta_contable(self, id):
@@ -183,8 +174,6 @@ class GestorEmpresas:
                 if cc.id == id:
                     return cc
         raise Exception("Cuenta contable no encontrada")
-        # return None
-        
 
 
     def eliminar_empresa(self, id_empresa):
@@ -198,13 +187,10 @@ class GestorEmpresas:
 
         if empresa:
 
-            eliminado = empresa.eliminar_de_coleccion(coleccion, id_item)
-            # empresa.eliminar_item(queItem, id_item)
-            
+            eliminado = empresa.eliminar_de_coleccion(coleccion, id_item)    
             if eliminado:
                 self.guardar_estado()
             return eliminado
-
 
 
     def actualizar_campo_elemento(self, id_rubro, id_elemento, campo, valor):
@@ -268,8 +254,6 @@ class GestorEmpresas:
     def cant_unidades(self, id_empresa):
         empresa = self.buscar_empresa(id_empresa)
         return len(empresa.unidades)
-
-
 
     def obtener_venta_proyectada(self, id_empresa, unidad, inflaciones_mes_a_mes, crecimiento):
         empresa = self.buscar_empresa(id_empresa)

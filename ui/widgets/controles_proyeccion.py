@@ -25,8 +25,9 @@ from ui.helpers.estilos import (
 _ANO_ACTUAL = datetime.date.today().year
 _ANO_ANTERIOR = _ANO_ACTUAL - 1
 
-_MESES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun",
-                 "Jul", "Ago", "Sep", "Oct", "Nov"]
+from helpers.helper import*
+
+_MESES_CORTOS = MESES_NOMBRES
 
 # Los 13 encabezados (Dic año anterior → Ene…Nov → Dic año actual) se construyen
 # dinámicamente a partir del año base de la empresa en TablaInflacionMensualModel._headers.

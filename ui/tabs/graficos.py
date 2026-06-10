@@ -18,8 +18,7 @@ from ui.helpers.estilos import (
 
 _ANO_ACTUAL = datetime.date.today().year
 
-MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun",
-         "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
+from helpers.helper import*
 
 # Colores de las series
 _COLOR_PROY = "#94a3b8"   # gris: el plan
@@ -194,7 +193,7 @@ class _GraficoComparativo(QWidget):
         chart.addSeries(s_real)
 
         eje_x = QBarCategoryAxis()
-        eje_x.append(MESES)
+        eje_x.append(MESES_NOMBRES)
         eje_x.setLabelsColor(QColor(COLOR_TEXTO_SECUNDARIO))
         eje_x.setGridLineVisible(False)
         chart.addAxis(eje_x, Qt.AlignBottom)
