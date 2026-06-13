@@ -33,8 +33,6 @@ class Rubro:
         self.id = data.get("id")
         self.elementos = [ComponenteCosto(e) for e in data.get("elementos", [])]
 
-
-
     def to_dict(self):
         return {
             "id": self.id,
@@ -42,7 +40,6 @@ class Rubro:
             "incidencia": self.incidencia,
             "elementos": [el.to_dict() for el in self.elementos] # Llama al to_dict del hijo
         }
-
 
     
     def agregar_elemento(self, nombre, id, incidencia, precio_enero, precio_diciembre):
@@ -57,14 +54,10 @@ class Rubro:
         return nuevo_elemento
     
     def generar_id(self):
-        ids = []
-        
-        
+        ids = []        
         for elemento in self.elementos:
             ids.append(elemento.id)
         return max(ids) + 1 if ids else 1
-
-
 
     def eliminar_elemento(self, id_elemento):
         self.elementos = [e for e in self.elementos if e.id != id_elemento]

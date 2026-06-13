@@ -2,6 +2,7 @@ from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex
 from PySide6.QtGui import QFont, QColor, QBrush
 from ui.helpers.estilos import *
 from ui.helpers.formato import formatear_monto
+from helpers.helper import*
 
 class TablaMensualModel(QAbstractTableModel):
 
@@ -230,7 +231,8 @@ class TablaMensualModel(QAbstractTableModel):
             if section == 13: return "Total"
             if section == self.col_porcentaje: return "% Fact."
             if section == self.col_promedio: return "Prom./mes"
-            return ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"][section-1]
+            # return ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"][section-1]
+            return MESES_NOMBRES[section-1]
         return None
 
 
