@@ -1,5 +1,3 @@
-
-
 import datetime
 
 from backend.unidadDeNegocio import UnidadDeNegocio
@@ -17,12 +15,6 @@ class Empresa:
         self.margen = data["margen"]
         self.rent_neta_deseada_mensual = data["rent_neta_deseada_mensual"]
         self.id = data["id"]
-
-        # self.gasto_mensual = data["gasto_mensual"]        
-        # self.dolar_blue = data["dolar_blue"]
-        # self.inflacion_del_rubro = data["inflacion_del_rubro"]
-        
-
 
 
         self.proyeccion = {
@@ -80,6 +72,25 @@ class Empresa:
         }
 
 
+    def cambiar_margen(self, valor):
+        self.margen = valor
+
+
+    def cambiar_gasto(self, valor):
+        self.gasto_mensual_valor = valor
+
+    def cambiar_cotizacion(self, valor):
+        self.cotizacion_dolar = valor
+    
+    def cambiar_renta_deseada(self, valor):
+        self.rent_neta_deseada_mensual = valor
+
+    def cambiar_moneda(self, valor):
+        self.moneda_ganancia = valor
+
+
+
+
 # -------- AGREGAR --------
 
     def agregar_unidad(self, nombre, id, ventas_pasadas, costos, ventas_reales):
@@ -118,6 +129,22 @@ class Empresa:
         return nuevo_rubro
 
 
+    def generar_id(self, lista_item):
+        ids = []
+        for item in lista_item:
+            ids.append(item.id)
+        return max(ids) + 1 if ids else 1
+
+
+
+    def buscar_item(self, id, lista_items):
+        for item in lista_items:
+            if item.id == id:
+                return item
+            
+        raise Exception("Item no encontrado")
+
+
 # -------- ELIMINACIONES --------
 
     def eliminar_de_coleccion(self, nombre_coleccion, id_item):
@@ -135,16 +162,6 @@ class Empresa:
         return len(coleccion) < cantidad_original
 
 
-    # def eliminar_unidad(self, id_unidad):
-    #     self.unidades = [u for u in self.unidades if u.id != id_unidad]
-
-    # def eliminar_rubro(self, id_rubro):
-    #     self.rubros = [r for r in self.rubros if r.id != id_rubro]
-
-    # def eliminar_cuenta_contable(self, id_cuenta):
-    #     self.cuentas_contables = [c for c in self.cuentas_contables if c.id != id_cuenta]
-
-# -------- LOGICA DE NEGOCIO --------
 
     def calcular_proyeccion(self):
         
@@ -355,7 +372,8 @@ class Empresa:
         self.anio_base += 1
         self.calcular_proyeccion()
 
-
+    def cambiarse_nombre(self, nuevo):
+        self.nombre = nuevo
 
 
     def __repr__(self):

@@ -99,5 +99,9 @@ class UnidadDeNegocio:
     
     def nombre_de_tabla(self):
         return "Unidad"
+    
+
+    def cambiarse_nombre(self, nuevo):
+        self.nombre = nuevo
 
     

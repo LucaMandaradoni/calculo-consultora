@@ -178,9 +178,11 @@ class SeccionParametrosEmpresa(QFrame):
         # Conexiones (el gasto es derivado: NO se edita a mano)
         self.btn_info_markup.clicked.connect(self.mostrar_info_markup)
         self.btn_info_gasto.clicked.connect(self.mostrar_info_gasto_mensual)
-        self.input_margen.valueChanged.connect(self.cambio_margen)
-        self.input_dolar.valueChanged.connect(self.cambio_dolar)
-        self.input_ganancia.valueChanged.connect(self.cambio_ganancia)
+
+        self.input_margen.valueChanged.connect(lambda valor: self.actualizar_valor_empresa(self.controller.actualizar_margen, valor))
+        self.input_dolar.valueChanged.connect(lambda valor: self.actualizar_valor_empresa(self.controller.actualizar_dolar, valor))
+        self.input_ganancia.valueChanged.connect(lambda valor: self.actualizar_valor_empresa(self.controller.actualizar_ganancia, valor))
+
         self.btn_usd.clicked.connect(lambda: self._cambiar_moneda("USD"))
         self.btn_ars.clicked.connect(lambda: self._cambiar_moneda("ARS"))
 
@@ -254,17 +256,10 @@ class SeccionParametrosEmpresa(QFrame):
     def obtener_empresa_actual(self):
         return self.empresa
 
-    def cambio_margen(self, valor):
+    def actualizar_valor_empresa(self, metodo_controller, valor):
         if self.empresa:
-            self.controller.actualizar_margen(self.empresa, valor)
+            metodo_controller(self.empresa, valor)
 
-    def cambio_dolar(self, valor):
-        if self.empresa:
-            self.controller.actualizar_dolar(self.empresa, valor)
-
-    def cambio_ganancia(self, valor):
-        if self.empresa:
-            self.controller.actualizar_ganancia(self.empresa, valor)
 
     def mostrar_info_markup(self):
         QMessageBox.information(

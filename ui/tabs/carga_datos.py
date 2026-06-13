@@ -208,7 +208,9 @@ class TabCargaDatos(QWidget):
             acciones=acciones_unidades,
             tipo_tabla=TablaMensualModel,
             set_nombre_fn=lambda emp, item, nombre:
-                self.controller.renombrar_unidad(item.id, nombre),
+                # self.controller.renombrar_unidad(item.id, nombre),
+                self.controller.renombrar_item(item.id, nombre, self.empresa, self.empresa.unidades),
+                
         )
 
         # SECCION COSTOS OPERATIVOS
@@ -265,7 +267,7 @@ class TabCargaDatos(QWidget):
             acciones=acciones_ctas,
             tipo_tabla=TablaMensualModel,
             set_nombre_fn=lambda emp, item, nombre:
-                self.controller.renombrar_cuenta_contable(item.id, nombre),
+                self.controller.renombrar_item(item.id, nombre, self.empresa, self.empresa.cuentas_contables),
             mostrar_promedio=True,
         )
 
@@ -467,8 +469,8 @@ class TabCargaDatos(QWidget):
     def crear_unidad_ui(self):
         empresa_actual = self.obtener_empresa_actual()
         
-        print("Creando unidad - empresa: ", empresa_actual.nombre)
 
+        print("Creando unidad - empresa: ", empresa_actual.nombre)
         if not empresa_actual: return
 
         nombre, ok = QInputDialog.getText(self, "Nueva unidad", "Nombre:")

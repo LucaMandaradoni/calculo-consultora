@@ -29,6 +29,7 @@ class TabVentasPasadas(QWidget):
         acciones.btn_crear.clicked.connect(self._crear_unidad)
         acciones.btn_eliminar.clicked.connect(self._eliminar_unidad)
 
+    
         self.seccion = SeccionTablaMensual(
             titulo=f"Ventas {_ANO_ANTERIOR}",
             descripcion="💡 Doble clic en el nombre de una unidad para renombrarla.",
@@ -42,7 +43,7 @@ class TabVentasPasadas(QWidget):
                     ),
                 nombre_columna_0="Unidad",
                 set_nombre_fn=lambda emp, item, nombre:
-                    controller.renombrar_unidad(item.id, nombre),
+                    controller.renombrar_item(item.id, nombre, self.empresa, self.empresa.unidades),
             ),
             acciones=acciones,
         )

@@ -1,5 +1,3 @@
-
-
 class ComponenteCosto:
     def __init__(self, data):
         self.nombre = data.get("nombre")
@@ -15,7 +13,6 @@ class ComponenteCosto:
             "incidencia": self.incidencia,
             "precio_enero": self.precio_enero,
             "precio_diciembre": self.precio_diciembre
-    
         }
 
 
@@ -25,7 +22,8 @@ class ComponenteCosto:
         inflacion = self.precio_diciembre / self.precio_enero * self.incidencia
         return inflacion
 
-    
+    def cambiarse_nombre(self, nuevo):
+        self.nombre = nuevo
 
 class Rubro:
 
@@ -58,9 +56,24 @@ class Rubro:
         self.elementos.append(nuevo_elemento)
         return nuevo_elemento
     
+    def generar_id(self):
+        ids = []
+        
+        
+        for elemento in self.elementos:
+            ids.append(elemento.id)
+        return max(ids) + 1 if ids else 1
+
+
 
     def eliminar_elemento(self, id_elemento):
         self.elementos = [e for e in self.elementos if e.id != id_elemento]
+
+    def renombrar_elemento(self, id_elemento, nuevo_nombre):
+        elemento = next((e for e in self.elementos if e.id == id_elemento), None)
+        if elemento:
+            # elemento.nombre = nuevo_nombre
+            elemento.cambiarse_nombre(nuevo_nombre)
 
 
     def total_porcentajes_elementos(self):
@@ -72,7 +85,6 @@ class Rubro:
     def inflacion_del_rubro(self):
         return self.total_porcentajes_elementos() - 100
     
-
     def aporte_ponderado(self):
         """Contribución de este rubro a la inflación total: incidencia% × inflación_rubro%."""
         if self.incidencia == 0:
@@ -81,3 +93,9 @@ class Rubro:
 
     def calcular_inflacion(self):
         return self.aporte_ponderado()
+    
+    def cambiarse_nombre(self, nuevo):
+        self.nombre = nuevo
+
+    def cambiarse_incidencia(self, nuevo):
+        self.incidencia = nuevo

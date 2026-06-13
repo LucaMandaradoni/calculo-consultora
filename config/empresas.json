@@ -701,35 +701,100 @@
         },
         {
             "id": 28,
-            "nombre": "jj",
-            "margen": 0,
-            "rent_neta_deseada_mensual": 0,
+            "nombre": "100",
+            "margen": 100.0,
+            "rent_neta_deseada_mensual": 100.0,
             "inflaciones_mensuales": [
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0
+                100.0,
+                100.0,
+                100.0,
+                100.0,
+                100.0,
+                100.0,
+                100.0,
+                100.0,
+                100.0,
+                100.0,
+                100.0,
+                100.0
             ],
-            "inflacion_dic_anterior": 0.0,
+            "inflacion_dic_anterior": 100.0,
             "modo_inflacion_rubro": "calculada",
             "inflacion_rubro_manual": 0.0,
-            "cotizacion_dolar": 0.0,
+            "cotizacion_dolar": 100.0,
             "moneda_ganancia": "USD",
             "anio_base": 2026,
             "historial": [],
             "unidades_de_negocio": [
                 {
                     "id": 76,
-                    "nombre": "jj",
-                    "ventas_pasadas": [],
+                    "nombre": "cambio",
+                    "ventas_pasadas": [
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0
+                    ],
+                    "costos": [],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
+                    "ventas_reales": [
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0
+                    ],
+                    "costos_reales": [
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0
+                    ],
+                    "modo_costos_reales": "manual",
+                    "porcentaje_costos_reales": 0,
+                    "crecimiento": 100.0
+                },
+                {
+                    "id": 77,
+                    "nombre": "CAMBIO2",
+                    "ventas_pasadas": [
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0
+                    ],
                     "costos": [],
                     "modo_costos": "manual",
                     "porcentaje_costo": 0,
@@ -753,8 +818,63 @@
                     "crecimiento": 0
                 }
             ],
-            "rubros": [],
-            "cuentas_contables": []
+            "rubros": [
+                {
+                    "id": 1,
+                    "nombre": "100",
+                    "incidencia": 100.0,
+                    "elementos": [
+                        {
+                            "id": 1,
+                            "nombre": "100",
+                            "incidencia": 100.0,
+                            "precio_enero": 100.0,
+                            "precio_diciembre": 100.0
+                        },
+                        {
+                            "id": 2,
+                            "nombre": "100",
+                            "incidencia": 100.0,
+                            "precio_enero": 100.0,
+                            "precio_diciembre": 100.0
+                        }
+                    ]
+                }
+            ],
+            "cuentas_contables": [
+                {
+                    "id": 1,
+                    "nombre": "aa",
+                    "gastos_mensuales": [
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        100.0,
+                        0.0
+                    ],
+                    "gastos_reales": [
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0
+                    ]
+                }
+            ]
         },
         {
             "id": 29,

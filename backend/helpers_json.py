@@ -19,8 +19,6 @@ else:
 path_json = os.path.join(BASE_DIR, "config", "empresas.json")
 
 
-# print("Path absoluto:", os.path.abspath(path_json))
-
 
 def guardar_json(data):
     # Aseguramos que exista la carpeta destino (p. ej. en una instalación nueva en Windows)
@@ -48,8 +46,3 @@ class RepoEmpresa:
             "empresas": [e.to_dict() for e in empresas]
         }
         guardar_json(data)
-
-
-
-
-

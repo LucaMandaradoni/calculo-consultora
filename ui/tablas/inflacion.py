@@ -103,7 +103,7 @@ class TablaElementosRubroModel(QAbstractTableModel):
 
     def flags(self, index):
         base = Qt.ItemIsEnabled | Qt.ItemIsSelectable
-        if index.column() in (self.COL_NOMBRE, self.COL_INCIDENCIA, self.COL_COSTO_ENE, self.COL_COSTO_DIC):
+        if index.column() in (self.COL_INCIDENCIA, self.COL_COSTO_ENE, self.COL_COSTO_DIC):
             return base | Qt.ItemIsEditable
         return base
 
@@ -114,17 +114,6 @@ class TablaElementosRubroModel(QAbstractTableModel):
 
         col = index.column()
         item = self.items[index.row()]
-
-        # Renombrar el elemento (columna de texto)
-        if col == self.COL_NOMBRE:
-            nombre = str(value).strip()
-            if not nombre:
-                return False
-            if self.controller and self.rubro:
-                self.controller.renombrar_elemento(self.rubro.id, item.id, nombre)
-            else:
-                item.nombre = nombre
-            return True
 
         if col not in self.CAMPOS_BACKEND:
             return False
@@ -138,7 +127,7 @@ class TablaElementosRubroModel(QAbstractTableModel):
 
         if self.controller and self.rubro:
             self.controller.actualizar_campo_elemento(
-                self.rubro.id,
+                self.rubro,
                 item.id,
                 campo,
                 valor

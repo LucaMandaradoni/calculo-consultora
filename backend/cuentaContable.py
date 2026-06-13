@@ -25,6 +25,9 @@ class CuentaContable:
     def gasto_mes_noviembre(self):
         return self.gastos_mes_a_mes[10]
 
+    def cambiarse_nombre(self, nuevo):
+        self.nombre = nuevo
+
     def __repr__(self):
         return f"CuentaContable(nombre='{self.nombre}', total={self.total_anual()})"
     

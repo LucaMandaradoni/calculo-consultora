@@ -91,6 +91,7 @@ class WidgetRubro(QFrame):
         self.tabla.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.tabla.resizeRowsToContents()
         self.tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.tabla.doubleClicked.connect(self._manejar_doble_clic_elemento)
 
         # Numeración de filas (1,2,3...) con ancho suficiente para que no se corte
         vh = self.tabla.verticalHeader()
@@ -151,15 +152,34 @@ class WidgetRubro(QFrame):
                 nueva
             )
 
+
     def _guardar_nombre(self):
         nuevo = self.edit_nombre.text().strip()
         if nuevo and nuevo != self.rubro.nombre:
-            self.controller.renombrar_rubro(self.rubro.id, nuevo)
+            self.controller.renombrar_item(self.rubro.id, nuevo, self.empresa, self.empresa.rubros)
+
 
     def crear_elemento_ui(self):
         nombre, ok = QInputDialog.getText(self, "Nuevo Elemento", "Nombre:")
         if ok and nombre:
-            self.controller.crear_elemento(self.rubro.id, nombre, 0.0, 0.0, 0.0)
+            self.controller.crear_elemento(self.empresa, self.rubro.id, nombre, 0.0, 0.0, 0.0)
+
+    def _manejar_doble_clic_elemento(self, index):
+        if index.column() != 0:
+            return
+
+        elemento = self.rubro.elementos[index.row()]
+        nombre_actual = elemento.nombre
+
+        nombre, ok = QInputDialog.getText(
+            self,
+            "Renombrar Elemento",
+            "Nuevo nombre:",
+            text=nombre_actual
+        )
+
+        if ok and nombre and nombre != nombre_actual:
+            self.controller.renombrar_elemento(self.empresa, self.rubro.id, elemento.id, nombre)
 
     def eliminar_elemento_ui(self):
         index = self.tabla.currentIndex()
@@ -178,4 +198,4 @@ class WidgetRubro(QFrame):
         )
 
         if confirmacion == QMessageBox.Yes:
-            self.controller.eliminar_elemento(self.rubro.id, elemento.id)
+            self.controller.eliminar_elemento(self.rubro.id, elemento.id, self.empresa.id)
