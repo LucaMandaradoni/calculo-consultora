@@ -1,360 +1,177 @@
-# 📊 Cálculo Consultoría - Sistema de Cálculos Empresariales
+# Cálculo Consultora
 
-> Una aplicación moderna para automatizar y simplificar cálculos de consultoría empresarial, reemplazando procesos manuales en hojas de cálculo.
+**Aplicación de escritorio para proyección económica y seguimiento presupuestario de empresas.**
 
-![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)
-![License](https://img.shields.io/badge/license-MIT-green.svg)
-![Status](https://img.shields.io/badge/status-Active-brightgreen.svg)
+Reemplaza la planilla de Excel que una consultora usa para proyectar las ventas, los
+costos y los gastos de sus empresas cliente, y para comparar mes a mes lo proyectado
+contra lo que realmente pasó. Pensada para que una persona sin conocimientos técnicos
+cargue datos, lea resultados y tome decisiones, sin pelearse con fórmulas ni celdas rotas.
 
----
-
-## 🎯 Descripción
-
-**Cálculo Consultoría** es una solución integral diseñada para profesionales y empresas que necesitan automatizar cálculos complejos de consultoría. Este sistema reemplaza las tradicionales y propensas a errores hojas de cálculo de Excel con una aplicación robusta, intuitiva y escalable.
-
-### ✨ Características Principales
-
-- **Cálculos Automatizados**: Realiza operaciones complejas de forma rápida y confiable
-- **Interfaz Intuitiva**: Diseño moderno y fácil de usar para todos los niveles técnicos
-- **Gestión de Datos**: Almacenamiento eficiente y recuperación de información
-- **Validación Integrada**: Verifica la integridad de datos en tiempo real
-- **Reportes Profesionales**: Genera documentos listos para presentar a clientes
-- **API Backend**: Arquitectura escalable para futuras integraciones
+![Pantalla principal — Carga de Datos](docs/img/01-carga-datos.png)
 
 ---
 
-## 📋 Requisitos
+## ¿Qué resuelve?
 
-### Requisitos del Sistema
-- **Python**: 3.8 o superior
-- **SO**: Windows, macOS o Linux
-- **RAM**: Mínimo 2GB (recomendado 4GB+)
-- **Almacenamiento**: 500MB libres
+Una consultora arma, para cada empresa cliente, un **presupuesto económico anual**: a partir
+de las ventas del año pasado proyecta las del año que viene (ajustando por crecimiento e
+inflación), estima los costos y los gastos de estructura, y define un objetivo de facturación.
+Después, a lo largo del año, **carga los datos reales** y mide los **desvíos**.
 
-### Dependencias
-
-Todas las dependencias están listadas en `requirements.txt`. Revisa el archivo para ver versiones específicas.
+Hacer esto en Excel es frágil: fórmulas que se pisan, formatos que se rompen, imposible de
+versionar y fácil de equivocarse. Esta app encapsula toda esa lógica en una interfaz guiada,
+con la **misma fórmula de inflación validada al centavo contra la planilla de referencia**.
 
 ---
 
-## 🚀 Instalación
+## Funcionalidades
 
-### 1. Clonar el Repositorio
+| Módulo | Qué hace |
+|---|---|
+| **Carga de Datos** | Parámetros de la empresa (markup, ganancia neta esperada en USD/ARS, cotización del dólar), ventas del año pasado, costos por unidad y gastos de estructura. Más una subpestaña para cargar los **datos reales** del año en curso. |
+| **Ventas {año anterior}** | Vista dedicada a las ventas históricas que sirven de base para la proyección. |
+| **Proyección Económica** | Proyecta ventas, costos y gastos mes a mes. Panel de control de inflación (del rubro + mensual) y subpestaña **Resumen** con el estado de resultados proyectado. |
+| **Presupuesto Real** | Superpone los datos **reales** (en rojo) sobre los **proyectados** (en gris) a medida que se cargan. |
+| **Desvíos** | Gráficos de líneas real vs. proyectado para ventas, costos y gastos, con el desvío acumulado en $ y %. |
+| **Inflación del Rubro** | Calcula la inflación ponderada del rubro a partir de sus elementos (precio enero/diciembre + incidencia). |
+| **Historial** | Archivo de solo lectura de los años ya cerrados. |
+| **Cierre de año** | Al cambiar de año, los datos reales pasan a ser el «año pasado», se vacían los reales y se guarda una foto inmutable en el Historial. |
+
+### Presupuesto real: lo proyectado vs. lo que pasó
+
+Los costos pueden cargarse mes a mes o como **«% sobre ventas»** para que se calculen solos.
+Los valores reales reemplazan a la estimación y se resaltan en rojo.
+
+![Presupuesto real](docs/img/03-presupuesto-real.png)
+
+### Estado de resultados y desvíos
+
+El **Resumen** arma el estado de resultados (ventas − costos = resultado bruto; − gastos =
+rentabilidad neta), y **Desvíos** lo muestra gráficamente.
+
+![Resumen — estado de resultados](docs/img/04-resumen.png)
+![Desvíos real vs. proyectado](docs/img/05-desvios.png)
+
+---
+
+## Cómo funciona la proyección
+
+![Proyección económica](docs/img/02-proyeccion.png)
+
+El motor de cálculo (en [`backend/empresa.py`](backend/empresa.py)) está **validado al centavo
+contra la planilla de Excel de referencia**. Resumido:
+
+- **Ventas y Costos** (por unidad de negocio):
+  ```
+  proyección[mes] = base[mes] × (1 + crecimiento) × (1 + inflación_del_rubro) × (1 + inflación_del_mes_anterior)
+  ```
+  La inflación mensual se aplica **por mes** (no acumulada): enero arranca con la inflación de
+  diciembre del año anterior, febrero con la de enero, y así sucesivamente.
+
+- **Gastos de estructura** (por cuenta contable):
+  ```
+  proyección[mes] = gasto_de_noviembre × factor_de_inflación_acumulada[mes]
+  ```
+  donde el factor compone la inflación mensual (Ene→Dic).
+
+- **Inflación del rubro**: `Σ(precio_dic / precio_ene × incidencia)` de cada elemento, ponderada
+  por la incidencia del rubro. Puede calcularse así o ingresarse a mano.
+
+![Inflación del rubro](docs/img/06-inflacion.png)
+
+---
+
+## Instalación y uso
+
+Requiere **Python 3.10+**.
 
 ```bash
-git clone https://github.com/LucaMandaradoni/calculo-consultora.git
+# 1. Clonar
+git clone git@github.com:LucaMandaradoni/calculo-consultora.git
 cd calculo-consultora
-```
 
-### 2. Crear un Entorno Virtual (Recomendado)
-
-```bash
-# En Windows
-python -m venv venv
-venv\Scripts\activate
-
-# En macOS/Linux
+# 2. Crear entorno virtual e instalar dependencias
 python3 -m venv venv
-source venv/bin/activate
-```
-
-### 3. Instalar Dependencias
-
-```bash
+source venv/bin/activate        # En Windows: venv\Scripts\activate
 pip install -r requirements.txt
-```
 
-### 4. Ejecutar la Aplicación
-
-```bash
-# Opción 1: Usar make (si tienes make instalado)
-make run
-
-# Opción 2: Ejecutar directamente
+# 3. Ejecutar
 python main.py
 ```
 
----
+La única dependencia es **PySide6** (ver [`requirements.txt`](requirements.txt)).
 
-## 📁 Estructura del Proyecto
+### Generar un ejecutable (opcional)
 
-```
-calculo-consultora/
-├── main.py                 # Punto de entrada de la aplicación
-├── requirements.txt        # Dependencias del proyecto
-├── Makefile               # Automatización de comandos
-├── .gitignore             # Configuración de Git
-│
-├── backend/               # Lógica backend y API
-│   ├── __init__.py
-│   ├── app.py            # Configuración principal
-│   ├── routes.py         # Rutas de la API
-│   └── ...
-│
-├── controladores/        # Controladores de negocio
-│   ├── __init__.py
-│   ├── consultor.py      # Lógica de consultoría
-│   ├── calculador.py     # Motores de cálculo
-│   └── ...
-│
-├── helpers/              # Funciones auxiliares
-│   ├── __init__.py
-│   ├── validadores.py    # Validación de datos
-│   ├── formatos.py       # Formateo de salida
-│   └── ...
-│
-├── ui/                   # Interfaz de usuario
-│   ├── __init__.py
-│   ├── pantallas.py      # Vistas principales
-│   ├── widgets.py        # Componentes UI
-│   └── ...
-│
-└── config/               # Configuración
-    ├── __init__.py
-    ├── settings.py       # Parámetros globales
-    └── database.py       # Configuración DB
-```
-
----
-
-## 💻 Uso
-
-### Inicio Rápido
-
-```python
-from controladores.calculador import Calculador
-
-# Crear instancia del calculador
-calc = Calculador()
-
-# Realizar un cálculo
-resultado = calc.calcular_consultoria(
-    horas=40,
-    tarifa_hora=150,
-    impuestos=0.21
-)
-
-print(f"Total: ${resultado['total']}")
-```
-
-### Ejemplos de Uso
-
-#### Ejemplo 1: Cálculo Simple
-```python
-from controladores.consultor import ConsultorEmpresarial
-
-consultor = ConsultorEmpresarial()
-resultado = consultor.calcular_propuesta(
-    servicios=["asesoramiento", "implementación"],
-    duracion_meses=3,
-    equipo_size=2
-)
-```
-
-#### Ejemplo 2: Generar Reporte
-```python
-from controladores.calculador import ReporteGenerator
-
-generador = ReporteGenerator()
-reporte = generador.generar_propuesta_cliente(
-    cliente_id="CLI001",
-    fecha_inicio="2024-01-15"
-)
-```
-
----
-
-## 🛠️ Comandos Disponibles
-
-Si tienes `make` instalado, puedes usar estos comandos:
+El proyecto se empaqueta con [PyInstaller](https://pyinstaller.org/) usando
+[`main.spec`](main.spec):
 
 ```bash
-make run          # Inicia la aplicación
-make test         # Ejecuta las pruebas
-make install      # Instala dependencias
-make clean        # Limpia archivos temporales
-make dev          # Ejecuta en modo desarrollo
-```
-
-O ejecuta directamente:
-
-```bash
-python main.py
+pip install pyinstaller
+pyinstaller main.spec
+# El ejecutable queda en dist/main/
 ```
 
 ---
 
-## 🔧 Configuración
+## Persistencia
 
-### Archivo de Configuración
+Todos los datos se guardan localmente en **`config/empresas.json`** (no hay base de datos ni
+servidor). Cada cambio se persiste automáticamente. El archivo es portable: copiándolo se
+migran todas las empresas con su historial.
 
-Edita `config/settings.py` para personalizar:
+---
 
-```python
-# Tasas y parámetros
-TARIFA_BASE_HORA = 150
-IMPUESTO_DEFECTO = 0.21
-MARGEN_GANANCIA = 0.30
+## Estructura del proyecto
 
-# Base de datos
-DB_PATH = "./data/database.db"
+Arquitectura **MVC** con separación clara de capas:
 
-# UI
-TEMA_OSCURO = False
-IDIOMA = "es"
+```
+backend/            Modelos de dominio (lógica pura, sin Qt)
+  empresa.py          Empresa + motor de proyección, cierre de año, historial
+  unidadDeNegocio.py  Unidad de negocio (ventas, costos, datos reales)
+  cuentaContable.py   Cuenta contable (gastos de estructura)
+  rubro.py            Rubro de inflación + sus elementos
+  gestorEmpresa.py    Alta/baja/búsqueda de entidades
+  helpers_json.py     Lectura/escritura del JSON
+
+controladores/
+  empresa_control.py  Único controlador. Orquesta dominio↔UI y emite señales
+
+ui/
+  main_window.py      Ventana raíz (sidebar + KPIs + páginas)
+  tabs/               Cada pantalla (carga, proyección, presupuesto real, desvíos…)
+  tablas/             Modelos QAbstractTableModel de cada tabla
+  widgets/            Componentes reutilizables (secciones, controles, banners)
+  helpers/            Utilidades sin Qt (formato de montos, anchos, estilos)
+
+config/empresas.json  Persistencia
+main.py               Punto de entrada
 ```
 
----
-
-## 📊 Características Detalladas
-
-### Backend
-- Cálculos precisos con validación de datos
-- API RESTful para integraciones
-- Gestión de bases de datos
-- Logging completo de operaciones
-
-### Controladores
-- **Consultor**: Gestiona la lógica de negocios de consultoría
-- **Calculador**: Motor de cálculos especializados
-- **Reportes**: Generación de documentos profesionales
-
-### Interfaz de Usuario
-- Formularios intuitivos
-- Validación en tiempo real
-- Visualización de resultados clara
-- Exportación de datos
+La UI nunca llama directo al gestor: reacciona a las **señales** del controlador
+(`estructura_empresa_cambiada`, `valor_unidades_cambiado`, `empresa_lista_cambiada`).
 
 ---
 
-## 🧪 Testing
+## Stack técnico
 
-Para ejecutar las pruebas unitarias:
-
-```bash
-# Ejecutar todas las pruebas
-python -m pytest
-
-# Ejecutar pruebas específicas
-python -m pytest tests/test_calculador.py -v
-
-# Con cobertura
-python -m pytest --cov=./
-```
+- **Python 3.10+**
+- **PySide6** (Qt for Python) — interfaz, modelos de tabla, gráficos (QtCharts)
+- **JSON** como almacenamiento local
+- **PyInstaller** para distribución
 
 ---
 
-## 📈 Casos de Uso
+## Estado y limitaciones conocidas
 
-### 1. Propuestas de Consultoría
-Calcula automáticamente el costo de propuestas basado en:
-- Horas estimadas de trabajo
-- Tarifa horaria
-- Complejidad del proyecto
-- Margen de ganancia
-
-### 2. Análisis de Rentabilidad
-Determina la viabilidad financiera de proyectos considerando:
-- Costos operacionales
-- Ingresos proyectados
-- Retorno de inversión (ROI)
-
-### 3. Gestión de Equipos
-Calcula:
-- Costo por miembro del equipo
-- Asignación de recursos
-- Presupuesto total del proyecto
-
-### 4. Reportes para Clientes
-Genera documentos profesionales con:
-- Desglose de costos
-- Cronograma de trabajos
-- Términos y condiciones
+- La app es de **un solo usuario y local**; no hay sincronización ni multiusuario.
+- La normalización de porcentaje a fracción no admite inflaciones menores a 1 % (ej. 0,5 %).
+- Todavía **no hay tests automatizados**: el motor de proyección está validado manualmente
+  contra el Excel de referencia.
 
 ---
 
-## 🐛 Problemas Conocidos y FAQ
+## Autor
 
-### P: La aplicación es lenta
-**R**: Asegúrate de tener suficiente RAM disponible. Para proyectos grandes, considera usar la versión de servidor.
-
-### P: Errores de importación
-**R**: Verifica que has activado el entorno virtual y instalado `requirements.txt`.
-
-### P: Los cálculos no coinciden con Excel
-**R**: Revisa las configuraciones en `config/settings.py`. Algunos parámetros pueden diferir del archivo original.
-
----
-
-## 🤝 Contribuir
-
-Las contribuciones son bienvenidas. Por favor:
-
-1. Fork el repositorio
-2. Crea una rama para tu feature (`git checkout -b feature/AmazingFeature`)
-3. Commit tus cambios (`git commit -m 'Add some AmazingFeature'`)
-4. Push a la rama (`git push origin feature/AmazingFeature`)
-5. Abre un Pull Request
-
-### Guías de Contribución
-- Sigue PEP 8 para código Python
-- Incluye docstrings en todas las funciones
-- Añade tests para nuevas características
-- Actualiza la documentación según sea necesario
-
----
-
-## 📝 Licencia
-
-Este proyecto está bajo la licencia **MIT**. Ver el archivo `LICENSE` para más detalles.
-
----
-
-## 👨‍💻 Autor
-
-**Luca Mandaradoni**
-- GitHub: [@LucaMandaradoni](https://github.com/LucaMandaradoni)
-- Email: [tu-email@ejemplo.com]
-
----
-
-## 🔗 Enlaces Útiles
-
-- [Documentación Completa](./docs/README.md) *(si existe)*
-- [Issues](https://github.com/LucaMandaradoni/calculo-consultora/issues)
-- [Discussions](https://github.com/LucaMandaradoni/calculo-consultora/discussions)
-
----
-
-## ✅ Checklist de Implementación
-
-- [x] Calculadora de tarifas
-- [x] Generador de reportes
-- [x] Interfaz de usuario básica
-- [ ] Integración con APIs externas
-- [ ] Móvil app (en desarrollo)
-- [ ] Sistema de autenticación
-
----
-
-## 📞 Soporte
-
-Si encuentras problemas:
-
-1. Revisa los [Issues existentes](https://github.com/LucaMandaradoni/calculo-consultora/issues)
-2. Crea un nuevo Issue con descripción detallada
-3. Incluye versión de Python y SO
-4. Adjunta logs si es posible
-
----
-
-## 🙏 Agradecimientos
-
-- A todos los que han contribuido al proyecto
-- A la comunidad Python por las excelentes librerías
-- A quienes reportan bugs y sugieren mejoras
-
----
-
-**Última actualización**: Junio 2024  
-**Versión**: 1.0.0
+Luca Mandaradoni — [github.com/LucaMandaradoni](https://github.com/LucaMandaradoni)
