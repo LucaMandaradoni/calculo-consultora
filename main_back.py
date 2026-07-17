@@ -9,6 +9,11 @@ from backend.rubro import Rubro, ComponenteCosto
 
 def main():
 
+    repo = RepoEmpresa()
+    repo.filtrar_empresa(27)
+
+    
 
 if __name__ == "__main__":
     main()
+

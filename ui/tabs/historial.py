@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
 from ui.tabs.carga_datos import SeccionTablaMensual
 from ui.tablas.real_vs_proyectado import TablaRealVsProyeccionModel
 from ui.widgets.seccion_resumen import SeccionResumen
-from ui.helpers.estilos import COLOR_TEXTO_SECUNDARIO, COLOR_TEXTO_PRINCIPAL
+from ui.helpers.tema import tema
 
 
 class TabHistorial(QWidget):
@@ -30,17 +30,14 @@ class TabHistorial(QWidget):
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(12)
 
-        titulo = QLabel("Historial de años cerrados")
-        titulo.setStyleSheet(
-            f"font-size: 20px; font-weight: 800; color: {COLOR_TEXTO_PRINCIPAL};"
-        )
-        layout.addWidget(titulo)
+        self.titulo = QLabel("Historial de años cerrados")
+        layout.addWidget(self.titulo)
 
         # --- Selector de año ---
         fila = QHBoxLayout()
         fila.setSpacing(8)
-        lbl = QLabel("Año cerrado:")
-        lbl.setStyleSheet("font-weight: 600;")
+        self.lbl_anio = QLabel("Año cerrado:")
+        lbl = self.lbl_anio
         self.combo_anios = QComboBox()
         self.combo_anios.setFixedWidth(160)
         fila.addWidget(lbl)
@@ -58,9 +55,6 @@ class TabHistorial(QWidget):
         )
         self.lbl_vacio.setAlignment(Qt.AlignCenter)
         self.lbl_vacio.setWordWrap(True)
-        self.lbl_vacio.setStyleSheet(
-            f"color: {COLOR_TEXTO_SECUNDARIO}; font-size: 14px;"
-        )
 
         self.contenido = self._construir_contenido()
 
@@ -69,6 +63,15 @@ class TabHistorial(QWidget):
         layout.addWidget(self.stack, stretch=1)
 
         self.combo_anios.currentIndexChanged.connect(self._cambio_anio)
+
+        tema.cambiado.connect(self._aplicar_tema)
+        self._aplicar_tema()
+
+    def _aplicar_tema(self):
+        c = tema.c
+        self.titulo.setStyleSheet(f"font-size: 20px; font-weight: 800; color: {c['texto']};")
+        self.lbl_anio.setStyleSheet(f"font-weight: 600; color: {c['texto']};")
+        self.lbl_vacio.setStyleSheet(f"color: {c['texto_sec']}; font-size: 14px;")
 
     # ------------------------------------------------------------------ UI
 

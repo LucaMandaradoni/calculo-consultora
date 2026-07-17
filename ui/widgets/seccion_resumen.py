@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (
 )
 
 from ui.tablas.resumen import TablaResumenModel
-from ui.helpers.estilos import COLOR_TEXTO_SECUNDARIO
+from ui.helpers.tema import tema
 from ui.helpers.tablas import hacer_tabla_proporcional, ajustar_anchos_proporcionales
 
 
@@ -20,11 +20,13 @@ class SeccionResumen(QWidget):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(10)
 
+        self._lbl_desc = None
         if descripcion:
-            lbl = QLabel(descripcion)
-            lbl.setWordWrap(True)
-            lbl.setStyleSheet(f"color: {COLOR_TEXTO_SECUNDARIO}; font-size: 13px;")
-            layout.addWidget(lbl)
+            self._lbl_desc = QLabel(descripcion)
+            self._lbl_desc.setWordWrap(True)
+            layout.addWidget(self._lbl_desc)
+            tema.cambiado.connect(self._aplicar_tema_desc)
+            self._aplicar_tema_desc()
 
         self.model = TablaResumenModel(controller, series_fn)
         self.tabla = QTableView()
@@ -40,6 +42,10 @@ class SeccionResumen(QWidget):
         self.tabla.setShowGrid(True)
         layout.addWidget(self.tabla)
         layout.addStretch()
+
+    def _aplicar_tema_desc(self):
+        if self._lbl_desc is not None:
+            self._lbl_desc.setStyleSheet(f"color: {tema.c['texto_sec']}; font-size: 13px;")
 
     def refrescar(self, empresa):
         self.model.actualizar_datos(empresa)

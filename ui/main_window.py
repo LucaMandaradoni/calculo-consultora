@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (
     QFrame, QPushButton, QInputDialog, QMessageBox,
     QGraphicsDropShadowEffect, QSizePolicy
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QColor
 
 import datetime
@@ -17,35 +17,185 @@ from ui.tabs.graficos import TabGraficos
 from ui.tabs.inflacion_rubro import TabInflacionRubro
 from ui.tabs.historial import TabHistorial
 from ui.helpers.avisos import listar_meses
-from ui.helpers.estilos import *
+from ui.helpers.tema import tema
+from ui.helpers.iconos import icono, pixmap
+from ui.helpers.estilos import (
+    estilo_boton_primario, estilo_boton_peligro, estilo_boton_secundario,
+    estilo_boton_icono,
+)
+from ui.widgets.switch import Switch
+from ui.widgets.sparkline import Sparkline
 
 _ANO_ANTERIOR = datetime.date.today().year - 1
 
-# Definición de la navegación: (ícono, título corto, atributo de la página)
+# Navegación: (icono, título, atributo de la página).
 # El título de "tab_ventas_pasadas" es dinámico (se ajusta al año de la empresa).
 NAV = [
-    ("📥", "Carga de Datos", "tab_carga"),
-    ("📊", f"Ventas {_ANO_ANTERIOR}", "tab_ventas_pasadas"),
-    ("📈", "Proyección Económica", "tab_proyecciones"),
-    ("🧾", "Presupuesto Real", "tab_presupuesto_real"),
-    ("📉", "Desvíos", "tab_graficos"),
-    ("💸", "Inflación del Rubro", "tab_inflacion"),
-    ("📚", "Historial", "tab_historial"),
+    ("database",   "Carga de Datos",        "tab_carga"),
+    ("barras",     f"Ventas {_ANO_ANTERIOR}", "tab_ventas_pasadas"),
+    ("tendencia",  "Proyección Económica",  "tab_proyecciones"),
+    ("documento",  "Presupuesto Real",      "tab_presupuesto_real"),
+    ("desvios",    "Desvíos",               "tab_graficos"),
+    ("porcentaje", "Inflación del Rubro",   "tab_inflacion"),
+    ("capas",      "Historial",             "tab_historial"),
 ]
+
+
+class NavButton(QPushButton):
+    """Ítem de navegación: icono + texto + indicador de aviso (⚠) opcional."""
+
+    def __init__(self, icon_name, titulo):
+        super().__init__()
+        self.icon_name = icon_name
+        self.setCheckable(True)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFixedHeight(40)
+
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(14, 0, 12, 0)
+        lay.setSpacing(12)
+
+        self.lbl_icono = QLabel()
+        self.lbl_texto = QLabel(titulo)
+        self.lbl_aviso = QLabel()
+        for lbl in (self.lbl_icono, self.lbl_texto, self.lbl_aviso):
+            lbl.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.lbl_texto.setStyleSheet("font-size: 14px; font-weight: 500; background: transparent;")
+
+        lay.addWidget(self.lbl_icono)
+        lay.addWidget(self.lbl_texto)
+        lay.addStretch()
+        lay.addWidget(self.lbl_aviso)
+
+    def set_texto(self, titulo):
+        self.lbl_texto.setText(titulo)
+
+    def set_aviso(self, visible):
+        c = tema.c
+        if visible:
+            self.lbl_aviso.setPixmap(pixmap("alerta", c["ambar"], 16))
+        else:
+            self.lbl_aviso.clear()
+
+    def aplicar_estado(self):
+        c = tema.c
+        activo = self.isChecked()
+        col_icono = c["side_texto_activo"] if activo else c["side_texto"]
+        peso = 700 if activo else 500
+        self.lbl_icono.setPixmap(pixmap(self.icon_name, col_icono, 19))
+        self.lbl_texto.setStyleSheet(
+            f"color: {col_icono}; font-size: 14px; font-weight: {peso}; background: transparent;"
+        )
+        self.setStyleSheet(f"""
+            NavButton {{
+                text-align: left;
+                border: none;
+                border-radius: 11px;
+                background: {c['side_activo'] if activo else 'transparent'};
+            }}
+            NavButton:hover {{ background: {c['side_activo'] if activo else c['side_hover']}; }}
+        """)
+
+
+class KpiCard(QFrame):
+    """Tarjeta KPI: badge + título + valor + variación % / leyenda + sparkline."""
+
+    def __init__(self, titulo, icon_name, valor_role, acento_role):
+        super().__init__()
+        self.titulo = titulo
+        self.icon_name = icon_name
+        self.valor_role = valor_role      # color del valor grande
+        self.acento_role = acento_role    # color de badge/icono/sparkline
+        self.setObjectName("KPICard")
+
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(14)
+
+        self.badge = QLabel()
+        self.badge.setFixedSize(46, 46)
+        self.badge.setAlignment(Qt.AlignCenter)
+        lay.addWidget(self.badge, alignment=Qt.AlignTop)
+
+        col = QVBoxLayout()
+        col.setSpacing(3)
+        self.lbl_titulo = QLabel(titulo.upper())
+        self.lbl_titulo.setWordWrap(True)
+        self.lbl_valor = QLabel("$0")
+        self.lbl_delta = QLabel("")
+        col.addWidget(self.lbl_titulo)
+        col.addWidget(self.lbl_valor)
+        col.addWidget(self.lbl_delta)
+        lay.addLayout(col, stretch=1)
+
+        self.spark = Sparkline()
+        self.spark.setFixedWidth(120)
+        lay.addWidget(self.spark)
+
+        self.sombra = QGraphicsDropShadowEffect()
+        self.sombra.setOffset(0, 4)
+        self.setGraphicsEffect(self.sombra)
+
+        self.aplicar_tema()
+
+    def _color_suave(self, role):
+        return {"primario": "primario_suave", "exito": "exito_suave",
+                "ambar": "ambar_suave"}.get(role, "primario_suave")
+
+    def aplicar_tema(self):
+        c = tema.c
+        acento = c[self.acento_role]
+        self.setStyleSheet(f"""
+            #KPICard {{
+                background: {c['superficie']};
+                border-radius: 16px;
+                border: 1px solid {c['borde']};
+            }}
+        """)
+        self.badge.setStyleSheet(
+            f"background: {c[self._color_suave(self.acento_role)]}; border-radius: 13px;"
+        )
+        self.badge.setPixmap(pixmap(self.icon_name, acento, 24))
+        self.lbl_titulo.setStyleSheet(
+            f"color: {c['texto_sec']}; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;"
+        )
+        self.lbl_valor.setStyleSheet(
+            f"font-size: 23px; font-weight: 800; color: {c[self.valor_role]};"
+        )
+        self.spark.set_color(acento)
+        self.sombra.setBlurRadius(24)
+        self.sombra.setColor(QColor(0, 0, 0, c["sombra"]))
+        self._pintar_delta()
+
+    def _pintar_delta(self):
+        self.lbl_delta.setStyleSheet(getattr(self, "_delta_qss", ""))
+
+    def set_datos(self, valor_texto, delta_pct, leyenda, spark_vals):
+        c = tema.c
+        self.lbl_valor.setText(valor_texto)
+        if delta_pct is not None:
+            flecha = "▲" if delta_pct >= 0 else "▼"
+            color = c["exito"] if delta_pct >= 0 else c["peligro"]
+            self.lbl_delta.setText(f"{flecha} {delta_pct:+.1f}% vs año anterior")
+            self._delta_qss = f"color: {color}; font-size: 12px; font-weight: 600;"
+        else:
+            self.lbl_delta.setText(leyenda or "")
+            self._delta_qss = f"color: {c['texto_sec']}; font-size: 12px;"
+        self._pintar_delta()
+        self.spark.set_valores(spark_vals)
 
 
 class MainWindow(QMainWindow):
     def __init__(self, controller):
         super().__init__()
         self.controller = controller
-        # Empresas a las que ya les ofrecimos cerrar el año en esta sesión
-        # (para no repetir el aviso automático si el usuario eligió «Después»).
         self._cierre_ofrecido = set()
-        self.setWindowTitle("Consultora Pro")
-        self.resize(1320, 860)
-        self.setStyleSheet(GLOBAL_STYLES)
+        self.setWindowTitle("Consultora")
+        self.resize(1360, 880)
         self.crear_ui()
         self.conectar_signals()
+        tema.cambiado.connect(self._aplicar_tema)
+        self._aplicar_tema()
         self.refrescar_ui()
 
     # ------------------------------------------------------------------ UI
@@ -60,42 +210,60 @@ class MainWindow(QMainWindow):
         root.addWidget(self._crear_sidebar())
         root.addWidget(self._crear_contenido(), stretch=1)
 
+    # ---- sidebar ----
+
     def _crear_sidebar(self):
-        sidebar = QFrame()
-        sidebar.setObjectName("Sidebar")
-        sidebar.setFixedWidth(248)
-        sidebar.setStyleSheet(f"""
-            #Sidebar {{
-                background: {COLOR_BLANCO};
-                border-right: 1px solid {COLOR_BORDE};
-            }}
-        """)
+        self.sidebar = QFrame()
+        self.sidebar.setObjectName("Sidebar")
+        self.sidebar.setFixedWidth(258)
 
-        lay = QVBoxLayout(sidebar)
-        lay.setContentsMargins(16, 24, 16, 20)
-        lay.setSpacing(6)
+        lay = QVBoxLayout(self.sidebar)
+        lay.setContentsMargins(16, 22, 16, 16)
+        lay.setSpacing(4)
 
-        # Logo / marca
-        marca = QLabel("📊  Consultora")
-        marca.setStyleSheet(
-            f"font-size: 19px; font-weight: 800; color: {COLOR_PRIMARIO}; padding: 4px 8px 2px 8px;"
-        )
-        lay.addWidget(marca)
+        # Marca: icono + "Consultora" / "BIZ-T"
+        marca_row = QHBoxLayout()
+        marca_row.setSpacing(11)
+        self.lbl_logo = QLabel()
+        self.lbl_logo.setFixedSize(38, 38)
+        self.lbl_logo.setAlignment(Qt.AlignCenter)
+        marca_row.addWidget(self.lbl_logo)
 
-        sub = QLabel("Inteligencia de negocios")
-        sub.setStyleSheet(f"color: {COLOR_TEXTO_SECUNDARIO}; font-size: 11px; padding: 0 8px 16px 8px;")
-        lay.addWidget(sub)
+        marca_col = QVBoxLayout()
+        marca_col.setSpacing(0)
+        self.lbl_marca = QLabel("Consultora")
+        self.lbl_biz = QLabel("BIZ-T")
+        marca_col.addWidget(self.lbl_marca)
+        marca_col.addWidget(self.lbl_biz)
+        marca_row.addLayout(marca_col)
+        marca_row.addStretch()
+        lay.addLayout(marca_row)
+        lay.addSpacing(14)
 
-        # Botones de navegación
+        # Selector de empresa (arriba de las tabs)
+        self.lbl_empresa_activa = QLabel("EMPRESA ACTIVA")
+        lay.addWidget(self.lbl_empresa_activa)
+        lay.addSpacing(2)
+
+        fila_sel = QHBoxLayout()
+        fila_sel.setSpacing(6)
+        self.selector_empresa = self.crear_selector_empresa()
+        self.selector_empresa.setMinimumHeight(46)
+        self.boton_renombrar_empresa = QPushButton()
+        self.boton_renombrar_empresa.setToolTip("Renombrar empresa")
+        self.boton_renombrar_empresa.setCursor(Qt.PointingHandCursor)
+        self.boton_renombrar_empresa.setFixedSize(46, 46)
+        fila_sel.addWidget(self.selector_empresa, stretch=1)
+        fila_sel.addWidget(self.boton_renombrar_empresa)
+        lay.addLayout(fila_sel)
+        lay.addSpacing(12)
+
+        # Navegación
         self.nav_group = QButtonGroup(self)
         self.nav_group.setExclusive(True)
         self.nav_buttons = []
-
-        for i, (icono, titulo, _attr) in enumerate(NAV):
-            btn = QPushButton(f"  {icono}   {titulo}")
-            btn.setCheckable(True)
-            btn.setCursor(Qt.PointingHandCursor)
-            btn.setStyleSheet(self._estilo_nav())
+        for i, (icon_name, titulo, _attr) in enumerate(NAV):
+            btn = NavButton(icon_name, titulo)
             btn.clicked.connect(lambda _checked, idx=i: self._ir_a_pagina(idx))
             self.nav_group.addButton(btn, i)
             self.nav_buttons.append(btn)
@@ -103,42 +271,89 @@ class MainWindow(QMainWindow):
 
         lay.addStretch()
 
-        ayuda = QLabel("v1.0 · Datos guardados localmente")
-        ayuda.setStyleSheet(f"color: {COLOR_TEXTO_SECUNDARIO}; font-size: 10px; padding: 4px 8px;")
-        ayuda.setWordWrap(True)
-        lay.addWidget(ayuda)
+        # Tarjeta promo
+        self.promo = self._crear_promo()
+        lay.addWidget(self.promo)
+        lay.addSpacing(10)
 
-        return sidebar
+        # Toggle de tema
+        fila_tema = QHBoxLayout()
+        fila_tema.setContentsMargins(6, 0, 4, 0)
+        self.lbl_tema = QLabel("Tema")
+        self.lbl_tema_icono = QLabel()
+        self.switch_tema = Switch()
+        self.switch_tema.setChecked(tema.es_oscuro())
+        self.switch_tema.toggled.connect(self._toggle_tema)
+        fila_tema.addWidget(self.lbl_tema)
+        fila_tema.addStretch()
+        fila_tema.addWidget(self.lbl_tema_icono)
+        fila_tema.addWidget(self.switch_tema)
+        lay.addLayout(fila_tema)
+        lay.addSpacing(8)
 
-    def _estilo_nav(self):
-        return f"""
-            QPushButton {{
-                text-align: left;
-                padding: 12px 14px;
+        self.lbl_version = QLabel("v1.0 · Datos guardados localmente")
+        self.lbl_version.setWordWrap(True)
+        lay.addWidget(self.lbl_version)
+
+        return self.sidebar
+
+    def _crear_promo(self):
+        promo = QFrame()
+        promo.setObjectName("Promo")
+        pl = QVBoxLayout(promo)
+        pl.setContentsMargins(15, 13, 15, 13)
+        pl.setSpacing(7)
+
+        top = QHBoxLayout()
+        top.setSpacing(8)
+        self.promo_icono = QLabel()
+        self.promo_icono.setFixedWidth(20)
+        self.promo_titulo = QLabel("Potenciá tus\nresultados")
+        self.promo_titulo.setStyleSheet("color: #ffffff; font-size: 14px; font-weight: 700; background: transparent;")
+        top.addWidget(self.promo_icono, alignment=Qt.AlignTop)
+        top.addWidget(self.promo_titulo, stretch=1)
+        pl.addLayout(top)
+
+        self.promo_desc = QLabel("Proyectá con confianza y tomá mejores decisiones.")
+        self.promo_desc.setWordWrap(True)
+        self.promo_desc.setStyleSheet("color: rgba(255,255,255,0.85); font-size: 11px; background: transparent;")
+        pl.addWidget(self.promo_desc)
+
+        self.promo_btn = QPushButton("Ver guía rápida")
+        self.promo_btn.setCursor(Qt.PointingHandCursor)
+        self.promo_btn.setStyleSheet("""
+            QPushButton {
+                background: rgba(255,255,255,0.18);
+                color: #ffffff;
                 border: none;
-                border-radius: 10px;
-                color: {COLOR_TEXTO_PRINCIPAL};
-                font-size: 14px;
-                font-weight: 500;
-            }}
-            QPushButton:hover {{ background: #f1f5f9; }}
-            QPushButton:checked {{
-                background: #eff6ff;
-                color: {COLOR_PRIMARIO};
-                font-weight: 700;
-            }}
-        """
+                border-radius: 9px;
+                padding: 8px 12px;
+                font-weight: 600;
+                font-size: 12px;
+            }
+            QPushButton:hover { background: rgba(255,255,255,0.28); }
+        """)
+        self.promo_btn.clicked.connect(self._mostrar_guia)
+        pl.addWidget(self.promo_btn)
+        return promo
+
+    # ---- contenido ----
 
     def _crear_contenido(self):
         contenido = QWidget()
         lay = QVBoxLayout(contenido)
-        lay.setContentsMargins(28, 24, 28, 20)
-        lay.setSpacing(20)
+        lay.setContentsMargins(28, 22, 28, 18)
+        lay.setSpacing(18)
 
-        lay.addLayout(self._crear_barra_superior())
-        lay.addLayout(self._crear_kpis())
+        lay.addLayout(self._crear_topbar())
 
-        # Stack con las páginas
+        self.kpi_container = QWidget()
+        kpi_lay = QHBoxLayout(self.kpi_container)
+        kpi_lay.setContentsMargins(0, 0, 0, 0)
+        kpi_lay.setSpacing(18)
+        self._crear_kpis(kpi_lay)
+        lay.addWidget(self.kpi_container)
+
         self.stack = QStackedWidget()
         self.tab_carga = TabCargaDatos(self.controller)
         self.tab_ventas_pasadas = TabVentasPasadas(self.controller)
@@ -148,7 +363,7 @@ class MainWindow(QMainWindow):
         self.tab_inflacion = TabInflacionRubro(self.controller)
         self.tab_historial = TabHistorial(self.controller)
 
-        for _icono, _titulo, attr in NAV:
+        for _icon, _titulo, attr in NAV:
             self.stack.addWidget(getattr(self, attr))
 
         lay.addWidget(self.stack, stretch=1)
@@ -156,155 +371,144 @@ class MainWindow(QMainWindow):
         self.nav_buttons[0].setChecked(True)
         return contenido
 
-    def _crear_barra_superior(self):
+    def _crear_topbar(self):
         barra = QHBoxLayout()
         barra.setSpacing(10)
 
-        cont_selector = QVBoxLayout()
-        cont_selector.setSpacing(3)
-        lbl_hint = QLabel("EMPRESA SELECCIONADA")
-        lbl_hint.setStyleSheet(
-            f"color: {COLOR_TEXTO_SECUNDARIO}; font-size: 10px; font-weight: 700; letter-spacing: 1px;"
-        )
-        cont_selector.addWidget(lbl_hint)
-
-        fila_sel = QHBoxLayout()
-        fila_sel.setSpacing(6)
-        self.selector_empresa = self.crear_selector_empresa()
-        self.selector_empresa.setFixedWidth(300)
-        self.selector_empresa.setStyleSheet(self._estilo_combo())
-
-        self.boton_renombrar_empresa = QPushButton("✏️")
-        self.boton_renombrar_empresa.setToolTip("Renombrar empresa")
-        self.boton_renombrar_empresa.setCursor(Qt.PointingHandCursor)
-        self.boton_renombrar_empresa.setFixedSize(40, 40)
-        self.boton_renombrar_empresa.setStyleSheet(self._estilo_boton_icono())
-
-        fila_sel.addWidget(self.selector_empresa)
-        fila_sel.addWidget(self.boton_renombrar_empresa)
-        cont_selector.addLayout(fila_sel)
-
-        barra.addLayout(cont_selector)
+        titulos = QVBoxLayout()
+        titulos.setSpacing(2)
+        self.lbl_bienvenida = QLabel("¡Bienvenido de vuelta!")
+        self.lbl_subtitulo = QLabel("Acá tenés el resumen de tu empresa y proyecciones.")
+        titulos.addWidget(self.lbl_bienvenida)
+        titulos.addWidget(self.lbl_subtitulo)
+        barra.addLayout(titulos)
         barra.addStretch()
 
-        self.boton_cerrar_anio = QPushButton("🔄  Cerrar año")
+        self.boton_cerrar_anio = QPushButton("  Cerrar año")
         self.boton_cerrar_anio.setCursor(Qt.PointingHandCursor)
         self.boton_cerrar_anio.setToolTip(
             "Cierra el ejercicio: los datos reales pasan a ser el año pasado y "
             "se archiva una copia en el Historial."
         )
-        self.boton_cerrar_anio.setStyleSheet(self._estilo_boton_cerrar_anio())
-
-        self.boton_crear_empresa = QPushButton("＋  Nueva empresa")
-        self.boton_eliminar_empresa = QPushButton("🗑  Eliminar")
-        self.boton_crear_empresa.setCursor(Qt.PointingHandCursor)
-        self.boton_eliminar_empresa.setCursor(Qt.PointingHandCursor)
-        self.boton_crear_empresa.setStyleSheet(ESTILO_BOTON_PRIMARIO)
-        self.boton_eliminar_empresa.setStyleSheet(ESTILO_BOTON_PELIGRO)
+        self.boton_crear_empresa = QPushButton("  Nueva empresa")
+        self.boton_eliminar_empresa = QPushButton("  Eliminar empresa")
+        for b in (self.boton_crear_empresa, self.boton_eliminar_empresa):
+            b.setCursor(Qt.PointingHandCursor)
 
         barra.addWidget(self.boton_cerrar_anio)
         barra.addWidget(self.boton_crear_empresa)
         barra.addWidget(self.boton_eliminar_empresa)
         return barra
 
-    def _estilo_boton_cerrar_anio(self):
-        return f"""
-            QPushButton {{
-                background: {COLOR_BLANCO};
-                border: 1px solid {COLOR_BORDE};
-                border-radius: 10px;
-                padding: 9px 14px;
-                font-size: 13px;
-                font-weight: 600;
-                color: {COLOR_TEXTO_PRINCIPAL};
-            }}
-            QPushButton:hover {{ background: #fff7ed; border-color: #fdba74; color: #c2410c; }}
-        """
+    def _crear_kpis(self, fila):
+        self.card_anual = KpiCard("Objetivo de Venta Anual", "objetivo", "primario", "primario")
+        self.card_mensual = KpiCard("Objetivo de Venta Mensual", "calendario", "exito", "exito")
+        self.card_historico = KpiCard("Histórico Año Anterior", "billetera", "texto", "ambar")
+        self.label_venta_anual = self.card_anual.lbl_valor
+        self.label_venta_mensual = self.card_mensual.lbl_valor
+        self.label_total_anio_pasado = self.card_historico.lbl_valor
+        fila.addWidget(self.card_anual)
+        fila.addWidget(self.card_mensual)
+        fila.addWidget(self.card_historico)
 
-    def _crear_kpis(self):
-        fila = QHBoxLayout()
-        fila.setSpacing(18)
+    # -------------------------------------------------------------- tema
 
-        card_a, self.label_venta_anual = self.crear_kpi_card(
-            "Objetivo de Venta Anual", "🎯", COLOR_PRIMARIO, "#dbeafe"
+    def _aplicar_tema(self):
+        c = tema.c
+        self.sidebar.setStyleSheet(f"""
+            #Sidebar {{ background: {c['side_bg']}; border-right: 1px solid {c['side_borde']}; }}
+        """)
+        self.lbl_logo.setStyleSheet(f"background: {c['side_activo']}; border-radius: 10px;")
+        self.lbl_logo.setPixmap(pixmap("building", "#ffffff", 22))
+        self.lbl_marca.setStyleSheet(f"color: {c['side_marca']}; font-size: 19px; font-weight: 800; background: transparent;")
+        self.lbl_biz.setStyleSheet(f"color: {c['side_acento']}; font-size: 13px; font-weight: 800; letter-spacing: 1px; background: transparent;")
+        self.lbl_empresa_activa.setStyleSheet(
+            f"color: {c['side_label']}; font-size: 10px; font-weight: 700; letter-spacing: 1.4px; background: transparent;"
         )
-        card_m, self.label_venta_mensual = self.crear_kpi_card(
-            "Objetivo de Venta Mensual", "📆", "#4f46e5", "#e0e7ff"
-        )
-        card_h, self.label_total_anio_pasado = self.crear_kpi_card(
-            "Histórico Año Anterior", "💰", COLOR_EXITO, "#dcfce7"
-        )
-        fila.addWidget(card_a)
-        fila.addWidget(card_m)
-        fila.addWidget(card_h)
-        return fila
+        self.selector_empresa.setStyleSheet(self._estilo_selector_sidebar())
+        self._colorear_iconos_selector()
+        self.boton_renombrar_empresa.setIcon(icono("lapiz", c["side_texto_activo"], 17))
+        self.boton_renombrar_empresa.setIconSize(QSize(18, 18))
+        self.boton_renombrar_empresa.setStyleSheet(f"""
+            QPushButton {{ background: {c['side_bg_alt']}; border: 1px solid {c['side_borde']}; border-radius: 11px; }}
+            QPushButton:hover {{ background: {c['side_hover']}; border-color: {c['side_activo']}; }}
+        """)
 
-    def crear_kpi_card(self, titulo, icono, color_valor, color_badge):
-        frame = QFrame()
-        frame.setObjectName("KPICard")
-        frame.setStyleSheet(f"""
-            #KPICard {{
-                background: {COLOR_BLANCO};
-                border-radius: 16px;
-                border: 1px solid {COLOR_BORDE};
+        for btn in self.nav_buttons:
+            btn.aplicar_estado()
+
+        # Promo
+        self.promo.setStyleSheet(f"""
+            #Promo {{
+                border-radius: 14px;
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                    stop:0 {c['side_promo_1']}, stop:1 {c['side_promo_2']});
             }}
         """)
-        lay = QHBoxLayout(frame)
-        lay.setContentsMargins(18, 16, 18, 16)
-        lay.setSpacing(14)
+        self.promo_icono.setPixmap(pixmap("cohete", "#ffffff", 18))
+        self.lbl_tema.setStyleSheet(f"color: {c['side_label']}; font-size: 13px; font-weight: 600; background: transparent;")
+        self.lbl_tema_icono.setPixmap(pixmap("luna" if tema.es_oscuro() else "sol", c["side_texto"], 17))
+        self.switch_tema.set_colores(c["side_activo"], "#3a3663")
+        self.lbl_version.setStyleSheet(f"color: {c['side_label']}; font-size: 10px; background: transparent;")
 
-        badge = QLabel(icono)
-        badge.setFixedSize(46, 46)
-        badge.setAlignment(Qt.AlignCenter)
-        badge.setStyleSheet(
-            f"background: {color_badge}; border-radius: 23px; font-size: 22px;"
-        )
-        lay.addWidget(badge)
+        # Topbar
+        self.lbl_bienvenida.setStyleSheet(f"color: {c['texto']}; font-size: 22px; font-weight: 800;")
+        self.lbl_subtitulo.setStyleSheet(f"color: {c['texto_sec']}; font-size: 13px;")
+        self.boton_cerrar_anio.setStyleSheet(estilo_boton_secundario())
+        self.boton_cerrar_anio.setIcon(icono("calendario", c["texto"], 17))
+        self.boton_cerrar_anio.setIconSize(QSize(17, 17))
+        self.boton_crear_empresa.setStyleSheet(estilo_boton_primario())
+        self.boton_crear_empresa.setIcon(icono("mas", c["sobre_primario"], 17))
+        self.boton_crear_empresa.setIconSize(QSize(17, 17))
+        self.boton_eliminar_empresa.setStyleSheet(estilo_boton_peligro())
+        self.boton_eliminar_empresa.setIcon(icono("tacho", c["peligro"], 17))
+        self.boton_eliminar_empresa.setIconSize(QSize(17, 17))
 
-        texto = QVBoxLayout()
-        texto.setSpacing(2)
-        lbl_t = QLabel(titulo.upper())
-        lbl_t.setStyleSheet(
-            f"color: {COLOR_TEXTO_SECUNDARIO}; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;"
-        )
-        lbl_t.setWordWrap(True)
-        lbl_v = QLabel("$0")
-        lbl_v.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {color_valor};")
-        texto.addWidget(lbl_t)
-        texto.addWidget(lbl_v)
-        lay.addLayout(texto, stretch=1)
+        for card in (self.card_anual, self.card_mensual, self.card_historico):
+            card.aplicar_tema()
 
-        sombra = QGraphicsDropShadowEffect()
-        sombra.setBlurRadius(22)
-        sombra.setOffset(0, 4)
-        sombra.setColor(QColor(0, 0, 0, 22))
-        frame.setGraphicsEffect(sombra)
-
-        return frame, lbl_v
-
-    def _estilo_combo(self):
+    def _estilo_selector_sidebar(self):
+        c = tema.c
         return f"""
             QComboBox {{
-                background: {COLOR_BLANCO};
-                border: 1px solid {COLOR_BORDE};
-                border-radius: 10px;
+                background: {c['side_bg_alt']};
+                border: 1px solid {c['side_borde']};
+                border-radius: 11px;
                 padding: 8px 12px;
-                font-size: 14px;
-                font-weight: 600;
+                color: {c['side_texto_activo']};
+                font-size: 13px;
+                font-weight: 700;
             }}
+            QComboBox:hover {{ border-color: {c['side_activo']}; }}
             QComboBox::drop-down {{ border: none; width: 24px; }}
+            QComboBox QAbstractItemView {{
+                background: {c['side_bg_alt']};
+                color: {c['side_texto_activo']};
+                border: 1px solid {c['side_borde']};
+                selection-background-color: {c['side_activo']};
+                selection-color: #ffffff;
+                outline: none;
+            }}
         """
 
-    def _estilo_boton_icono(self):
-        return f"""
-            QPushButton {{
-                background: {COLOR_BLANCO};
-                border: 1px solid {COLOR_BORDE};
-                border-radius: 10px;
-                font-size: 15px;
-            }}
-            QPushButton:hover {{ background: #f1f5f9; }}
-        """
+    def _colorear_iconos_selector(self):
+        c = tema.c
+        ic = icono("building", c["side_texto"], 18)
+        for i in range(self.selector_empresa.count()):
+            self.selector_empresa.setItemIcon(i, ic)
+
+    def _toggle_tema(self, checked):
+        tema.set_modo("oscuro" if checked else "claro")
+
+    def _mostrar_guia(self):
+        QMessageBox.information(
+            self, "Guía rápida",
+            "1) Elegí o creá una empresa arriba a la izquierda.\n"
+            "2) Cargá los datos del año pasado (ventas, costos, gastos) en «Carga de Datos».\n"
+            "3) Definí los parámetros (ganancia deseada, markup, dólar).\n"
+            "4) Mirá la proyección y compará contra los datos reales en «Presupuesto Real».\n\n"
+            "Tip: podés cambiar entre modo claro y oscuro con el interruptor de abajo."
+        )
 
     # ------------------------------------------------------------- señales
 
@@ -326,15 +530,17 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentIndex(idx)
         if not self.nav_buttons[idx].isChecked():
             self.nav_buttons[idx].setChecked(True)
+        for btn in self.nav_buttons:
+            btn.aplicar_estado()
+
+        # Las KPI cards no se muestran en la tab de Inflación (poco espacio, dato no relevante)
+        self.kpi_container.setVisible(NAV[idx][2] != "tab_inflacion")
+
         empresa = self.selector_empresa.currentData()
         if empresa is None:
             return
-        # Refresca la página que se vuelve visible (cálculo perezoso)
-        attr = NAV[idx][2]
-        pagina = getattr(self, attr)
+        pagina = getattr(self, NAV[idx][2])
         pagina.refrescar(empresa)
-        if attr == "tab_carga":
-            self.tab_carga.actualizar_avisos(empresa)
         self._actualizar_badges_datos_reales()
 
     # --------------------------------------------------------------- CRUD
@@ -345,6 +551,7 @@ class MainWindow(QMainWindow):
             return
         nueva_empresa = self.controller.crear_empresa(nombre, 0, 0)
         self.selector_empresa.addItem(nueva_empresa.nombre, nueva_empresa)
+        self._colorear_iconos_selector()
         self.selector_empresa.setCurrentIndex(self.selector_empresa.count() - 1)
 
     def renombrar_empresa_ui(self):
@@ -387,6 +594,10 @@ class MainWindow(QMainWindow):
 
     def crear_selector_empresa(self):
         selector = QComboBox()
+        selector.setIconSize(QSize(18, 18))
+        # Evita que un nombre largo infle el ancho y aplaste el botón de renombrar.
+        selector.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        selector.setMinimumContentsLength(8)
         for empresa in self.controller.obtener_empresas():
             selector.addItem(empresa.nombre, empresa)
         if selector.count() > 0:
@@ -427,9 +638,22 @@ class MainWindow(QMainWindow):
         v_mensual = self.controller.obtener_ventas_mensuales_proyectadas(empresa)
         v_pasada = self.controller.obtener_total_facturado_ventas_pasadas(empresa.id)
 
-        self.label_venta_anual.setText(f"${v_anual:,.2f}")
-        self.label_venta_mensual.setText(f"${v_mensual:,.2f}")
-        self.label_total_anio_pasado.setText(f"${v_pasada:,.2f}")
+        serie_proy = self.controller.serie_proyectada_total(empresa, "ventas")
+        serie_pasada = self.controller.serie_ventas_pasadas_mensual(empresa)
+
+        self.card_anual.set_datos(
+            f"${v_anual:,.2f}",
+            self.controller.variacion_objetivo_vs_pasado(empresa),
+            None, serie_proy,
+        )
+        self.card_mensual.set_datos(
+            f"${v_mensual:,.2f}", None, "Promedio mensual", serie_proy,
+        )
+        self.card_historico.set_datos(
+            f"${v_pasada:,.2f}",
+            self.controller.variacion_historico_vs_anterior(empresa),
+            f"Total facturado {empresa.anio_base - 1}", serie_pasada,
+        )
 
     def actualizar_kpi_actual(self):
         empresa = self.selector_empresa.currentData()
@@ -437,34 +661,28 @@ class MainWindow(QMainWindow):
             self.actualizar_kpi(empresa)
 
     def _actualizar_badges_datos_reales(self):
-        """Agrega/saca el ⚠️ en los botones de Carga y Presupuesto real, y
-        ajusta el año del botón «Ventas {año}» al año base de la empresa."""
-        pendiente = getattr(self.tab_carga, "hay_datos_pendientes", False)
+        """Muestra el aviso ⚠ en la nav de «Presupuesto Real» si hay meses ya
+        finalizados sin datos reales cargados, y ajusta el año de «Ventas {año}»."""
         empresa = self.selector_empresa.currentData()
+        pendiente = bool(self.controller.meses_pendientes_datos_reales(empresa)) if empresa else False
         anio_pasado = (empresa.anio_base - 1) if empresa else _ANO_ANTERIOR
-        for i, (icono, titulo, _attr) in enumerate(NAV):
-            if _attr == "tab_ventas_pasadas":
-                titulo = f"Ventas {anio_pasado}"
-            texto = f"  {icono}   {titulo}"
-            if pendiente and _attr in ("tab_carga", "tab_presupuesto_real"):
-                texto += "   ⚠️"
-            self.nav_buttons[i].setText(texto)
+        for i, (_icon, titulo, attr) in enumerate(NAV):
+            if attr == "tab_ventas_pasadas":
+                self.nav_buttons[i].set_texto(f"Ventas {anio_pasado}")
+            self.nav_buttons[i].set_aviso(pendiente and attr == "tab_presupuesto_real")
 
     # --------------------------------------------------------- cierre de año
 
     def _actualizar_etiquetas_anio(self, empresa):
-        """Sincroniza el texto del botón «Cerrar año» con el año base de la empresa."""
         if empresa is None:
             return
-        self.boton_cerrar_anio.setText(f"🔄  Cerrar año {empresa.anio_base}")
+        self.boton_cerrar_anio.setText(f"  Cerrar año {empresa.anio_base}")
 
     def cerrar_anio_ui(self):
-        """Cierre disparado manualmente desde el botón de la barra superior."""
         empresa = self.selector_empresa.currentData()
         self._cerrar_anio_ui(empresa)
 
     def _ofrecer_cierre_si_corresponde(self, empresa):
-        """Si el calendario avanzó respecto al año base, ofrece cerrar (una vez por sesión)."""
         if empresa is None or empresa.id in self._cierre_ofrecido:
             return
         if not self.controller.debe_cerrar_anio(empresa):
@@ -473,7 +691,6 @@ class MainWindow(QMainWindow):
         self._cerrar_anio_ui(empresa)
 
     def _cerrar_anio_ui(self, empresa):
-        """Diálogo de confirmación + ejecución del cierre de año (compartido)."""
         if empresa is None:
             return
         anio = empresa.anio_base
@@ -489,25 +706,21 @@ class MainWindow(QMainWindow):
         if pendientes:
             meses = listar_meses(pendientes)
             cuerpo += (
-                f"\n⚠️  Atención: hay meses ya finalizados sin datos reales cargados "
+                f"\n⚠  Atención: hay meses ya finalizados sin datos reales cargados "
                 f"({meses}). Esos meses pasarán al año pasado como 0.\n"
             )
         cuerpo += "\n¿Querés cerrar el año ahora?"
 
         resp = QMessageBox.question(
-            self,
-            f"Cerrar año {anio}",
-            cuerpo,
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
+            self, f"Cerrar año {anio}", cuerpo,
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         )
         if resp != QMessageBox.Yes:
             return
 
         self.controller.cerrar_anio(empresa)
         QMessageBox.information(
-            self,
-            "Año cerrado",
+            self, "Año cerrado",
             f"El ejercicio {anio} se archivó en el Historial.\n"
             f"Ahora estás trabajando sobre el año {empresa.anio_base}."
         )

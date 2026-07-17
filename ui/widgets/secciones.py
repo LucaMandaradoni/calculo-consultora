@@ -1,62 +1,17 @@
 import datetime
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QSize
 from PySide6.QtWidgets import (
-    QApplication, QWidget, QListWidget,
-    QTableView, QHBoxLayout, QVBoxLayout, QGridLayout,
-    QLabel, QComboBox, QFormLayout, QDoubleSpinBox, QPushButton, QInputDialog, QMessageBox,
-    QHeaderView, QAbstractItemView, QFrame, QButtonGroup
+    QWidget, QHBoxLayout, QVBoxLayout, QGridLayout,
+    QLabel, QDoubleSpinBox, QPushButton, QMessageBox, QFrame, QButtonGroup,
 )
 
-from ui.helpers.estilos import (
-    COLOR_PRIMARIO, COLOR_TEXTO_SECUNDARIO, COLOR_TEXTO_PRINCIPAL,
-    COLOR_BORDE, COLOR_BLANCO,
-)
+from ui.helpers.tema import tema
+from ui.helpers.iconos import icono, pixmap
 
 _ANO_ANTERIOR = datetime.date.today().year - 1
 
 MAX_VALOR = 99999999999999.0
-
-_ESTILO_INPUT = f"""
-    QDoubleSpinBox {{
-        border: 1px solid {COLOR_BORDE};
-        border-radius: 8px;
-        padding: 7px 10px;
-        background: {COLOR_BLANCO};
-        font-size: 13px;
-        min-height: 20px;
-    }}
-    QDoubleSpinBox:focus {{ border: 1px solid {COLOR_PRIMARIO}; }}
-    QDoubleSpinBox:read-only {{ background: #f1f5f9; color: {COLOR_TEXTO_SECUNDARIO}; }}
-"""
-
-_ESTILO_BTN_INFO = f"""
-    QPushButton {{
-        border: 1px solid {COLOR_BORDE};
-        border-radius: 13px;
-        background: {COLOR_BLANCO};
-        color: {COLOR_PRIMARIO};
-        font-weight: 700;
-    }}
-    QPushButton:hover {{ background: #eff6ff; }}
-"""
-
-_ESTILO_BTN_MONEDA = f"""
-    QPushButton {{
-        border: 1px solid {COLOR_BORDE};
-        padding: 4px 10px;
-        font-size: 12px;
-        font-weight: 600;
-        background: {COLOR_BLANCO};
-        color: {COLOR_TEXTO_SECUNDARIO};
-    }}
-    QPushButton:checked {{
-        background: {COLOR_PRIMARIO};
-        color: white;
-        border-color: {COLOR_PRIMARIO};
-    }}
-    QPushButton:hover:!checked {{ background: #f1f5f9; }}
-"""
 
 
 class SeccionParametrosEmpresa(QFrame):
@@ -68,21 +23,20 @@ class SeccionParametrosEmpresa(QFrame):
         self.empresa = None
 
         self.setObjectName("PanelParametros")
-        self.setStyleSheet(f"""
-            #PanelParametros {{
-                background: {COLOR_BLANCO};
-                border: 1px solid {COLOR_BORDE};
-                border-radius: 14px;
-            }}
-        """)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 14, 18, 16)
         root.setSpacing(12)
 
-        titulo = QLabel("Parámetros de la empresa")
-        titulo.setStyleSheet("font-size: 15px; font-weight: 700;")
-        root.addWidget(titulo)
+        # Título con icono de engranaje
+        fila_titulo = QHBoxLayout()
+        fila_titulo.setSpacing(9)
+        self.lbl_icono_titulo = QLabel()
+        self.titulo = QLabel("Parámetros de la empresa")
+        fila_titulo.addWidget(self.lbl_icono_titulo)
+        fila_titulo.addWidget(self.titulo)
+        fila_titulo.addStretch()
+        root.addLayout(fila_titulo)
 
         grid = QGridLayout()
         grid.setHorizontalSpacing(28)
@@ -90,108 +44,119 @@ class SeccionParametrosEmpresa(QFrame):
         grid.setColumnStretch(1, 1)
         grid.setColumnStretch(3, 1)
 
-        # Inputs
         self.input_ganancia = QDoubleSpinBox()
         self.input_dolar = QDoubleSpinBox()
         self.input_gasto = QDoubleSpinBox()
         self.input_margen = QDoubleSpinBox()
 
         for sp in (self.input_ganancia, self.input_dolar, self.input_gasto, self.input_margen):
-            sp.setStyleSheet(_ESTILO_INPUT)
             sp.setButtonSymbols(QDoubleSpinBox.NoButtons)
 
         self.input_ganancia.setRange(0, MAX_VALOR)
-        self.input_ganancia.setPrefix("US$ ")  # se sobreescribe en _aplicar_moneda_ui al refrescar
+        self.input_ganancia.setPrefix("US$ ")
         self.input_dolar.setRange(0, MAX_VALOR)
         self.input_dolar.setPrefix("$ ")
         self.input_gasto.setRange(0, MAX_VALOR)
         self.input_gasto.setPrefix("$ ")
-        self.input_gasto.setReadOnly(True)
         self.input_margen.setRange(0, 10000)
         self.input_margen.setSuffix(" %")
 
-        self.btn_info_markup = QPushButton("?")
-        self.btn_info_markup.setFixedSize(26, 26)
-        self.btn_info_markup.setCursor(Qt.PointingHandCursor)
-        self.btn_info_markup.setStyleSheet(_ESTILO_BTN_INFO)
+        self.btn_info_markup = self._boton_info()
+        self.btn_info_gasto = self._boton_info()
 
-        self.btn_info_gasto = QPushButton("?")
-        self.btn_info_gasto.setFixedSize(26, 26)
-        self.btn_info_gasto.setCursor(Qt.PointingHandCursor)
-        self.btn_info_gasto.setStyleSheet(_ESTILO_BTN_INFO)
-
-        # Toggle USD / ARS para la ganancia
-        self.btn_usd = QPushButton("US$")
-        self.btn_ars = QPushButton("ARS")
-        for btn in (self.btn_usd, self.btn_ars):
-            btn.setCheckable(True)
-            btn.setCursor(Qt.PointingHandCursor)
-            btn.setStyleSheet(_ESTILO_BTN_MONEDA)
-            btn.setFixedHeight(32)
-        self.btn_usd.setStyleSheet(
-            _ESTILO_BTN_MONEDA + "QPushButton { border-radius: 6px 0 0 6px; border-right: none; }"
-        )
-        self.btn_ars.setStyleSheet(
-            _ESTILO_BTN_MONEDA + "QPushButton { border-radius: 0 6px 6px 0; }"
-        )
+        # Toggle US$ / ARS (ganancia)
+        self.btn_usd = self._boton_pill("US$")
+        self.btn_ars = self._boton_pill("ARS")
         self._grupo_moneda = QButtonGroup(self)
         self._grupo_moneda.setExclusive(True)
         self._grupo_moneda.addButton(self.btn_usd, 0)
         self._grupo_moneda.addButton(self.btn_ars, 1)
         self.btn_usd.setChecked(True)
 
-        toggle_moneda = QHBoxLayout()
-        toggle_moneda.setSpacing(0)
-        toggle_moneda.addWidget(self.btn_usd)
-        toggle_moneda.addWidget(self.btn_ars)
-        toggle_moneda.addStretch()
+        # Toggle Automático / Manual (gasto mensual)
+        self.btn_gasto_auto = self._boton_pill("Automático")
+        self.btn_gasto_manual = self._boton_pill("Manual")
+        self._grupo_gasto = QButtonGroup(self)
+        self._grupo_gasto.setExclusive(True)
+        self._grupo_gasto.addButton(self.btn_gasto_auto, 0)
+        self._grupo_gasto.addButton(self.btn_gasto_manual, 1)
+        self.btn_gasto_auto.setChecked(True)
 
-        # Fila 0: Ganancia | Markup
-        lbl_ganancia_fila = QVBoxLayout()
-        lbl_ganancia_fila.setSpacing(4)
-        lbl_ganancia_fila.addWidget(self._lbl("Ganancia neta esperada (mensual)"))
-        lbl_ganancia_fila.addLayout(toggle_moneda)
-
-        grid.addLayout(lbl_ganancia_fila, 0, 0)
+        # Fila 0: Ganancia (+toggle moneda) | Markup
+        col_ganancia = QVBoxLayout()
+        col_ganancia.setSpacing(5)
+        self.lbl_ganancia = self._lbl("Ganancia neta esperada (mensual)")
+        col_ganancia.addWidget(self.lbl_ganancia)
+        col_ganancia.addLayout(self._toggle(self.btn_usd, self.btn_ars))
+        grid.addLayout(col_ganancia, 0, 0)
         grid.addWidget(self.input_ganancia, 0, 1)
-        grid.addWidget(self._lbl("Markup"), 0, 2)
+        self.lbl_markup = self._lbl("Markup")
+        grid.addWidget(self.lbl_markup, 0, 2)
         grid.addLayout(self._con_boton(self.input_margen, self.btn_info_markup), 0, 3)
 
-        # Fila 1: Dólar | Gasto mensual
-        grid.addWidget(self._lbl("Cotización dólar"), 1, 0)
+        # Fila 1: Dólar | Gasto mensual (+toggle auto/manual)
+        self.lbl_dolar = self._lbl("Cotización dólar")
+        grid.addWidget(self.lbl_dolar, 1, 0)
         grid.addWidget(self.input_dolar, 1, 1)
-        grid.addWidget(self._lbl("Gasto mensual (automático)"), 1, 2)
+        col_gasto = QVBoxLayout()
+        col_gasto.setSpacing(5)
+        self.lbl_gasto = self._lbl("Gasto mensual")
+        col_gasto.addWidget(self.lbl_gasto)
+        col_gasto.addLayout(self._toggle(self.btn_gasto_auto, self.btn_gasto_manual))
+        grid.addLayout(col_gasto, 1, 2)
         grid.addLayout(self._con_boton(self.input_gasto, self.btn_info_gasto), 1, 3)
 
         root.addLayout(grid)
 
-        self.lbl_hint_gasto = QLabel(
-            f"💡 El gasto mensual se calcula solo con el total de gastos de noviembre "
-            f"de {_ANO_ANTERIOR} (pestaña «Gastos estructura»)."
-        )
+        self.lbl_hint_gasto = QLabel()
         self.lbl_hint_gasto.setWordWrap(True)
-        self.lbl_hint_gasto.setStyleSheet(
-            f"color: {COLOR_TEXTO_SECUNDARIO}; font-size: 11px;"
-        )
         root.addWidget(self.lbl_hint_gasto)
 
-        # Conexiones (el gasto es derivado: NO se edita a mano)
+        # Conexiones
         self.btn_info_markup.clicked.connect(self.mostrar_info_markup)
         self.btn_info_gasto.clicked.connect(self.mostrar_info_gasto_mensual)
 
-        self.input_margen.valueChanged.connect(lambda valor: self.actualizar_valor_empresa(self.controller.actualizar_margen, valor))
-        self.input_dolar.valueChanged.connect(lambda valor: self.actualizar_valor_empresa(self.controller.actualizar_dolar, valor))
-        self.input_ganancia.valueChanged.connect(lambda valor: self.actualizar_valor_empresa(self.controller.actualizar_ganancia, valor))
+        self.input_margen.valueChanged.connect(lambda v: self.actualizar_valor_empresa(self.controller.actualizar_margen, v))
+        self.input_dolar.valueChanged.connect(lambda v: self.actualizar_valor_empresa(self.controller.actualizar_dolar, v))
+        self.input_ganancia.valueChanged.connect(lambda v: self.actualizar_valor_empresa(self.controller.actualizar_ganancia, v))
+        self.input_gasto.valueChanged.connect(self._on_gasto_editado)
 
         self.btn_usd.clicked.connect(lambda: self._cambiar_moneda("USD"))
         self.btn_ars.clicked.connect(lambda: self._cambiar_moneda("ARS"))
+        self.btn_gasto_auto.clicked.connect(lambda: self._cambiar_modo_gasto("auto"))
+        self.btn_gasto_manual.clicked.connect(lambda: self._cambiar_modo_gasto("manual"))
 
-        # El gasto mensual se recalcula al cambiar cualquier valor (p.ej. gastos de noviembre)
         self.controller.valor_unidades_cambiado.connect(self._refrescar_gasto_calculado)
+
+        tema.cambiado.connect(self._aplicar_tema)
+        self._aplicar_tema()
+
+    # ---- constructores de estilo ----
+
+    def _boton_info(self):
+        b = QPushButton("?")
+        b.setFixedSize(26, 26)
+        b.setCursor(Qt.PointingHandCursor)
+        return b
+
+    def _boton_pill(self, texto):
+        b = QPushButton(texto)
+        b.setCheckable(True)
+        b.setCursor(Qt.PointingHandCursor)
+        b.setFixedHeight(32)
+        return b
+
+    def _toggle(self, btn_a, btn_b):
+        fila = QHBoxLayout()
+        fila.setSpacing(0)
+        fila.addWidget(btn_a)
+        fila.addWidget(btn_b)
+        fila.addStretch()
+        return fila
 
     def _lbl(self, texto):
         lbl = QLabel(texto)
-        lbl.setStyleSheet(f"color: {COLOR_TEXTO_PRINCIPAL}; font-size: 13px; font-weight: 600;")
+        lbl.setProperty("rol", "param")
         return lbl
 
     def _con_boton(self, input_widget, boton):
@@ -200,6 +165,81 @@ class SeccionParametrosEmpresa(QFrame):
         fila.addWidget(input_widget, stretch=1)
         fila.addWidget(boton)
         return fila
+
+    # ---- tema ----
+
+    def _aplicar_tema(self):
+        c = tema.c
+        self.setStyleSheet(f"""
+            #PanelParametros {{
+                background: {c['superficie']};
+                border: 1px solid {c['borde']};
+                border-radius: 14px;
+            }}
+        """)
+        self.lbl_icono_titulo.setPixmap(pixmap("engranaje", c["primario"], 19))
+        self.titulo.setStyleSheet(f"font-size: 15px; font-weight: 700; color: {c['texto']};")
+
+        for lbl in (self.lbl_ganancia, self.lbl_markup, self.lbl_dolar, self.lbl_gasto):
+            lbl.setStyleSheet(f"color: {c['texto']}; font-size: 13px; font-weight: 600;")
+
+        estilo_input = f"""
+            QDoubleSpinBox {{
+                border: 1px solid {c['borde']};
+                border-radius: 9px;
+                padding: 8px 11px;
+                background: {c['input_bg']};
+                color: {c['texto']};
+                font-size: 13px;
+                min-height: 20px;
+            }}
+            QDoubleSpinBox:focus {{ border: 1px solid {c['primario']}; }}
+            QDoubleSpinBox:read-only {{ background: {c['superficie_alt']}; color: {c['texto_sec']}; }}
+        """
+        for sp in (self.input_ganancia, self.input_dolar, self.input_gasto, self.input_margen):
+            sp.setStyleSheet(estilo_input)
+
+        estilo_info = f"""
+            QPushButton {{
+                border: 1px solid {c['borde']};
+                border-radius: 13px;
+                background: {c['superficie']};
+                color: {c['primario']};
+                font-weight: 700;
+            }}
+            QPushButton:hover {{ background: {c['primario_suave']}; }}
+        """
+        self.btn_info_markup.setStyleSheet(estilo_info)
+        self.btn_info_gasto.setStyleSheet(estilo_info)
+
+        self._estilizar_toggle(self.btn_usd, self.btn_ars)
+        self._estilizar_toggle(self.btn_gasto_auto, self.btn_gasto_manual)
+
+        self.lbl_hint_gasto.setStyleSheet(f"color: {c['texto_sec']}; font-size: 11px;")
+        self._actualizar_hint_gasto()
+
+    def _estilizar_toggle(self, btn_izq, btn_der):
+        c = tema.c
+        base = f"""
+            QPushButton {{
+                border: 1px solid {c['borde']};
+                padding: 4px 12px;
+                font-size: 12px;
+                font-weight: 600;
+                background: {c['superficie']};
+                color: {c['texto_sec']};
+            }}
+            QPushButton:checked {{
+                background: {c['primario']};
+                color: {c['sobre_primario']};
+                border-color: {c['primario']};
+            }}
+            QPushButton:hover:!checked {{ background: {c['hover']}; }}
+        """
+        btn_izq.setStyleSheet(base + "QPushButton { border-radius: 8px 0 0 8px; border-right: none; }")
+        btn_der.setStyleSheet(base + "QPushButton { border-radius: 0 8px 8px 0; }")
+
+    # ---- refresco de datos ----
 
     def refrescar(self, empresa):
         self.empresa = empresa
@@ -214,14 +254,10 @@ class SeccionParametrosEmpresa(QFrame):
         self.input_gasto.setValue(empresa.gasto_mensual())
         self.input_dolar.setValue(getattr(empresa, "cotizacion_dolar", 0.0))
 
-        anterior = empresa.anio_base - 1
-        self.lbl_hint_gasto.setText(
-            f"💡 El gasto mensual se calcula solo con el total de gastos de noviembre "
-            f"de {anterior} (pestaña «Gastos estructura»)."
-        )
-
         moneda = getattr(empresa, "moneda_ganancia", "USD")
         self._aplicar_moneda_ui(moneda)
+        modo_gasto = getattr(empresa, "modo_gasto_mensual", "auto")
+        self._aplicar_modo_gasto_ui(modo_gasto)
 
         for sp in (self.input_margen, self.input_gasto, self.input_dolar, self.input_ganancia):
             sp.blockSignals(False)
@@ -233,7 +269,6 @@ class SeccionParametrosEmpresa(QFrame):
         self.controller.actualizar_moneda_ganancia(self.empresa, moneda)
 
     def _aplicar_moneda_ui(self, moneda):
-        """Actualiza el prefijo y el estado de los botones sin emitir señales."""
         self.btn_usd.blockSignals(True)
         self.btn_ars.blockSignals(True)
         if moneda == "ARS":
@@ -245,9 +280,47 @@ class SeccionParametrosEmpresa(QFrame):
         self.btn_usd.blockSignals(False)
         self.btn_ars.blockSignals(False)
 
-    def _refrescar_gasto_calculado(self):
-        """Mantiene sincronizado el gasto mensual con los gastos de noviembre."""
+    def _cambiar_modo_gasto(self, modo):
         if not self.empresa:
+            return
+        self.controller.actualizar_modo_gasto_mensual(self.empresa, modo)
+        self._aplicar_modo_gasto_ui(modo)
+
+    def _aplicar_modo_gasto_ui(self, modo):
+        manual = modo == "manual"
+        self.btn_gasto_auto.blockSignals(True)
+        self.btn_gasto_manual.blockSignals(True)
+        self.btn_gasto_manual.setChecked(manual)
+        self.btn_gasto_auto.setChecked(not manual)
+        self.btn_gasto_auto.blockSignals(False)
+        self.btn_gasto_manual.blockSignals(False)
+
+        self.input_gasto.setReadOnly(not manual)
+        self.input_gasto.blockSignals(True)
+        if self.empresa:
+            self.input_gasto.setValue(self.empresa.gasto_mensual())
+        self.input_gasto.blockSignals(False)
+        self.input_gasto.setStyleSheet(self.input_gasto.styleSheet())  # refrescar estado :read-only
+        self._actualizar_hint_gasto()
+
+    def _on_gasto_editado(self, valor):
+        # Sólo persiste cuando el modo es manual (en auto el input es read-only).
+        if self.empresa and getattr(self.empresa, "modo_gasto_mensual", "auto") == "manual":
+            self.controller.actualizar_gasto_mensual_manual(self.empresa, valor)
+
+    def _actualizar_hint_gasto(self):
+        anterior = (self.empresa.anio_base - 1) if self.empresa else _ANO_ANTERIOR
+        modo = getattr(self.empresa, "modo_gasto_mensual", "auto") if self.empresa else "auto"
+        if modo == "manual":
+            texto = "✎ Modo manual: escribí el gasto mensual que quieras usar en la proyección."
+        else:
+            texto = (f"Automático: se calcula con el total de gastos de noviembre "
+                     f"de {anterior} (pestaña «Gastos estructura»).")
+        self.lbl_hint_gasto.setText(texto)
+
+    def _refrescar_gasto_calculado(self):
+        """Mantiene sincronizado el gasto mensual (sólo en modo automático)."""
+        if not self.empresa or getattr(self.empresa, "modo_gasto_mensual", "auto") != "auto":
             return
         self.input_gasto.blockSignals(True)
         self.input_gasto.setValue(self.empresa.gasto_mensual())
@@ -260,11 +333,9 @@ class SeccionParametrosEmpresa(QFrame):
         if self.empresa:
             metodo_controller(self.empresa, valor)
 
-
     def mostrar_info_markup(self):
         QMessageBox.information(
-            self,
-            "¿Qué es el markup?",
+            self, "¿Qué es el markup?",
             "El markup es el porcentaje que se le suma al costo para definir el "
             "precio de venta.\n\nEjemplo: costo $100 + markup 50% → precio $150."
         )
@@ -272,11 +343,11 @@ class SeccionParametrosEmpresa(QFrame):
     def mostrar_info_gasto_mensual(self):
         anterior = self.empresa.anio_base - 1 if self.empresa else _ANO_ANTERIOR
         QMessageBox.information(
-            self,
-            "¿De dónde sale el gasto mensual?",
-            "Es un valor calculado automáticamente: se toma el total de los gastos "
-            f"de la estructura del mes de noviembre de {anterior}.\n\n"
-            "Si cargás o cambiás esos gastos, este número se actualiza solo."
+            self, "Gasto mensual",
+            "Podés elegir cómo se define:\n\n"
+            "•  AUTOMÁTICO: se toma el total de los gastos de la estructura del mes "
+            f"de noviembre de {anterior}. Si cambiás esos gastos, se actualiza solo.\n\n"
+            "•  MANUAL: escribís vos el valor que quieras usar en la proyección."
         )
 
 

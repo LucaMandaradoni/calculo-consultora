@@ -11,18 +11,14 @@ from PySide6.QtWidgets import (
 
 from ui.widgets.banner_aviso import BannerAviso
 from ui.helpers.avisos import texto_aviso_datos_reales
-from ui.helpers.estilos import (
-    COLOR_PRIMARIO, COLOR_TEXTO_SECUNDARIO, COLOR_BORDE,
-    COLOR_BLANCO, COLOR_EXITO, COLOR_PELIGRO,
-)
+from ui.helpers.tema import tema
 
 _ANO_ACTUAL = datetime.date.today().year
 
 from helpers.helper import*
 
-# Colores de las series
-_COLOR_PROY = "#94a3b8"   # gris: el plan
-_COLOR_REAL = COLOR_PRIMARIO   # azul: la realidad
+# Color de la serie proyectada (el plan)
+_COLOR_PROY = "#94a3b8"
 
 
 def _escala(maximo):
@@ -64,10 +60,21 @@ class _GraficoComparativo(QWidget):
         self.chart_view = QChartView()
         self.chart_view.setRenderHint(QPainter.Antialiasing)
         self.chart_view.setMinimumHeight(380)
-        self.chart_view.setStyleSheet(
-            f"background: {COLOR_BLANCO}; border: 1px solid {COLOR_BORDE}; border-radius: 14px;"
-        )
         self.layout_principal.addWidget(self.chart_view)
+
+        tema.cambiado.connect(self._on_tema)
+        self._estilo_chart_view()
+
+    def _estilo_chart_view(self):
+        c = tema.c
+        self.chart_view.setStyleSheet(
+            f"background: {c['superficie']}; border: 1px solid {c['borde']}; border-radius: 14px;"
+        )
+
+    def _on_tema(self):
+        self._estilo_chart_view()
+        if self.empresa is not None:
+            self.refrescar(self.empresa)
 
     # ---- refresco ----
 
@@ -89,18 +96,19 @@ class _GraficoComparativo(QWidget):
 
     def _reconstruir_cards(self, datos):
         self._limpiar_cards()
+        c = tema.c
 
         hay_real = bool(datos["meses_con_real"])
 
         self.fila_cards.addWidget(self._card(
             "Proyectado (meses con dato real)",
             _fmt_money(datos["acum_proyectado"]) if hay_real else "—",
-            COLOR_TEXTO_SECUNDARIO,
+            c["texto_sec"],
         ))
         self.fila_cards.addWidget(self._card(
             "Real acumulado",
             _fmt_money(datos["acum_real"]) if hay_real else "—",
-            COLOR_PRIMARIO,
+            c["primario"],
         ))
 
         if hay_real:
@@ -108,25 +116,26 @@ class _GraficoComparativo(QWidget):
                 datos["desvio_abs"] >= 0 if self.mayor_es_mejor
                 else datos["desvio_abs"] <= 0
             )
-            color = COLOR_EXITO if favorable else COLOR_PELIGRO
+            color = c["exito"] if favorable else c["peligro"]
             signo = "+" if datos["desvio_abs"] >= 0 else "−"
             valor = (
                 f"{signo}{_fmt_money(abs(datos['desvio_abs']))}"
                 f"   ({datos['desvio_pct']:+.1f}%)"
             )
         else:
-            color = COLOR_TEXTO_SECUNDARIO
+            color = c["texto_sec"]
             valor = "Sin datos reales aún"
 
         self.fila_cards.addWidget(self._card("Desvío", valor, color))
 
     def _card(self, titulo, valor, color_valor):
+        c = tema.c
         frame = QFrame()
         frame.setObjectName("StatCard")
         frame.setStyleSheet(f"""
             #StatCard {{
-                background: {COLOR_BLANCO};
-                border: 1px solid {COLOR_BORDE};
+                background: {c['superficie']};
+                border: 1px solid {c['borde']};
                 border-radius: 14px;
             }}
         """)
@@ -136,7 +145,7 @@ class _GraficoComparativo(QWidget):
 
         lbl_t = QLabel(titulo.upper())
         lbl_t.setStyleSheet(
-            f"color: {COLOR_TEXTO_SECUNDARIO}; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;"
+            f"color: {c['texto_sec']}; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;"
         )
         lbl_t.setWordWrap(True)
 
@@ -150,6 +159,7 @@ class _GraficoComparativo(QWidget):
     # ---- gráfico ----
 
     def _construir_chart(self, datos):
+        c = tema.c
         proyectada = datos["proyectada"]
         real = datos["real"]
         meses_con_real = datos["meses_con_real"]
@@ -161,7 +171,7 @@ class _GraficoComparativo(QWidget):
         titulo_font.setPointSize(13)
         titulo_font.setBold(True)
         chart.setTitleFont(titulo_font)
-        chart.setTitleBrush(QColor(COLOR_TEXTO_SECUNDARIO))
+        chart.setTitleBrush(QColor(c["texto"]))
         anio = self.empresa.anio_base if self.empresa else _ANO_ACTUAL
         chart.setTitle(f"{self.categoria.capitalize()}: real vs. proyectado · {anio}")
 
@@ -184,7 +194,7 @@ class _GraficoComparativo(QWidget):
         s_real.setName("Real")
         for m in meses_con_real:
             s_real.append(m, real[m] / div)
-        pen_real = QPen(QColor(_COLOR_REAL))
+        pen_real = QPen(QColor(c["primario"]))
         pen_real.setWidth(3)
         s_real.setPen(pen_real)
         s_real.setPointsVisible(True)
@@ -194,7 +204,7 @@ class _GraficoComparativo(QWidget):
 
         eje_x = QBarCategoryAxis()
         eje_x.append(MESES_NOMBRES)
-        eje_x.setLabelsColor(QColor(COLOR_TEXTO_SECUNDARIO))
+        eje_x.setLabelsColor(QColor(c["texto_sec"]))
         eje_x.setGridLineVisible(False)
         chart.addAxis(eje_x, Qt.AlignBottom)
         s_proy.attachAxis(eje_x)
@@ -204,8 +214,8 @@ class _GraficoComparativo(QWidget):
         eje_y.setTitleText(sufijo)
         eje_y.setLabelFormat("%.1f")
         eje_y.setRange(0, (maximo / div) * 1.12)
-        eje_y.setLabelsColor(QColor(COLOR_TEXTO_SECUNDARIO))
-        eje_y.setGridLineColor(QColor("#eef2f7"))
+        eje_y.setLabelsColor(QColor(c["texto_sec"]))
+        eje_y.setGridLineColor(QColor(c["borde"]))
         chart.addAxis(eje_y, Qt.AlignLeft)
         s_proy.attachAxis(eje_y)
         s_real.attachAxis(eje_y)
@@ -213,7 +223,7 @@ class _GraficoComparativo(QWidget):
         legend = chart.legend()
         legend.setVisible(True)
         legend.setAlignment(Qt.AlignBottom)
-        legend.setLabelColor(QColor(COLOR_TEXTO_SECUNDARIO))
+        legend.setLabelColor(QColor(c["texto_sec"]))
 
         return chart
 
@@ -233,21 +243,18 @@ class TabGraficos(QWidget):
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(12)
 
-        encabezado = QLabel("Realidad vs. Proyección")
-        encabezado.setStyleSheet(
-            "font-size: 20px; font-weight: 800; color: #1f2937;"
-        )
-        layout.addWidget(encabezado)
+        self.encabezado = QLabel("Realidad vs. Proyección")
+        layout.addWidget(self.encabezado)
 
-        subtitulo = QLabel(
+        self.subtitulo = QLabel(
             "Cada línea sólida (azul) es el dato real cargado; la línea punteada (gris) "
             "es la proyección. El espacio entre ambas es el desvío."
         )
-        subtitulo.setWordWrap(True)
-        subtitulo.setStyleSheet(
-            f"color: {COLOR_TEXTO_SECUNDARIO}; font-size: 13px;"
-        )
-        layout.addWidget(subtitulo)
+        self.subtitulo.setWordWrap(True)
+        layout.addWidget(self.subtitulo)
+
+        tema.cambiado.connect(self._aplicar_tema)
+        self._aplicar_tema()
 
         self.banner = BannerAviso()
         layout.addWidget(self.banner)
@@ -264,6 +271,11 @@ class TabGraficos(QWidget):
         self.tabs.addTab(self.graf_gastos, "Gastos")
 
         layout.addWidget(self.tabs)
+
+    def _aplicar_tema(self):
+        c = tema.c
+        self.encabezado.setStyleSheet(f"font-size: 20px; font-weight: 800; color: {c['texto']};")
+        self.subtitulo.setStyleSheet(f"color: {c['texto_sec']}; font-size: 13px;")
 
     def refrescar(self, empresa):
         self.empresa = empresa

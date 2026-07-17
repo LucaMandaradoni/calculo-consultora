@@ -24,6 +24,8 @@
             "inflacion_rubro_manual": 85.44,
             "cotizacion_dolar": 1000.0,
             "moneda_ganancia": "USD",
+            "modo_gasto_mensual": "manual",
+            "gasto_mensual_manual": 800000.0,
             "anio_base": 2026,
             "historial": [],
             "unidades_de_negocio": [
@@ -701,100 +703,37 @@
         },
         {
             "id": 28,
-            "nombre": "100",
-            "margen": 100.0,
-            "rent_neta_deseada_mensual": 100.0,
+            "nombre": "NUEVA1",
+            "margen": 0,
+            "rent_neta_deseada_mensual": 0,
             "inflaciones_mensuales": [
-                100.0,
-                100.0,
-                100.0,
-                100.0,
-                100.0,
-                100.0,
-                100.0,
-                100.0,
-                100.0,
-                100.0,
-                100.0,
-                100.0
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
             ],
-            "inflacion_dic_anterior": 100.0,
+            "inflacion_dic_anterior": 0.0,
             "modo_inflacion_rubro": "calculada",
             "inflacion_rubro_manual": 0.0,
-            "cotizacion_dolar": 100.0,
+            "cotizacion_dolar": 0.0,
             "moneda_ganancia": "USD",
+            "modo_gasto_mensual": "auto",
+            "gasto_mensual_manual": 0.0,
             "anio_base": 2026,
             "historial": [],
             "unidades_de_negocio": [
                 {
-                    "id": 76,
-                    "nombre": "cambio",
-                    "ventas_pasadas": [
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0
-                    ],
-                    "costos": [],
-                    "modo_costos": "manual",
-                    "porcentaje_costo": 0,
-                    "ventas_reales": [
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0
-                    ],
-                    "costos_reales": [
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0
-                    ],
-                    "modo_costos_reales": "manual",
-                    "porcentaje_costos_reales": 0,
-                    "crecimiento": 100.0
-                },
-                {
-                    "id": 77,
-                    "nombre": "CAMBIO2",
-                    "ventas_pasadas": [
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0,
-                        100.0
-                    ],
+                    "id": 1,
+                    "nombre": "UNIDAD LOCA",
+                    "ventas_pasadas": [],
                     "costos": [],
                     "modo_costos": "manual",
                     "porcentaje_costo": 0,
@@ -818,67 +757,12 @@
                     "crecimiento": 0
                 }
             ],
-            "rubros": [
-                {
-                    "id": 1,
-                    "nombre": "100",
-                    "incidencia": 100.0,
-                    "elementos": [
-                        {
-                            "id": 1,
-                            "nombre": "100",
-                            "incidencia": 100.0,
-                            "precio_enero": 100.0,
-                            "precio_diciembre": 100.0
-                        },
-                        {
-                            "id": 2,
-                            "nombre": "100",
-                            "incidencia": 100.0,
-                            "precio_enero": 100.0,
-                            "precio_diciembre": 100.0
-                        }
-                    ]
-                }
-            ],
-            "cuentas_contables": [
-                {
-                    "id": 1,
-                    "nombre": "aa",
-                    "gastos_mensuales": [
-                        0.0,
-                        0.0,
-                        0.0,
-                        0.0,
-                        0.0,
-                        0.0,
-                        0.0,
-                        0.0,
-                        0.0,
-                        0.0,
-                        100.0,
-                        0.0
-                    ],
-                    "gastos_reales": [
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0
-                    ]
-                }
-            ]
+            "rubros": [],
+            "cuentas_contables": []
         },
         {
             "id": 29,
-            "nombre": "empresa nueva",
+            "nombre": "NUEVA2",
             "margen": 0,
             "rent_neta_deseada_mensual": 0,
             "inflaciones_mensuales": [
@@ -900,6 +784,270 @@
             "inflacion_rubro_manual": 0.0,
             "cotizacion_dolar": 0.0,
             "moneda_ganancia": "USD",
+            "modo_gasto_mensual": "auto",
+            "gasto_mensual_manual": 0.0,
+            "anio_base": 2026,
+            "historial": [],
+            "unidades_de_negocio": [],
+            "rubros": [],
+            "cuentas_contables": []
+        },
+        {
+            "id": 30,
+            "nombre": "CLUBIT SW",
+            "margen": 0,
+            "rent_neta_deseada_mensual": 0,
+            "inflaciones_mensuales": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "inflacion_dic_anterior": 0.0,
+            "modo_inflacion_rubro": "calculada",
+            "inflacion_rubro_manual": 0.0,
+            "cotizacion_dolar": 0.0,
+            "moneda_ganancia": "USD",
+            "modo_gasto_mensual": "auto",
+            "gasto_mensual_manual": 0.0,
+            "anio_base": 2026,
+            "historial": [],
+            "unidades_de_negocio": [
+                {
+                    "id": 1,
+                    "nombre": "bitelligence",
+                    "ventas_pasadas": [
+                        100.0,
+                        200.0,
+                        300.0,
+                        400.0,
+                        500.0,
+                        600.0,
+                        700.0,
+                        800.0,
+                        900.0,
+                        1000.0,
+                        1100.0,
+                        1200.0
+                    ],
+                    "costos": [],
+                    "modo_costos": "porcentaje",
+                    "porcentaje_costo": 50.0,
+                    "ventas_reales": [
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        100.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "costos_reales": [
+                        2.0,
+                        0.0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0
+                    ],
+                    "modo_costos_reales": "porcentaje",
+                    "porcentaje_costos_reales": 50.0,
+                    "crecimiento": 10.0
+                },
+                {
+                    "id": 2,
+                    "nombre": "manda chat",
+                    "ventas_pasadas": [
+                        1000.0,
+                        1000.0,
+                        1000.0,
+                        1000.0,
+                        1000.0,
+                        1000.0,
+                        1000.0,
+                        1000.0,
+                        1000.0,
+                        1000.0,
+                        1000.0,
+                        1000.0
+                    ],
+                    "costos": [
+                        200.0,
+                        200.0,
+                        200.0,
+                        200.0,
+                        200.0,
+                        200.0,
+                        200.0,
+                        200.0,
+                        200.0,
+                        200.0,
+                        200.0,
+                        200.0
+                    ],
+                    "modo_costos": "manual",
+                    "porcentaje_costo": 0,
+                    "ventas_reales": [
+                        200.0,
+                        200.0,
+                        200.0,
+                        200.0,
+                        200.0,
+                        200.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "costos_reales": [
+                        1.0,
+                        2.0,
+                        3.0,
+                        4.0,
+                        5.0,
+                        6.0,
+                        7.0,
+                        8.0,
+                        9.0,
+                        10.0,
+                        11.0,
+                        12.0
+                    ],
+                    "modo_costos_reales": "manual",
+                    "porcentaje_costos_reales": 0,
+                    "crecimiento": 10.0
+                }
+            ],
+            "rubros": [
+                {
+                    "id": 1,
+                    "nombre": "internet",
+                    "incidencia": 0.0,
+                    "elementos": [
+                        {
+                            "id": 1,
+                            "nombre": "fibertel",
+                            "incidencia": 0.0,
+                            "precio_enero": 0.0,
+                            "precio_diciembre": 0.0
+                        }
+                    ]
+                }
+            ],
+            "cuentas_contables": [
+                {
+                    "id": 1,
+                    "nombre": "hosting",
+                    "gastos_mensuales": [
+                        10000.0,
+                        10000.0,
+                        10000.0,
+                        10000.0,
+                        10000.0,
+                        10000.0,
+                        10000.0,
+                        10000.0,
+                        10000.0,
+                        10000.0,
+                        10000.0,
+                        10000.0
+                    ],
+                    "gastos_reales": [
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0
+                    ]
+                },
+                {
+                    "id": 2,
+                    "nombre": "claude",
+                    "gastos_mensuales": [
+                        35000.0,
+                        35000.0,
+                        35000.0,
+                        35000.0,
+                        35000.0,
+                        35000.0,
+                        35000.0,
+                        35000.0,
+                        35000.0,
+                        35000.0,
+                        35000.0,
+                        35000.0
+                    ],
+                    "gastos_reales": [
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0
+                    ]
+                }
+            ]
+        },
+        {
+            "id": 31,
+            "nombre": "aa",
+            "margen": 0,
+            "rent_neta_deseada_mensual": 0,
+            "inflaciones_mensuales": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+            ],
+            "inflacion_dic_anterior": 0.0,
+            "modo_inflacion_rubro": "calculada",
+            "inflacion_rubro_manual": 0.0,
+            "cotizacion_dolar": 0.0,
+            "moneda_ganancia": "USD",
+            "modo_gasto_mensual": "auto",
+            "gasto_mensual_manual": 0.0,
             "anio_base": 2026,
             "historial": [],
             "unidades_de_negocio": [],

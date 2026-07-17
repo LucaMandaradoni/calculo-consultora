@@ -1,99 +1,264 @@
-# ui/styles.py
-from PySide6.QtGui import QColor
+# ui/helpers/estilos.py
+"""
+Estilos centralizados y reactivos al tema.
 
-# Paleta de Colores Moderna (Tailwind Palette)
-COLOR_FONDO = "#f8fafc"
-COLOR_PRIMARIO = "#2563eb"      # Azul moderno
-COLOR_PRIMARIO_HOVER = "#1d4ed8"
-COLOR_TEXTO_PRINCIPAL = "#1e293b"
-COLOR_TEXTO_SECUNDARIO = "#64748b"
-COLOR_BORDE = "#e2e8f0"
-COLOR_EXITO = "#10b981"         # Verde
-COLOR_PELIGRO = "#ef4444"      # Rojo
+- `estilos_globales()` arma la hoja de estilo GLOBAL (se aplica sobre el
+  QApplication en main.py) y cubre casi toda la app de forma reactiva: fondos,
+  textos, tablas, inputs, pestañas, scrollbars, combos, menús y diálogos.
+- Los builders `estilo_*()` devuelven QSS de componentes puntuales a partir de
+  la paleta vigente (`tema.c`), para que cada vista re-aplique en `tema.cambiado`.
+- Los `COLOR_*` se mantienen por compatibilidad con modelos de tabla que sólo
+  los usan como color de acento de TEXTO (legibles sobre claro y oscuro).
+"""
+
+from ui.helpers.tema import tema
+
+# --- Compatibilidad: acentos de texto usados dentro de modelos de tabla ---
+COLOR_PRIMARIO = "#6d5df6"
+COLOR_PRIMARIO_HOVER = "#5a48e0"
+COLOR_TEXTO_PRINCIPAL = "#1b1f33"
+COLOR_TEXTO_SECUNDARIO = "#6b7186"
+COLOR_BORDE = "#e8eaf3"
+COLOR_EXITO = "#16a34a"
+COLOR_PELIGRO = "#ef4444"
 COLOR_BLANCO = "#ffffff"
 
-# Tamaños de fuente recomendados
-FONT_SIZE_KPI_VALOR = "28px"
 FONT_SIZE_TITULO = "18px"
 FONT_SIZE_NORMAL = "14px"
 FONT_SIZE_SMALL = "12px"
 
-# Estilos de Componentes Reutilizables (QSS)
-ESTILO_BOTON_PRIMARIO = f"""
-    QPushButton {{
-        background-color: {COLOR_PRIMARIO};
-        color: {COLOR_BLANCO};
-        border-radius: 10px;
-        padding: 10px 20px;
-        font-size: {FONT_SIZE_NORMAL};
-        font-weight: 600;
-    }}
-    QPushButton:hover {{ background-color: {COLOR_PRIMARIO_HOVER}; }}
-"""
 
-ESTILO_BOTON_PELIGRO = f"""
-    QPushButton {{
-        background-color: {COLOR_BLANCO};
-        color: {COLOR_PELIGRO};
-        border: 1px solid #fecaca;
-        border-radius: 10px;
-        padding: 10px 20px;
-        font-size: {FONT_SIZE_NORMAL};
-    }}
-    QPushButton:hover {{ background-color: #fef2f2; }}
-"""
+# ------------------------------------------------------------- builders
 
-# Hoja de Estilo Global (QSS)
-GLOBAL_STYLES = f"""
-    QMainWindow {{ background-color: {COLOR_FONDO}; }}
-    
-    QLabel {{ 
-        color: {COLOR_TEXTO_PRINCIPAL}; 
-        font-family: 'Segoe UI', system-ui, sans-serif; 
+def estilo_boton_primario():
+    c = tema.c
+    return f"""
+        QPushButton {{
+            background-color: {c['primario']};
+            color: {c['sobre_primario']};
+            border: none;
+            border-radius: 10px;
+            padding: 10px 18px;
+            font-size: 14px;
+            font-weight: 600;
+        }}
+        QPushButton:hover {{ background-color: {c['primario_hover']}; }}
+    """
+
+
+def estilo_boton_peligro():
+    c = tema.c
+    return f"""
+        QPushButton {{
+            background-color: {c['superficie']};
+            color: {c['peligro']};
+            border: 1px solid {c['peligro']};
+            border-radius: 10px;
+            padding: 10px 18px;
+            font-size: 14px;
+            font-weight: 600;
+        }}
+        QPushButton:hover {{ background-color: {c['peligro_suave']}; }}
+    """
+
+
+def estilo_boton_secundario():
+    c = tema.c
+    return f"""
+        QPushButton {{
+            background: {c['superficie']};
+            border: 1px solid {c['borde']};
+            border-radius: 10px;
+            padding: 9px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            color: {c['texto']};
+        }}
+        QPushButton:hover {{ background: {c['hover']}; border-color: {c['primario']}; }}
+    """
+
+
+def estilo_boton_icono():
+    c = tema.c
+    return f"""
+        QPushButton {{
+            background: {c['superficie']};
+            border: 1px solid {c['borde']};
+            border-radius: 10px;
+        }}
+        QPushButton:hover {{ background: {c['hover']}; border-color: {c['primario']}; }}
+    """
+
+
+def estilo_input():
+    c = tema.c
+    return f"""
+        QDoubleSpinBox, QSpinBox, QLineEdit {{
+            border: 1px solid {c['borde']};
+            border-radius: 9px;
+            padding: 8px 11px;
+            background: {c['input_bg']};
+            color: {c['texto']};
+            font-size: 13px;
+            min-height: 20px;
+        }}
+        QDoubleSpinBox:focus, QSpinBox:focus, QLineEdit:focus {{ border: 1px solid {c['primario']}; }}
+        QDoubleSpinBox:read-only {{ background: {c['superficie_alt']}; color: {c['texto_sec']}; }}
+    """
+
+
+def estilo_combo():
+    c = tema.c
+    return f"""
+        QComboBox {{
+            background: {c['input_bg']};
+            border: 1px solid {c['borde']};
+            border-radius: 10px;
+            padding: 8px 12px;
+            color: {c['texto']};
+            font-size: 14px;
+            font-weight: 600;
+        }}
+        QComboBox::drop-down {{ border: none; width: 22px; }}
+    """
+
+
+# --------------------------------------------------------- QSS global
+
+def estilos_globales():
+    c = tema.c
+    return f"""
+    /* ---- superficies base ---- */
+    QMainWindow, QDialog {{ background-color: {c['fondo']}; }}
+    QWidget {{ font-family: 'Segoe UI', system-ui, sans-serif; }}
+    QMessageBox, QInputDialog {{ background-color: {c['superficie']}; }}
+    QLabel {{ color: {c['texto']}; background: transparent; }}
+    QToolTip {{
+        background: {c['superficie']};
+        color: {c['texto']};
+        border: 1px solid {c['borde']};
+        padding: 6px 8px;
+        border-radius: 6px;
     }}
-    
-    /* Estilo de las Pestañas */
-    QTabWidget::pane {{ 
-        border: 1px solid {COLOR_BORDE}; 
-        border-radius: 12px; 
-        background: {COLOR_BLANCO}; 
-        top: -1px; 
+
+    /* ---- botones por defecto (los no estilizados) ---- */
+    QPushButton {{
+        background: {c['superficie']};
+        color: {c['texto']};
+        border: 1px solid {c['borde']};
+        border-radius: 9px;
+        padding: 8px 14px;
+        font-size: 13px;
     }}
-    
+    QPushButton:hover {{ background: {c['hover']}; }}
+    QPushButton:disabled {{ color: {c['texto_ter']}; }}
+
+    /* ---- inputs ---- */
+    QDoubleSpinBox, QSpinBox, QLineEdit {{
+        background: {c['input_bg']};
+        color: {c['texto']};
+        border: 1px solid {c['borde']};
+        border-radius: 9px;
+        padding: 7px 10px;
+        selection-background-color: {c['primario']};
+        selection-color: {c['sobre_primario']};
+    }}
+    QDoubleSpinBox:focus, QSpinBox:focus, QLineEdit:focus {{ border: 1px solid {c['primario']}; }}
+
+    /* ---- combos y sus popups ---- */
+    QComboBox {{
+        background: {c['input_bg']};
+        color: {c['texto']};
+        border: 1px solid {c['borde']};
+        border-radius: 9px;
+        padding: 7px 10px;
+    }}
+    QComboBox::drop-down {{ border: none; width: 22px; }}
+    QComboBox QAbstractItemView {{
+        background: {c['superficie']};
+        color: {c['texto']};
+        border: 1px solid {c['borde']};
+        selection-background-color: {c['seleccion']};
+        selection-color: {c['texto']};
+        outline: none;
+    }}
+    QMenu {{
+        background: {c['superficie']};
+        color: {c['texto']};
+        border: 1px solid {c['borde']};
+        padding: 4px;
+    }}
+    QMenu::item:selected {{ background: {c['seleccion']}; }}
+
+    /* ---- pestañas (subtabs con documentMode) ---- */
+    QTabWidget::pane {{
+        border: 1px solid {c['borde']};
+        border-radius: 12px;
+        background: {c['superficie']};
+        top: -1px;
+    }}
     QTabBar::tab {{
         background: transparent;
-        color: {COLOR_TEXTO_SECUNDARIO};
-        padding: 12px 24px;
-        font-size: {FONT_SIZE_NORMAL};
+        color: {c['texto_sec']};
+        padding: 11px 20px;
+        font-size: 14px;
         font-weight: 500;
         border-bottom: 2px solid transparent;
     }}
-    
     QTabBar::tab:selected {{
-        color: {COLOR_PRIMARIO};
-        border-bottom: 2px solid {COLOR_PRIMARIO};
+        color: {c['primario']};
+        border-bottom: 2px solid {c['primario']};
         font-weight: 600;
     }}
+    QTabBar::tab:hover:!selected {{ color: {c['texto']}; }}
 
-    /* Estilo de las Tablas */
+    /* ---- tablas ---- */
     QTableView {{
         border: none;
-        background-color: {COLOR_BLANCO};
-        selection-background-color: #eff6ff;
-        selection-color: {COLOR_PRIMARIO};
-        alternate-background-color: #fcfcfd;
-        gridline-color: #f1f5f9;
-        font-size: {FONT_SIZE_NORMAL};
+        background-color: {c['superficie']};
+        color: {c['texto']};
+        alternate-background-color: {c['superficie_alt']};
+        gridline-color: {c['borde_suave']};
+        selection-background-color: {c['seleccion']};
+        selection-color: {c['texto']};
+        font-size: 14px;
     }}
-
+    QHeaderView {{ background-color: {c['superficie']}; }}
     QHeaderView::section {{
-        background-color: {COLOR_BLANCO};
-        padding: 12px;
+        background-color: {c['superficie']};
+        color: {c['texto_sec']};
+        padding: 11px;
         border: none;
-        border-bottom: 2px solid {COLOR_BORDE};
-        color: {COLOR_TEXTO_SECUNDARIO};
+        border-bottom: 2px solid {c['borde']};
         font-weight: bold;
-        font-size: 13px;
+        font-size: 12px;
         text-transform: uppercase;
     }}
-"""
+    QTableCornerButton::section {{ background: {c['superficie']}; border: none; }}
+
+    /* ---- scroll ---- */
+    QScrollArea {{ border: none; background: transparent; }}
+    QAbstractScrollArea {{ background: transparent; }}
+    QScrollBar:vertical {{
+        background: transparent; width: 12px; margin: 2px;
+    }}
+    QScrollBar::handle:vertical {{
+        background: {c['borde']}; min-height: 30px; border-radius: 5px;
+    }}
+    QScrollBar::handle:vertical:hover {{ background: {c['texto_ter']}; }}
+    QScrollBar:horizontal {{
+        background: transparent; height: 12px; margin: 2px;
+    }}
+    QScrollBar::handle:horizontal {{
+        background: {c['borde']}; min-width: 30px; border-radius: 5px;
+    }}
+    QScrollBar::handle:horizontal:hover {{ background: {c['texto_ter']}; }}
+    QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
+    QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+    """
+
+
+# Compat: algunos módulos aún importan estos nombres.
+GLOBAL_STYLES = estilos_globales()
+ESTILO_BOTON_PRIMARIO = estilo_boton_primario()
+ESTILO_BOTON_PELIGRO = estilo_boton_peligro()

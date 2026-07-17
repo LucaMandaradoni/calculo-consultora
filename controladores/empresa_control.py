@@ -102,6 +102,37 @@ class EmpresaController(QObject):
     def obtener_total_facturado_ventas_pasadas(self, id_empresa):
         return self.gestor.obtener_total_ventas_pasadas(id_empresa)
 
+    # ---- Datos para las tarjetas KPI (variación % y sparklines) ----
+
+    def serie_ventas_pasadas_mensual(self, empresa):
+        """Total mes a mes (12) de las ventas del año pasado. Sirve de sparkline."""
+        return self._serie_total(empresa.unidades, lambda u: u.ventas_pasadas)
+
+    def variacion_objetivo_vs_pasado(self, empresa):
+        """
+        Variación % del objetivo de venta anual respecto del total facturado el
+        año pasado. Devuelve None si no hay base para comparar.
+        """
+        pasado = empresa.total_anio_pasado()
+        if not pasado:
+            return None
+        objetivo = self.obtener_ventas_anuales_proyectadas(empresa)
+        return (objetivo - pasado) / pasado * 100
+
+    def variacion_historico_vs_anterior(self, empresa):
+        """
+        Variación % del histórico del año pasado (anio_base-1) respecto del año
+        anterior a ese (anio_base-2), tomado del historial. None si no está.
+        """
+        prev = self.empresa_historica(empresa, empresa.anio_base - 1)
+        if prev is None:
+            return None
+        base = prev.total_anio_pasado()
+        if not base:
+            return None
+        actual = empresa.total_anio_pasado()
+        return (actual - base) / base * 100
+
     def actualizar_campo_elemento(self, rubro, id_elemento, campo, valor):
         ok = self.gestor.actualizar_campo_elemento(rubro, id_elemento, campo, valor)
         if ok:
@@ -163,6 +194,14 @@ class EmpresaController(QObject):
         self.reflejar_cambio_en_proyeccion(empresa)
 
     def actualizar_gasto(self, empresa, valor):
+        empresa.cambiar_gasto(valor)
+        self.reflejar_cambio_en_proyeccion(empresa)
+
+    def actualizar_modo_gasto_mensual(self, empresa, modo):
+        empresa.cambiar_modo_gasto(modo)
+        self.reflejar_cambio_en_proyeccion(empresa)
+
+    def actualizar_gasto_mensual_manual(self, empresa, valor):
         empresa.cambiar_gasto(valor)
         self.reflejar_cambio_en_proyeccion(empresa)
  

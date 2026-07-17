@@ -10,7 +10,6 @@ valor_usd = 0
 
 class Empresa:
     def __init__(self, data):
-        
         self.nombre = data["nombre"]
         self.margen = data["margen"]
         self.rent_neta_deseada_mensual = data["rent_neta_deseada_mensual"]
@@ -34,6 +33,11 @@ class Empresa:
         self.inflacion_rubro_manual = data.get("inflacion_rubro_manual", 0.0)
         self.cotizacion_dolar = data.get("cotizacion_dolar", 0.0)
         self.moneda_ganancia = data.get("moneda_ganancia", "USD")
+
+        # Gasto mensual: "auto" -> se calcula con noviembre del año pasado;
+        # "manual" -> el usuario carga el valor que quiera en gasto_mensual_manual.
+        self.modo_gasto_mensual = data.get("modo_gasto_mensual", "auto")
+        self.gasto_mensual_manual = data.get("gasto_mensual_manual", 0.0)
 
         # Calendario de la empresa:
         # anio_base = año que representan las columnas "reales" (ventas/costos/gastos reales).
@@ -63,6 +67,8 @@ class Empresa:
             "inflacion_rubro_manual": self.inflacion_rubro_manual,
             "cotizacion_dolar": self.cotizacion_dolar,
             "moneda_ganancia": self.moneda_ganancia,
+            "modo_gasto_mensual": self.modo_gasto_mensual,
+            "gasto_mensual_manual": self.gasto_mensual_manual,
             "anio_base": self.anio_base,
             "historial": self.historial,
             # La empresa le pide a sus hijos que se conviertan a dict
@@ -77,7 +83,12 @@ class Empresa:
 
 
     def cambiar_gasto(self, valor):
-        self.gasto_mensual_valor = valor
+        self.gasto_mensual_manual = valor
+
+    def cambiar_modo_gasto(self, modo):
+        # modo: "auto" | "manual"
+        if modo in ("auto", "manual"):
+            self.modo_gasto_mensual = modo
 
     def cambiar_cotizacion(self, valor):
         self.cotizacion_dolar = valor
@@ -321,8 +332,14 @@ class Empresa:
                 totales_por_mes[i] += cuenta.gastos_mes_a_mes[i]
         return totales_por_mes
 
-    def gasto_mensual(self):
+    def gasto_mensual_automatico(self):
+        """Gasto mensual derivado: total de gastos de noviembre del año pasado."""
         return (self.total_gastos_fijos())[10]
+
+    def gasto_mensual(self):
+        if getattr(self, "modo_gasto_mensual", "auto") == "manual":
+            return self.gasto_mensual_manual
+        return self.gasto_mensual_automatico()
 
 
     def total_anio_pasado(self):
@@ -375,6 +392,9 @@ class Empresa:
     def cambiarse_nombre(self, nuevo):
         self.nombre = nuevo
 
+
+
+        pass
 
     def __repr__(self):
         return f"Empresa(id={self.id}, nombre='{self.nombre}', unidades={len(self.unidades)})"

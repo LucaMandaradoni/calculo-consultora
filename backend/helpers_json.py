@@ -23,7 +23,6 @@ path_json = os.path.join(BASE_DIR, "config", "empresas.json")
 def guardar_json(data):
     # Aseguramos que exista la carpeta destino (p. ej. en una instalación nueva en Windows)
     os.makedirs(os.path.dirname(path_json), exist_ok=True)
-    # encoding explícito: el default de Windows puede no ser UTF-8
     with open(path_json, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=4)
 
@@ -46,3 +45,16 @@ class RepoEmpresa:
             "empresas": [e.to_dict() for e in empresas]
         }
         guardar_json(data)
+
+
+    # def filtrar_empresa(self, id_empresa):
+    #     json_entero = leer_json()
+    
+    #     empresas = json_entero["empresas"]
+    #     for e in empresas:
+    #         if e["id"] == id_empresa:
+    #             print("Json: empresa sacada de json NOMBRE: ", e["nombre"])
+    #             return e
+
+    #         raise Exception("JSON: no se pudo hallar empresa con ese id")
+    

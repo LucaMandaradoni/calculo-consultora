@@ -205,3 +205,29 @@ class GestorEmpresas:
     def obtener_venta_proyectada(self, id_empresa, unidad, inflaciones_mes_a_mes, crecimiento):
         empresa = self.buscar_empresa(id_empresa)
         return empresa.calcular_venta_proyectada_mes_por_mes(unidad, inflaciones_mes_a_mes, crecimiento)
+    
+
+
+    # def compartir_una_empresa(self, id_empresa, path_destino):
+    #     # leo el json y parseo mi empresa (busqueda)
+    #     empresa_a_exportar = self.repo.filtrar_empresa(id_empresa)
+
+
+    #     self.crear_archivo_empresa_externa(empresa_a_exportar, path_destino)
+
+
+    #     # a donde quiero exportarlo -> creo archivo llamado "EMPRESA EJEMPLO - EXPORTADO"
+
+    # def crear_archivo_empresa_externa(self, empresa, path_destino):
+    #     nombre_archivo = empresa["nombre"]
+    #     with open(path_destino, "w", encoding="utf-8") as f:
+    #         json.dump(empresa, f, indent=4)
+
+
+
+    # def cargar_empresa_externa(self):
+    #     # selecciono la ruta del archivo navegando carpetas de mi computadora
+    #     # me fijo que el archivo que estoy leyendo tenga la estructura que necesito y atajo el error en caso de haber uno
+    #     # parseo el json externo para poder insertarlo en el mio
+    #     # abro el json, elimino ultimo } y pongo , nueva_empresa
+    #     pass

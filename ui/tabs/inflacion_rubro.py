@@ -1,5 +1,5 @@
-from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex
-from PySide6.QtGui import QFont, QColor, QBrush
+from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex, QSize
+from PySide6.QtGui import QColor, QBrush
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -15,21 +15,12 @@ from PySide6.QtWidgets import (
 )
 
 from ui.widgets.widget_rubro import WidgetRubro
-from ui.helpers.estilos import (
-    COLOR_PRIMARIO,
-    COLOR_BORDE,
-    COLOR_BLANCO,
-    COLOR_TEXTO_SECUNDARIO,
-    COLOR_EXITO,
-)
+from ui.helpers.tema import tema
+from ui.helpers.iconos import icono
+from ui.helpers.estilos import COLOR_PRIMARIO
 
 
 class _ResumenModel(QAbstractTableModel):
-    """
-    Tabla de resumen: una fila por rubro.
-    Columnas: Rubro | Incidencia % | Inflación del Rubro % | Aporte ponderado %
-    """
-
     HEADERS = ["Rubro", "Incidencia", "Inflación del rubro", "Aporte ponderado"]
 
     def __init__(self):
@@ -50,7 +41,6 @@ class _ResumenModel(QAbstractTableModel):
     def data(self, index, role=Qt.DisplayRole):
         if not index.isValid():
             return None
-
         row, col = index.row(), index.column()
         rubro = self.rubros[row]
 
@@ -69,12 +59,9 @@ class _ResumenModel(QAbstractTableModel):
                 return Qt.AlignLeft | Qt.AlignVCenter
             return Qt.AlignCenter
 
-        if role == Qt.ForegroundRole:
-            if col == 3:
-                ap = rubro.aporte_ponderado()
-                if ap > 0:
-                    return QBrush(QColor(COLOR_PRIMARIO))
-
+        if role == Qt.ForegroundRole and col == 3:
+            if rubro.aporte_ponderado() > 0:
+                return QBrush(QColor(tema.c["primario"]))
         return None
 
     def headerData(self, section, orientation, role=Qt.DisplayRole):
@@ -87,40 +74,25 @@ class _ResumenModel(QAbstractTableModel):
 
 
 class PanelResumenInflacion(QFrame):
-    """
-    Panel fijo en la parte superior de la tab que muestra el cálculo
-    ponderado de inflación por rubro y el total resultante.
-    """
+    """Panel fijo (arriba) con el cálculo ponderado y el total resultante."""
 
     def __init__(self):
         super().__init__()
         self.setObjectName("PanelResumen")
-        self.setStyleSheet(f"""
-            #PanelResumen {{
-                background: {COLOR_BLANCO};
-                border: 1px solid {COLOR_BORDE};
-                border-radius: 12px;
-            }}
-        """)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 14, 16, 14)
         layout.setSpacing(10)
 
-        # Título
-        lbl_titulo = QLabel("Resumen — Inflación Total del Rubro")
-        lbl_titulo.setStyleSheet("font-weight: 700; font-size: 14px;")
-        layout.addWidget(lbl_titulo)
+        self.lbl_titulo = QLabel("Resumen — Inflación Total del Rubro")
+        layout.addWidget(self.lbl_titulo)
 
-        lbl_desc = QLabel(
+        self.lbl_desc = QLabel(
             "Aporte ponderado = Incidencia del rubro × Inflación del rubro. "
             "La suma de todos los aportes es la inflación que se usa en la proyección."
         )
-        lbl_desc.setWordWrap(True)
-        lbl_desc.setStyleSheet(
-            f"color: {COLOR_TEXTO_SECUNDARIO}; font-size: 11px;"
-        )
-        layout.addWidget(lbl_desc)
+        self.lbl_desc.setWordWrap(True)
+        layout.addWidget(self.lbl_desc)
 
         self.model = _ResumenModel()
         self.tabla = QTableView()
@@ -130,39 +102,41 @@ class PanelResumenInflacion(QFrame):
         self.tabla.setEditTriggers(QTableView.NoEditTriggers)
         self.tabla.setSelectionMode(QTableView.NoSelection)
         self.tabla.setFixedHeight(140)
-        self.tabla.setStyleSheet("""
-            QTableView {
-                border: none;
-                gridline-color: #f1f5f9;
-                font-size: 13px;
-            }
-            QHeaderView::section {
-                background: #f8fafc;
-                font-weight: 600;
-                font-size: 12px;
-                padding: 6px;
-                border: none;
-                border-bottom: 1px solid #e2e8f0;
-            }
-        """)
         layout.addWidget(self.tabla)
 
-        # Label de resultado total
         fila_total = QHBoxLayout()
         fila_total.addStretch()
-
-        lbl_total_text = QLabel("Inflación total del rubro:")
-        lbl_total_text.setStyleSheet(
-            "font-weight: 600; font-size: 13px;"
-        )
-        fila_total.addWidget(lbl_total_text)
-
+        self.lbl_total_text = QLabel("Inflación total del rubro:")
+        fila_total.addWidget(self.lbl_total_text)
         self.lbl_total_valor = QLabel("— %")
-        self.lbl_total_valor.setStyleSheet(
-            f"font-weight: 700; font-size: 20px; color: {COLOR_PRIMARIO}; padding-left: 8px;"
-        )
         fila_total.addWidget(self.lbl_total_valor)
         layout.addLayout(fila_total)
+
+        tema.cambiado.connect(self._aplicar_tema)
+        self._aplicar_tema()
+
+    def _aplicar_tema(self):
+        c = tema.c
+        self.setStyleSheet(f"""
+            #PanelResumen {{
+                background: {c['superficie']};
+                border: 1px solid {c['borde']};
+                border-radius: 12px;
+            }}
+        """)
+        self.lbl_titulo.setStyleSheet(f"font-weight: 700; font-size: 14px; color: {c['texto']};")
+        self.lbl_desc.setStyleSheet(f"color: {c['texto_sec']}; font-size: 11px;")
+        self.lbl_total_text.setStyleSheet(f"font-weight: 600; font-size: 13px; color: {c['texto']};")
+        self.lbl_total_valor.setStyleSheet(
+            f"font-weight: 700; font-size: 20px; color: {c['primario']}; padding-left: 8px;"
+        )
+        self.tabla.setStyleSheet(f"""
+            QTableView {{ border: none; gridline-color: {c['borde_suave']};
+                font-size: 13px; background: {c['superficie']}; color: {c['texto']}; }}
+            QHeaderView::section {{ background: {c['superficie_alt']}; color: {c['texto_sec']};
+                font-weight: 600; font-size: 12px; padding: 6px; border: none;
+                border-bottom: 1px solid {c['borde']}; }}
+        """)
 
     def refrescar(self, rubros):
         n = len(rubros)
@@ -177,86 +151,89 @@ class TabInflacionRubro(QWidget):
 
     def __init__(self, controller):
         super().__init__()
-
         self.controller = controller
         self.empresa = None
+        self._expandidos = set()   # ids de rubros abiertos (se preserva entre refrescos)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 16, 16, 16)
         layout.setSpacing(14)
 
-        # — Encabezado con título + botón de ayuda
+        # Encabezado
         encabezado = QHBoxLayout()
-        titulo = QLabel("Inflación del Rubro")
-        titulo.setStyleSheet("font-size: 20px; font-weight: 800; color: #1f2937;")
-        encabezado.addWidget(titulo)
-
-        self.btn_ayuda = QPushButton("❓  ¿Qué es esto?")
+        self.titulo = QLabel("Inflación del Rubro")
+        encabezado.addWidget(self.titulo)
+        self.btn_ayuda = QPushButton("  ¿Qué es esto?")
         self.btn_ayuda.setCursor(Qt.PointingHandCursor)
-        self.btn_ayuda.setStyleSheet(f"""
-            QPushButton {{
-                background: #eff6ff;
-                color: {COLOR_PRIMARIO};
-                border: 1px solid #bfdbfe;
-                border-radius: 8px;
-                padding: 8px 14px;
-                font-weight: 600;
-            }}
-            QPushButton:hover {{ background: #dbeafe; }}
-        """)
+        self.btn_ayuda.setIconSize(QSize(16, 16))
         self.btn_ayuda.clicked.connect(self.mostrar_ayuda)
         encabezado.addStretch()
         encabezado.addWidget(self.btn_ayuda)
         layout.addLayout(encabezado)
 
-        # Panel de resumen (arriba, fijo)
+        # Resumen (arriba, fijo)
         self.panel_resumen = PanelResumenInflacion()
         layout.addWidget(self.panel_resumen)
 
-        # Botón crear rubro
-        self.btn_crear_rubro = QPushButton("➕  Crear Rubro")
-        self.btn_crear_rubro.setCursor(Qt.PointingHandCursor)
-        self.btn_crear_rubro.setStyleSheet(f"""
-            QPushButton {{
-                background: #f0fdf4;
-                color: {COLOR_EXITO};
-                border: 1px solid #bbf7d0;
-                border-radius: 8px;
-                padding: 10px 16px;
-                font-weight: 600;
-            }}
-            QPushButton:hover {{ background: #dcfce7; }}
-        """)
-        layout.addWidget(self.btn_crear_rubro)
-
-        # Scroll con los widgets de cada rubro
+        # Lista de rubros colapsables
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
-
         self.contenedor = QWidget()
         self.layout_rubros = QVBoxLayout(self.contenedor)
-        self.layout_rubros.setSpacing(24)
+        self.layout_rubros.setSpacing(10)
         self.layout_rubros.setContentsMargins(0, 0, 0, 0)
         self.scroll_area.setWidget(self.contenedor)
+        layout.addWidget(self.scroll_area, stretch=1)
 
-        layout.addWidget(self.scroll_area)
-
+        # Botón crear rubro (debajo de la lista)
+        self.btn_crear_rubro = QPushButton("  Agregar rubro")
+        self.btn_crear_rubro.setCursor(Qt.PointingHandCursor)
+        self.btn_crear_rubro.setIconSize(QSize(18, 18))
         self.btn_crear_rubro.clicked.connect(self.crear_rubro_ui)
+        layout.addWidget(self.btn_crear_rubro)
+
+        tema.cambiado.connect(self._aplicar_tema)
+        self._aplicar_tema()
+
+    def _aplicar_tema(self):
+        c = tema.c
+        self.titulo.setStyleSheet(f"font-size: 20px; font-weight: 800; color: {c['texto']};")
+        self.btn_ayuda.setIcon(icono("ayuda", c["primario"], 16))
+        self.btn_ayuda.setStyleSheet(f"""
+            QPushButton {{ background: {c['primario_suave']}; color: {c['primario']};
+                border: 1px solid {c['primario']}; border-radius: 8px;
+                padding: 8px 14px; font-weight: 600; }}
+            QPushButton:hover {{ background: {c['primario']}; color: #ffffff; }}
+        """)
+        self.btn_crear_rubro.setIcon(icono("mas", c["exito"], 18))
+        self.btn_crear_rubro.setStyleSheet(f"""
+            QPushButton {{ background: {c['exito_suave']}; color: {c['exito']};
+                border: 1px solid {c['exito']}; border-radius: 10px;
+                padding: 11px 16px; font-weight: 700; font-size: 14px; }}
+            QPushButton:hover {{ background: {c['exito']}; color: #ffffff; }}
+        """)
+
+    def _set_expandido(self, rubro_id, expandido):
+        if expandido:
+            self._expandidos.add(rubro_id)
+        else:
+            self._expandidos.discard(rubro_id)
 
     def refrescar(self, empresa):
         self.empresa = empresa
-
-        # Actualizar panel resumen
         self.panel_resumen.refrescar(empresa.rubros)
 
-        # Limpiar y recrear widgets de rubros
         while self.layout_rubros.count():
             item = self.layout_rubros.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
 
         for rubro in empresa.rubros:
-            widget = WidgetRubro(self.controller, rubro, empresa)
+            widget = WidgetRubro(
+                self.controller, rubro, empresa,
+                expandido=(rubro.id in self._expandidos),
+                on_toggle=self._set_expandido,
+            )
             self.layout_rubros.addWidget(widget)
             widget.refrescar()
 
@@ -285,6 +262,5 @@ class TabInflacionRubro(QWidget):
             "3)  Indicá la «Incidencia del rubro»: cuánto representa ese rubro sobre el costo total.\n\n"
             "La app calcula sola cuánto subió cada cosa y te muestra arriba la "
             "INFLACIÓN TOTAL DEL RUBRO.\n\n"
-            "💡 Tip: podés hacer doble clic en el nombre de un rubro o de un elemento "
-            "para cambiarlo."
+            "💡 Tip: hacé clic en la flecha para desplegar cada rubro y cargar sus datos."
         )

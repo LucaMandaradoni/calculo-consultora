@@ -16,10 +16,9 @@ from ui.tablas.costos import TablaCostosModel
 from ui.widgets.selector_costo import ModoCostoDelegate
 from ui.widgets.tabla_editable import TablaEditable
 from ui.widgets.acciones_tablas import BarraAccionesTabla
-from ui.tablas.input_real import TablaInputRealModel
-from ui.widgets.banner_aviso import BannerAviso
-from ui.helpers.avisos import texto_aviso_datos_reales
 from ui.helpers.tablas import hacer_tabla_proporcional, ajustar_anchos_proporcionales
+from ui.helpers.tema import tema
+from ui.helpers.iconos import icono
 
 
 
@@ -33,24 +32,12 @@ class SeccionTablaMensual(QWidget):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(10)
         
-        # self.label = QLabel(f"<b>{titulo}</b>")
         self.label = QLabel(titulo)
-
-        self.label.setStyleSheet("""
-            font-size: 18px;
-            font-weight: 700;
-            color: #1f2937;
-            margin-bottom: 6px;
-        """)
+        self._tiene_desc = bool(descripcion)
 
         if descripcion:
             self.descripcion = QLabel(descripcion)
             self.descripcion.setWordWrap(True)
-            self.descripcion.setStyleSheet("""
-                color: #666;
-                font-size: 13px;
-                margin-bottom: 4px;
-            """)
             layout.addWidget(self.descripcion)
 
         self.tabla = TablaEditable()
@@ -136,7 +123,19 @@ class SeccionTablaMensual(QWidget):
         if acciones:
             self.acciones = acciones
             layout.addWidget(self.acciones)
-            
+
+        tema.cambiado.connect(self._aplicar_tema)
+        self._aplicar_tema()
+
+    def _aplicar_tema(self):
+        c = tema.c
+        self.label.setStyleSheet(
+            f"font-size: 18px; font-weight: 700; color: {c['texto']}; margin-bottom: 6px;"
+        )
+        if self._tiene_desc:
+            self.descripcion.setStyleSheet(
+                f"color: {c['texto_sec']}; font-size: 13px; margin-bottom: 4px;"
+            )
 
     def refrescar(self, empresa):
         self.model.actualizar_datos(empresa)
@@ -271,117 +270,29 @@ class TabCargaDatos(QWidget):
             mostrar_promedio=True,
         )
 
-        # SUBTAB: CARGA DE DATOS REALES (ventas / costos / gastos del año en curso)
-        self.subtab_datos_reales = self._construir_subtab_datos_reales()
-
         layout_principal.addWidget(self.parametros)
 
-
-        # Cada tabla tiene una pequenia tab propia
+        # Cada tabla tiene una pequeña tab propia. Las tres llevan el año pasado
+        # en el nombre (los datos reales del año en curso viven en «Presupuesto Real»).
         self.tabs_tablas = QTabWidget()
         self.tabs_tablas.setDocumentMode(True)
 
         self.tabs_tablas.addTab(self.seccion_ventas, f"Ventas {_ANO_ANTERIOR}")
-        self.tabs_tablas.addTab(self.seccion_costos, "Costos por unidad")
-        self.tabs_tablas.addTab(self.seccion_gastos, "Gastos estructura")
-        self._idx_datos_reales = self.tabs_tablas.addTab(
-            self.subtab_datos_reales, self._titulo_subtab_reales()
-        )
+        self.tabs_tablas.addTab(self.seccion_costos, f"Costos {_ANO_ANTERIOR}")
+        self.tabs_tablas.addTab(self.seccion_gastos, f"Gastos estructura {_ANO_ANTERIOR}")
 
-        layout_principal.setSpacing(16)
-        layout_principal.setContentsMargins(12, 12, 12, 12)
         layout_principal.addWidget(self.tabs_tablas)
 
-        # bandera para que el MainWindow sepa si hay datos pendientes
+        # bandera consultada por el MainWindow (aviso de datos reales pendientes)
         self.hay_datos_pendientes = False
 
+        self._iconos_subtabs()
+        tema.cambiado.connect(self._iconos_subtabs)
 
-    def _titulo_subtab_reales(self, anio=_ANO_ACTUAL, pendientes=False):
-        prefijo = "⚠️ " if pendientes else "📋 "
-        return f"{prefijo}Datos reales {anio}"
-
-
-    def _construir_subtab_datos_reales(self):
-        """Subtab con las 3 tablas de input para los datos reales del año."""
-        contenedor = QWidget()
-        layout = QVBoxLayout(contenedor)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(14)
-
-        self.banner_reales = BannerAviso()
-        layout.addWidget(self.banner_reales)
-
-        descripcion = (
-            "Cargá los valores reales de cada mes ya finalizado. "
-            "Los meses que todavía no sucedieron quedan en blanco."
-        )
-
-        self.seccion_ventas_reales = SeccionTablaMensual(
-            titulo=f"Ventas reales {_ANO_ACTUAL}",
-            descripcion=descripcion,
-            model=TablaInputRealModel(
-                get_items_fn=lambda emp: emp.unidades,
-                get_nombre_fn=lambda uni: uni.nombre,
-                get_valores_fn=lambda uni: uni.ventas_reales,
-                set_valor_fn=lambda emp, item, mes, val:
-                    self.controller.actualizar_valor_generico(
-                        emp, item, "ventas_reales", mes, val
-                    ),
-                nombre_columna_0="Unidad",
-            ),
-        )
-
-        self.seccion_costos_reales = SeccionTablaMensual(
-            titulo=f"Costos reales {_ANO_ACTUAL}",
-            descripcion=(
-                descripcion + " Podés cargarlos mes a mes o elegir el modo "
-                "«% sobre ventas» para que se calculen como un porcentaje de las "
-                "ventas reales."
-            ),
-            model=TablaCostosModel(
-                get_items_fn=lambda emp: emp.unidades,
-                get_nombre_fn=lambda uni: uni.nombre,
-                get_valores_fn=lambda uni: uni.obtener_costos_reales(),
-                set_valor_fn=lambda emp, item, mes, val:
-                    self.controller.actualizar_valor_generico(
-                        emp, item, "costos_reales", mes, val
-                    ),
-                set_modo_fn=lambda emp, uni, modo:
-                    self.controller.actualizar_modo_costos_reales(emp, uni, modo),
-                set_porcentaje_fn=lambda emp, uni, pct:
-                    self.controller.actualizar_porcentaje_costos_reales(emp, uni, pct),
-                get_modo_fn=lambda uni: uni.modo_costos_reales,
-                get_porcentaje_fn=lambda uni: uni.porcentaje_costos_reales,
-                nombre_columna_0="Unidad",
-                estilo="input",
-            ),
-        )
-
-        self.seccion_gastos_reales = SeccionTablaMensual(
-            titulo=f"Gastos reales {_ANO_ACTUAL}",
-            descripcion=descripcion,
-            model=TablaInputRealModel(
-                get_items_fn=lambda emp: emp.cuentas_contables,
-                get_nombre_fn=lambda cta: cta.nombre,
-                get_valores_fn=lambda cta: cta.gastos_reales,
-                set_valor_fn=lambda emp, item, mes, val:
-                    self.controller.actualizar_valor_generico(
-                        emp, item, "gastos_reales", mes, val
-                    ),
-                nombre_columna_0="Cuenta Contable",
-            ),
-        )
-
-        layout.addWidget(self.seccion_ventas_reales)
-        layout.addWidget(self.seccion_costos_reales)
-        layout.addWidget(self.seccion_gastos_reales)
-
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QScrollArea.NoFrame)
-        scroll.setWidget(contenedor)
-        return scroll
-
+    def _iconos_subtabs(self):
+        c = tema.c
+        for idx, nombre in ((0, "barras"), (1, "billetera"), (2, "documento")):
+            self.tabs_tablas.setTabIcon(idx, icono(nombre, c["texto_sec"], 16))
 
     def crear_seccion_mensual(
         self,
@@ -430,39 +341,28 @@ class TabCargaDatos(QWidget):
         self.seccion_costos.refrescar(empresa)
         self.seccion_gastos.refrescar(empresa)
 
-        self.seccion_ventas_reales.refrescar(empresa)
-        self.seccion_costos_reales.refrescar(empresa)
-        self.seccion_gastos_reales.refrescar(empresa)
-
         self.actualizar_avisos(empresa)
 
     def _actualizar_etiquetas_anio(self, empresa):
         """Sincroniza los títulos con el año base de la empresa (no con el reloj)."""
         if empresa is None:
             return
-        anio = empresa.anio_base
-        anterior = anio - 1
+        anterior = empresa.anio_base - 1
 
         self.tabs_tablas.setTabText(0, f"Ventas {anterior}")
+        self.tabs_tablas.setTabText(1, f"Costos {anterior}")
+        self.tabs_tablas.setTabText(2, f"Gastos estructura {anterior}")
         self.seccion_ventas.label.setText(f"Ventas del Año Pasado ({anterior})")
-        self.seccion_ventas_reales.label.setText(f"Ventas reales {anio}")
-        self.seccion_costos_reales.label.setText(f"Costos reales {anio}")
-        self.seccion_gastos_reales.label.setText(f"Gastos reales {anio}")
-
+        self.seccion_costos.label.setText(f"Costos Operativos ({anterior})")
+        self.seccion_gastos.label.setText(f"Gastos de la Estructura ({anterior})")
 
     def actualizar_avisos(self, empresa):
-        """Recalcula los meses pendientes y refresca banner + badge del subtab."""
+        """Deja registrado si hay meses reales pendientes (el aviso se muestra en
+        la nav y en la tab «Presupuesto Real», donde ahora viven esos datos)."""
         if empresa is None:
             return
-        pendientes = self.controller.meses_pendientes_datos_reales(empresa)
-        self.hay_datos_pendientes = bool(pendientes)
-
-        self.banner_reales.actualizar(
-            texto_aviso_datos_reales(pendientes, empresa.anio_base)
-        )
-        self.tabs_tablas.setTabText(
-            self._idx_datos_reales,
-            self._titulo_subtab_reales(empresa.anio_base, self.hay_datos_pendientes)
+        self.hay_datos_pendientes = bool(
+            self.controller.meses_pendientes_datos_reales(empresa)
         )
 
 

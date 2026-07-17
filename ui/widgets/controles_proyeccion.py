@@ -15,12 +15,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
 )
 
-from ui.helpers.estilos import (
-    COLOR_PRIMARIO,
-    COLOR_TEXTO_SECUNDARIO,
-    COLOR_BORDE,
-    COLOR_BLANCO,
-)
+from ui.helpers.tema import tema
 
 _ANO_ACTUAL = datetime.date.today().year
 _ANO_ANTERIOR = _ANO_ACTUAL - 1
@@ -82,7 +77,7 @@ class TablaInflacionMensualModel(QAbstractTableModel):
             return Qt.AlignCenter
 
         if role == Qt.ForegroundRole and valor:
-            return QBrush(QColor(COLOR_PRIMARIO))
+            return QBrush(QColor(tema.c["primario"]))
 
         return None
 
@@ -134,13 +129,6 @@ class SeccionControlesProyeccion(QFrame):
         self.empresa = None
 
         self.setObjectName("PanelControles")
-        self.setStyleSheet(f"""
-            #PanelControles {{
-                background: {COLOR_BLANCO};
-                border: 1px solid {COLOR_BORDE};
-                border-radius: 12px;
-            }}
-        """)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 12, 16, 12)
@@ -150,8 +138,7 @@ class SeccionControlesProyeccion(QFrame):
         fila_rubro = QHBoxLayout()
         fila_rubro.setSpacing(10)
 
-        lbl_rubro = QLabel("Inflación del rubro:")
-        lbl_rubro.setStyleSheet("font-weight: 600;")
+        self.lbl_rubro = QLabel("Inflación del rubro:")
 
         self.combo_modo = QComboBox()
         self.combo_modo.addItem("Calcular desde la pestaña «Inflación del Rubro»", "calculada")
@@ -165,11 +152,8 @@ class SeccionControlesProyeccion(QFrame):
         self.spin_manual.setFixedWidth(120)
 
         self.lbl_calculada = QLabel("0.00 %")
-        self.lbl_calculada.setStyleSheet(
-            f"color: {COLOR_PRIMARIO}; font-weight: 700; font-size: 15px;"
-        )
 
-        fila_rubro.addWidget(lbl_rubro)
+        fila_rubro.addWidget(self.lbl_rubro)
         fila_rubro.addWidget(self.combo_modo)
         fila_rubro.addWidget(self.spin_manual)
         fila_rubro.addWidget(self.lbl_calculada)
@@ -183,9 +167,6 @@ class SeccionControlesProyeccion(QFrame):
             f"(diciembre del año anterior arranca la proyección de enero)"
         )
         self.lbl_infl.setWordWrap(True)
-        self.lbl_infl.setStyleSheet(
-            f"color: {COLOR_TEXTO_SECUNDARIO}; font-size: 12px; font-weight: 600;"
-        )
         layout.addWidget(self.lbl_infl)
 
         self.model_infl = TablaInflacionMensualModel(controller)
@@ -210,6 +191,22 @@ class SeccionControlesProyeccion(QFrame):
         self.combo_modo.currentIndexChanged.connect(self._cambio_modo)
         self.spin_manual.editingFinished.connect(self._cambio_manual)
         self.model_infl.dataChanged.connect(self._notificar_cambio)
+
+        tema.cambiado.connect(self._aplicar_tema)
+        self._aplicar_tema()
+
+    def _aplicar_tema(self):
+        c = tema.c
+        self.setStyleSheet(f"""
+            #PanelControles {{
+                background: {c['superficie']};
+                border: 1px solid {c['borde']};
+                border-radius: 12px;
+            }}
+        """)
+        self.lbl_rubro.setStyleSheet(f"font-weight: 600; color: {c['texto']};")
+        self.lbl_calculada.setStyleSheet(f"color: {c['primario']}; font-weight: 700; font-size: 15px;")
+        self.lbl_infl.setStyleSheet(f"color: {c['texto_sec']}; font-size: 12px; font-weight: 600;")
 
     def refrescar(self, empresa):
         self.empresa = empresa

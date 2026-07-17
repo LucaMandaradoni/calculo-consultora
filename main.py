@@ -14,12 +14,21 @@ from backend.gestorEmpresa import GestorEmpresas
 from backend.helpers_json import RepoEmpresa
 from controladores.empresa_control import EmpresaController
 from ui.main_window import MainWindow
+from ui.helpers.tema import tema
+from ui.helpers.estilos import estilos_globales
 
 from PySide6.QtWidgets import QApplication
 
 
 def main():
     app = QApplication(sys.argv)
+
+    # Hoja de estilo global reactiva: se re-aplica cada vez que cambia el tema.
+    def aplicar_estilos_globales():
+        app.setStyleSheet(estilos_globales())
+
+    aplicar_estilos_globales()
+    tema.cambiado.connect(aplicar_estilos_globales)
 
     repo = RepoEmpresa()
     gestor = GestorEmpresas(repo)
