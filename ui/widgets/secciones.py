@@ -207,6 +207,7 @@ class SeccionParametrosEmpresa(QFrame):
                 background: {c['superficie']};
                 color: {c['primario']};
                 font-weight: 700;
+                padding: 0;
             }}
             QPushButton:hover {{ background: {c['primario_suave']}; }}
         """

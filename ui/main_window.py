@@ -433,7 +433,7 @@ class MainWindow(QMainWindow):
         self.selector_empresa.setStyleSheet(self._estilo_selector_sidebar())
         self.boton_renombrar_empresa.setStyleSheet(f"""
             QPushButton {{ background: {c['side_bg_alt']}; border: 1px solid {c['side_borde']};
-                border-radius: 11px; font-size: 15px; }}
+                border-radius: 11px; font-size: 15px; padding: 0; }}
             QPushButton:hover {{ background: {c['side_hover']}; border-color: {c['side_activo']}; }}
         """)
 

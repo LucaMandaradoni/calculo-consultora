@@ -143,7 +143,8 @@ class WidgetRubro(QFrame):
             }}
         """)
         self.btn_toggle.setStyleSheet(
-            f"QPushButton {{ border: none; background: transparent; border-radius: 8px; font-size: 13px; }}"
+            f"QPushButton {{ border: none; background: transparent; border-radius: 8px; "
+            f"font-size: 13px; padding: 0; }}"
             f"QPushButton:hover {{ background: {c['hover']}; }}"
         )
         self._actualizar_chevron()
@@ -163,7 +164,7 @@ class WidgetRubro(QFrame):
         self.lbl_incidencia.setStyleSheet(f"font-size: 13px; color: {c['texto_sec']};")
         self.btn_borrar_rubro.setStyleSheet(f"""
             QPushButton {{ border: 1px solid {c['borde']}; border-radius: 8px;
-                background: {c['superficie']}; font-size: 14px; }}
+                background: {c['superficie']}; font-size: 14px; padding: 0; }}
             QPushButton:hover {{ background: {c['peligro_suave']}; border-color: {c['peligro']}; }}
         """)
         self.spin_incidencia.setStyleSheet(f"""
