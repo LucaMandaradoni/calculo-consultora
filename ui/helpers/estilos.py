@@ -11,7 +11,14 @@ Estilos centralizados y reactivos al tema.
   los usan como color de acento de TEXTO (legibles sobre claro y oscuro).
 """
 
+import os
+
 from ui.helpers.tema import tema
+
+# Flechita para el indicador de despliegue de los combos (ruta con / para Qt).
+_CHEVRON = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "chevron_down.svg"
+).replace("\\", "/")
 
 # --- Compatibilidad: acentos de texto usados dentro de modelos de tabla ---
 COLOR_PRIMARIO = "#6d5df6"
@@ -173,7 +180,11 @@ def estilos_globales():
         border-radius: 9px;
         padding: 7px 10px;
     }}
-    QComboBox::drop-down {{ border: none; width: 22px; }}
+    QComboBox::drop-down {{
+        subcontrol-origin: padding; subcontrol-position: center right;
+        border: none; width: 24px;
+    }}
+    QComboBox::down-arrow {{ image: url("{_CHEVRON}"); width: 12px; height: 12px; }}
     QComboBox QAbstractItemView {{
         background: {c['superficie']};
         color: {c['texto']};

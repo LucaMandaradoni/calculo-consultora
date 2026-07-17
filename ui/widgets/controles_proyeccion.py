@@ -83,7 +83,7 @@ class TablaInflacionMensualModel(QAbstractTableModel):
 
     def _headers(self):
         """Encabezados [Dic {anterior}, Ene..Nov, Dic {anio}] según el año base."""
-        anio = getattr(self.empresa, "anio_base", _ANO_ACTUAL) if self.empresa else _ANO_ACTUAL
+        anio = datetime.date.today().year   # año en curso (real, del SO)
         return [f"Dic {anio - 1}"] + _MESES_CORTOS + [f"Dic {anio}"]
 
     def headerData(self, section, orientation, role):
@@ -226,7 +226,7 @@ class SeccionControlesProyeccion(QFrame):
         self.spin_manual.blockSignals(False)
 
         self.lbl_infl.setText(
-            f"Inflación mensual  —  {empresa.anio_base - 1} / {empresa.anio_base}   "
+            f"Inflación mensual  —  {datetime.date.today().year - 1} / {datetime.date.today().year}   "
             f"(diciembre del año anterior arranca la proyección de enero)"
         )
 

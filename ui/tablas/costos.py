@@ -5,6 +5,7 @@ from PySide6.QtGui import QColor, QBrush, QFont
 
 from ui.tablas.mensual import TablaMensualModel
 from ui.helpers.formato import formatear_monto
+from ui.helpers.tema import tema
 from helpers.helper import*
 
 
@@ -172,9 +173,9 @@ class TablaCostosModel(TablaMensualModel):
         if role == Qt.TextAlignmentRole:
             return Qt.AlignRight | Qt.AlignVCenter
         if not es_porcentaje and role == Qt.BackgroundRole:
-            return QBrush(QColor("#e9ecef"))
+            return QBrush(QColor(tema.c["superficie_alt"]))
         if not es_porcentaje and role == Qt.ForegroundRole:
-            return QBrush(QColor("#868e96"))
+            return QBrush(QColor(tema.c["texto_ter"]))
         return None
 
     def _data_mes(self, item, mes, role):
@@ -190,9 +191,9 @@ class TablaCostosModel(TablaMensualModel):
             if role == Qt.DisplayRole:
                 return formatear_monto(self._valor_celda(item, mes))
             if role == Qt.BackgroundRole:
-                return QBrush(QColor("#e9ecef"))
+                return QBrush(QColor(tema.c["superficie_alt"]))
             if role == Qt.ForegroundRole:
-                return QBrush(QColor("#868e96"))
+                return QBrush(QColor(tema.c["texto_ter"]))
             return None
 
         # MODO MANUAL
@@ -204,7 +205,7 @@ class TablaCostosModel(TablaMensualModel):
             if role == Qt.EditRole:
                 return v_real
             if role == Qt.ForegroundRole:
-                return QBrush(QColor("#94a3b8")) if es_fallback else QBrush(QColor("#dc2626"))
+                return QBrush(QColor(tema.c["texto_ter"])) if es_fallback else QBrush(QColor(tema.c["peligro"]))
             if role == Qt.FontRole:
                 f = QFont()
                 f.setBold(not es_fallback)
@@ -219,13 +220,13 @@ class TablaCostosModel(TablaMensualModel):
             if role == Qt.EditRole:
                 return v_real if cargado else 0.0
             if role == Qt.ForegroundRole and cargado:
-                return QBrush(QColor("#dc2626"))
+                return QBrush(QColor(tema.c["peligro"]))
             if role == Qt.FontRole and cargado:
                 f = QFont()
                 f.setBold(True)
                 return f
             if role == Qt.BackgroundRole and es_futuro and not cargado:
-                return QBrush(QColor("#f8fafc"))
+                return QBrush(QColor(tema.c["superficie_alt"]))
             return None
 
         # estilo "plano"
@@ -241,7 +242,7 @@ class TablaCostosModel(TablaMensualModel):
             f.setBold(True)
             return f
         if role == Qt.BackgroundRole:
-            return QBrush(QColor("#e9ecef"))
+            return QBrush(QColor(tema.c["superficie_alt"]))
         if role == Qt.TextAlignmentRole:
             return Qt.AlignRight | Qt.AlignVCenter
 

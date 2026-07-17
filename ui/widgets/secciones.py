@@ -7,9 +7,10 @@ from PySide6.QtWidgets import (
 )
 
 from ui.helpers.tema import tema
-from ui.helpers.iconos import icono, pixmap
 
-_ANO_ANTERIOR = datetime.date.today().year - 1
+
+def _anio_actual():
+    return datetime.date.today().year
 
 MAX_VALOR = 99999999999999.0
 
@@ -31,7 +32,7 @@ class SeccionParametrosEmpresa(QFrame):
         # Título con icono de engranaje
         fila_titulo = QHBoxLayout()
         fila_titulo.setSpacing(9)
-        self.lbl_icono_titulo = QLabel()
+        self.lbl_icono_titulo = QLabel("⚙️")
         self.titulo = QLabel("Parámetros de la empresa")
         fila_titulo.addWidget(self.lbl_icono_titulo)
         fila_titulo.addWidget(self.titulo)
@@ -177,7 +178,7 @@ class SeccionParametrosEmpresa(QFrame):
                 border-radius: 14px;
             }}
         """)
-        self.lbl_icono_titulo.setPixmap(pixmap("engranaje", c["primario"], 19))
+        self.lbl_icono_titulo.setStyleSheet("font-size: 16px; background: transparent;")
         self.titulo.setStyleSheet(f"font-size: 15px; font-weight: 700; color: {c['texto']};")
 
         for lbl in (self.lbl_ganancia, self.lbl_markup, self.lbl_dolar, self.lbl_gasto):
@@ -309,7 +310,7 @@ class SeccionParametrosEmpresa(QFrame):
             self.controller.actualizar_gasto_mensual_manual(self.empresa, valor)
 
     def _actualizar_hint_gasto(self):
-        anterior = (self.empresa.anio_base - 1) if self.empresa else _ANO_ANTERIOR
+        anterior = _anio_actual() - 1
         modo = getattr(self.empresa, "modo_gasto_mensual", "auto") if self.empresa else "auto"
         if modo == "manual":
             texto = "✎ Modo manual: escribí el gasto mensual que quieras usar en la proyección."
@@ -341,7 +342,7 @@ class SeccionParametrosEmpresa(QFrame):
         )
 
     def mostrar_info_gasto_mensual(self):
-        anterior = self.empresa.anio_base - 1 if self.empresa else _ANO_ANTERIOR
+        anterior = _anio_actual() - 1
         QMessageBox.information(
             self, "Gasto mensual",
             "Podés elegir cómo se define:\n\n"

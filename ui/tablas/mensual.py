@@ -1,6 +1,7 @@
 from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex
 from PySide6.QtGui import QFont, QColor, QBrush
 from ui.helpers.estilos import *
+from ui.helpers.tema import tema
 from ui.helpers.formato import formatear_monto
 from helpers.helper import*
 
@@ -66,7 +67,7 @@ class TablaMensualModel(QAbstractTableModel):
             return Qt.AlignRight | Qt.AlignVCenter
 
         if es_total and role == Qt.BackgroundRole:
-            return QBrush(QColor("#e9ecef"))
+            return QBrush(QColor(tema.c["superficie_alt"]))
         if es_total and role == Qt.FontRole:
             font = QFont()
             font.setBold(True)
@@ -138,14 +139,10 @@ class TablaMensualModel(QAbstractTableModel):
                 return font
 
             if role == Qt.BackgroundRole:
-                return QBrush(QColor("#e9ecef"))  
+                return QBrush(QColor(tema.c["superficie_alt"]))
 
-
-            if role == Qt.BackgroundRole and self.es_fila_total(index.row()):
-                return QBrush(QColor("#f8fafc")) # Un gris muy tenue para el total
-            
             if role == Qt.ForegroundRole and self.es_fila_total(index.row()):
-                return QBrush(QColor(COLOR_PRIMARIO)) # Texto del total en azul
+                return QBrush(QColor(tema.c["primario"]))  # Texto del total en el color primario
 
             if role == Qt.FontRole and self.es_fila_total(index.row()):
                 font = QFont()

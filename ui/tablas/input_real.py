@@ -5,6 +5,7 @@ from PySide6.QtGui import QColor, QBrush, QFont
 
 from ui.tablas.mensual import TablaMensualModel
 from ui.helpers.formato import formatear_monto
+from ui.helpers.tema import tema
 
 
 class TablaInputRealModel(TablaMensualModel):
@@ -60,7 +61,7 @@ class TablaInputRealModel(TablaMensualModel):
 
             if role == Qt.ForegroundRole:
                 if cargado:
-                    return QBrush(QColor("#dc2626"))   # rojo: dato real cargado
+                    return QBrush(QColor(tema.c["peligro"]))   # rojo: dato real cargado
 
             if role == Qt.FontRole:
                 if cargado:
@@ -70,7 +71,7 @@ class TablaInputRealModel(TablaMensualModel):
 
             if role == Qt.BackgroundRole:
                 if es_futuro and not cargado:
-                    return QBrush(QColor("#f8fafc"))   # gris muy tenue: mes futuro
+                    return QBrush(QColor(tema.c["superficie_alt"]))   # tenue: mes futuro
 
             if role == Qt.TextAlignmentRole:
                 return Qt.AlignRight | Qt.AlignVCenter

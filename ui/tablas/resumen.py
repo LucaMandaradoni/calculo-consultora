@@ -1,7 +1,7 @@
 from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex
 from PySide6.QtGui import QColor, QBrush, QFont
 
-from ui.helpers.estilos import COLOR_PRIMARIO, COLOR_EXITO, COLOR_PELIGRO
+from ui.helpers.tema import tema
 from ui.helpers.formato import formatear_monto
 from helpers.helper import*
 
@@ -100,19 +100,19 @@ class TablaResumenModel(QAbstractTableModel):
             return font
 
         if role == Qt.BackgroundRole and es_resultado:
-            return QBrush(QColor("#f1f5f9"))
+            return QBrush(QColor(tema.c["superficie_alt"]))
 
         if role == Qt.ForegroundRole:
             if clave == "bruto":
-                return QBrush(QColor(COLOR_PRIMARIO))
+                return QBrush(QColor(tema.c["primario"]))
             if clave == "neta":
                 # verde si el mes/total da positivo, rojo si da negativo
                 valor = sum(valores) if col == self.COL_TOTAL else (
                     valores[col - 1] if col >= 1 else 0
                 )
                 if col == self.COL_CONCEPTO:
-                    return QBrush(QColor(COLOR_PRIMARIO))
-                return QBrush(QColor(COLOR_EXITO if valor >= 0 else COLOR_PELIGRO))
+                    return QBrush(QColor(tema.c["primario"]))
+                return QBrush(QColor(tema.c["exito"] if valor >= 0 else tema.c["peligro"]))
 
         return None
 

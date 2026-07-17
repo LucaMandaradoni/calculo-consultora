@@ -3,6 +3,7 @@ from PySide6.QtGui import QColor, QBrush, QFont
 
 from ui.tablas.mensual import TablaMensualModel
 from ui.helpers.formato import formatear_monto
+from ui.helpers.tema import tema
 
 
 class TablaProyeccionModel(TablaMensualModel):
@@ -114,7 +115,7 @@ class TablaProyeccionModel(TablaMensualModel):
                 font.setBold(True)
                 return font
             if role == Qt.BackgroundRole:
-                return QBrush(QColor("#e9ecef"))
+                return QBrush(QColor(tema.c["superficie_alt"]))
             return None
 
         item = self.items[row]

@@ -141,7 +141,7 @@ class TabPresupuestoEconomicoReal(QWidget):
     def _actualizar_etiquetas_anio(self, empresa):
         if empresa is None:
             return
-        anio = empresa.anio_base
+        anio = datetime.date.today().year   # año en curso (real, del SO)
 
         self.tabs.setTabText(0, f"Ventas {anio}")
         self.tabs.setTabText(1, f"Costos {anio}")
@@ -157,4 +157,4 @@ class TabPresupuestoEconomicoReal(QWidget):
 
     def actualizar_avisos(self, empresa):
         pendientes = self.controller.meses_pendientes_datos_reales(empresa)
-        self.banner.actualizar(texto_aviso_datos_reales(pendientes, empresa.anio_base))
+        self.banner.actualizar(texto_aviso_datos_reales(pendientes, datetime.date.today().year))

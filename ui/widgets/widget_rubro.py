@@ -12,10 +12,9 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QMessageBox,
 )
-from PySide6.QtCore import Qt, QSize
+from PySide6.QtCore import Qt
 from ui.tablas.inflacion import TablaElementosRubroModel
 from ui.helpers.tema import tema
-from ui.helpers.iconos import icono, pixmap
 
 
 class WidgetRubro(QFrame):
@@ -46,7 +45,6 @@ class WidgetRubro(QFrame):
         self.btn_toggle = QPushButton()
         self.btn_toggle.setCursor(Qt.PointingHandCursor)
         self.btn_toggle.setFixedSize(28, 28)
-        self.btn_toggle.setIconSize(QSize(18, 18))
         self.btn_toggle.clicked.connect(self._alternar)
 
         self.edit_nombre = QLineEdit(rubro.nombre)
@@ -94,8 +92,8 @@ class WidgetRubro(QFrame):
         body.addWidget(self.tabla)
 
         botones = QHBoxLayout()
-        self.btn_agregar = QPushButton("  Elemento")
-        self.btn_eliminar = QPushButton("  Elemento")
+        self.btn_agregar = QPushButton("➕  Elemento")
+        self.btn_eliminar = QPushButton("🗑️  Elemento")
         self.btn_agregar.setCursor(Qt.PointingHandCursor)
         self.btn_eliminar.setCursor(Qt.PointingHandCursor)
         botones.addWidget(self.btn_agregar)
@@ -122,9 +120,7 @@ class WidgetRubro(QFrame):
             self._on_toggle(self.rubro.id, self._expandido)
 
     def _actualizar_chevron(self):
-        c = tema.c
-        nombre = "chevron-abajo" if self._expandido else "chevron-derecha"
-        self.btn_toggle.setIcon(icono(nombre, c["texto_sec"], 18))
+        self.btn_toggle.setText("🔽" if self._expandido else "▶️")
 
     # ---- tema ----
 
@@ -138,7 +134,7 @@ class WidgetRubro(QFrame):
             }}
         """)
         self.btn_toggle.setStyleSheet(
-            f"QPushButton {{ border: none; background: transparent; border-radius: 8px; }}"
+            f"QPushButton {{ border: none; background: transparent; border-radius: 8px; font-size: 13px; }}"
             f"QPushButton:hover {{ background: {c['hover']}; }}"
         )
         self._actualizar_chevron()
@@ -181,8 +177,6 @@ class WidgetRubro(QFrame):
                 border: 1px solid {c['peligro']}; border-radius: 8px; padding: 7px 12px; font-weight: 600; }}
             QPushButton:hover {{ background: {c['peligro']}; color: #ffffff; }}
         """)
-        self.btn_agregar.setIcon(icono("mas", c["exito"], 15))
-        self.btn_eliminar.setIcon(icono("menos", c["peligro"], 15))
 
     # ---- datos ----
 

@@ -18,7 +18,11 @@ from ui.widgets.tabla_editable import TablaEditable
 from ui.widgets.acciones_tablas import BarraAccionesTabla
 from ui.helpers.tablas import hacer_tabla_proporcional, ajustar_anchos_proporcionales
 from ui.helpers.tema import tema
-from ui.helpers.iconos import icono
+
+
+def _anio_pasado():
+    """Año pasado según el reloj del SO (los datos de Carga son del año pasado)."""
+    return datetime.date.today().year - 1
 
 
 
@@ -277,22 +281,15 @@ class TabCargaDatos(QWidget):
         self.tabs_tablas = QTabWidget()
         self.tabs_tablas.setDocumentMode(True)
 
-        self.tabs_tablas.addTab(self.seccion_ventas, f"Ventas {_ANO_ANTERIOR}")
-        self.tabs_tablas.addTab(self.seccion_costos, f"Costos {_ANO_ANTERIOR}")
-        self.tabs_tablas.addTab(self.seccion_gastos, f"Gastos estructura {_ANO_ANTERIOR}")
+        ant = _anio_pasado()
+        self.tabs_tablas.addTab(self.seccion_ventas, f"📊  Ventas {ant}")
+        self.tabs_tablas.addTab(self.seccion_costos, f"💵  Costos {ant}")
+        self.tabs_tablas.addTab(self.seccion_gastos, f"🏢  Gastos estructura {ant}")
 
         layout_principal.addWidget(self.tabs_tablas)
 
         # bandera consultada por el MainWindow (aviso de datos reales pendientes)
         self.hay_datos_pendientes = False
-
-        self._iconos_subtabs()
-        tema.cambiado.connect(self._iconos_subtabs)
-
-    def _iconos_subtabs(self):
-        c = tema.c
-        for idx, nombre in ((0, "barras"), (1, "billetera"), (2, "documento")):
-            self.tabs_tablas.setTabIcon(idx, icono(nombre, c["texto_sec"], 16))
 
     def crear_seccion_mensual(
         self,
@@ -344,14 +341,12 @@ class TabCargaDatos(QWidget):
         self.actualizar_avisos(empresa)
 
     def _actualizar_etiquetas_anio(self, empresa):
-        """Sincroniza los títulos con el año base de la empresa (no con el reloj)."""
-        if empresa is None:
-            return
-        anterior = empresa.anio_base - 1
+        """Sincroniza los títulos con el AÑO PASADO real (reloj del SO)."""
+        anterior = _anio_pasado()
 
-        self.tabs_tablas.setTabText(0, f"Ventas {anterior}")
-        self.tabs_tablas.setTabText(1, f"Costos {anterior}")
-        self.tabs_tablas.setTabText(2, f"Gastos estructura {anterior}")
+        self.tabs_tablas.setTabText(0, f"📊  Ventas {anterior}")
+        self.tabs_tablas.setTabText(1, f"💵  Costos {anterior}")
+        self.tabs_tablas.setTabText(2, f"🏢  Gastos estructura {anterior}")
         self.seccion_ventas.label.setText(f"Ventas del Año Pasado ({anterior})")
         self.seccion_costos.label.setText(f"Costos Operativos ({anterior})")
         self.seccion_gastos.label.setText(f"Gastos de la Estructura ({anterior})")

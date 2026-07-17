@@ -16,8 +16,6 @@ from PySide6.QtWidgets import (
 
 from ui.widgets.widget_rubro import WidgetRubro
 from ui.helpers.tema import tema
-from ui.helpers.iconos import icono
-from ui.helpers.estilos import COLOR_PRIMARIO
 
 
 class _ResumenModel(QAbstractTableModel):
@@ -163,9 +161,8 @@ class TabInflacionRubro(QWidget):
         encabezado = QHBoxLayout()
         self.titulo = QLabel("Inflación del Rubro")
         encabezado.addWidget(self.titulo)
-        self.btn_ayuda = QPushButton("  ¿Qué es esto?")
+        self.btn_ayuda = QPushButton("❓  ¿Qué es esto?")
         self.btn_ayuda.setCursor(Qt.PointingHandCursor)
-        self.btn_ayuda.setIconSize(QSize(16, 16))
         self.btn_ayuda.clicked.connect(self.mostrar_ayuda)
         encabezado.addStretch()
         encabezado.addWidget(self.btn_ayuda)
@@ -178,7 +175,11 @@ class TabInflacionRubro(QWidget):
         # Lista de rubros colapsables
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setFrameShape(QScrollArea.NoFrame)
+        self.scroll_area.viewport().setAutoFillBackground(False)
         self.contenedor = QWidget()
+        self.contenedor.setObjectName("ContRubros")
+        self.contenedor.setAutoFillBackground(False)
         self.layout_rubros = QVBoxLayout(self.contenedor)
         self.layout_rubros.setSpacing(10)
         self.layout_rubros.setContentsMargins(0, 0, 0, 0)
@@ -186,9 +187,8 @@ class TabInflacionRubro(QWidget):
         layout.addWidget(self.scroll_area, stretch=1)
 
         # Botón crear rubro (debajo de la lista)
-        self.btn_crear_rubro = QPushButton("  Agregar rubro")
+        self.btn_crear_rubro = QPushButton("➕  Agregar rubro")
         self.btn_crear_rubro.setCursor(Qt.PointingHandCursor)
-        self.btn_crear_rubro.setIconSize(QSize(18, 18))
         self.btn_crear_rubro.clicked.connect(self.crear_rubro_ui)
         layout.addWidget(self.btn_crear_rubro)
 
@@ -197,15 +197,18 @@ class TabInflacionRubro(QWidget):
 
     def _aplicar_tema(self):
         c = tema.c
+        self.scroll_area.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }"
+        )
+        self.scroll_area.viewport().setStyleSheet("background: transparent;")
+        self.contenedor.setStyleSheet("#ContRubros { background: transparent; }")
         self.titulo.setStyleSheet(f"font-size: 20px; font-weight: 800; color: {c['texto']};")
-        self.btn_ayuda.setIcon(icono("ayuda", c["primario"], 16))
         self.btn_ayuda.setStyleSheet(f"""
             QPushButton {{ background: {c['primario_suave']}; color: {c['primario']};
                 border: 1px solid {c['primario']}; border-radius: 8px;
                 padding: 8px 14px; font-weight: 600; }}
             QPushButton:hover {{ background: {c['primario']}; color: #ffffff; }}
         """)
-        self.btn_crear_rubro.setIcon(icono("mas", c["exito"], 18))
         self.btn_crear_rubro.setStyleSheet(f"""
             QPushButton {{ background: {c['exito_suave']}; color: {c['exito']};
                 border: 1px solid {c['exito']}; border-radius: 10px;

@@ -125,7 +125,7 @@ class TabProyeccion(QWidget):
     def _actualizar_etiquetas_anio(self, empresa):
         if empresa is None:
             return
-        anio = empresa.anio_base
+        anio = datetime.date.today().year   # año en curso (real, del SO)
         anterior = anio - 1
 
         self.tabs.setTabText(0, f"Ventas {anio}")
