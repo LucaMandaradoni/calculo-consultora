@@ -7,7 +7,7 @@ from ui.tablas.real_vs_proyectado import TablaRealVsProyeccionModel
 from ui.tablas.costos import TablaCostosModel
 from ui.widgets.seccion_resumen import SeccionResumen
 from ui.widgets.banner_aviso import BannerAviso
-from ui.helpers.avisos import texto_aviso_datos_reales
+from ui.helpers.avisos import texto_aviso_datos_reales_detallado
 
 _ANO_ACTUAL = datetime.date.today().year
 
@@ -156,5 +156,7 @@ class TabPresupuestoEconomicoReal(QWidget):
             seccion.descripcion.setText(descripcion)
 
     def actualizar_avisos(self, empresa):
-        pendientes = self.controller.meses_pendientes_datos_reales(empresa)
-        self.banner.actualizar(texto_aviso_datos_reales(pendientes, datetime.date.today().year))
+        faltantes = self.controller.faltantes_datos_reales(empresa)
+        self.banner.actualizar(
+            texto_aviso_datos_reales_detallado(faltantes, datetime.date.today().year)
+        )

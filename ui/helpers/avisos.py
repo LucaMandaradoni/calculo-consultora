@@ -30,3 +30,24 @@ def texto_aviso_datos_reales(meses_pendientes, anio):
         cabecera = f"⚠️  Faltan cargar los datos reales de {len(meses_pendientes)} meses: {meses} ({anio})."
     detalle = "  Completá las ventas, los costos y los gastos reales de esos meses ya finalizados."
     return cabecera + detalle
+
+
+def texto_aviso_datos_reales_detallado(faltantes, anio):
+    """
+    Mensaje del banner detallado por categoría.
+    `faltantes` es {"ventas": [meses], "costos": [meses], "gastos": [meses]}.
+    Devuelve "" si no falta nada.
+    """
+    etiquetas = (("ventas", "ventas"), ("costos", "costos"), ("gastos", "gastos"))
+    partes = [
+        f"{nombre} ({listar_meses(faltantes[clave])})"
+        for clave, nombre in etiquetas
+        if faltantes.get(clave)
+    ]
+    if not partes:
+        return ""
+    if len(partes) == 1:
+        cuerpo = partes[0]
+    else:
+        cuerpo = ", ".join(partes[:-1]) + " y " + partes[-1]
+    return f"⚠️  Faltan cargar los datos reales de {cuerpo}. ({anio})"

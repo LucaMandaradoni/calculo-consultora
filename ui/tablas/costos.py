@@ -186,17 +186,9 @@ class TablaCostosModel(TablaMensualModel):
         reales = self.valores_normalizados(item)
         v_real = reales[mes]
 
-        # MODO % : valor derivado, no editable, apagado
-        if modo == "porcentaje":
-            if role == Qt.DisplayRole:
-                return formatear_monto(self._valor_celda(item, mes))
-            if role == Qt.BackgroundRole:
-                return QBrush(QColor(tema.c["superficie_alt"]))
-            if role == Qt.ForegroundRole:
-                return QBrush(QColor(tema.c["texto_ter"]))
-            return None
-
-        # MODO MANUAL
+        # OVERLAY (presupuesto real): el dato REAL va en rojo y la PROYECCIÓN en gris,
+        # tanto en modo "mes a mes" como en "% sobre ventas". En % el costo real es el
+        # derivado de las ventas reales cargadas (0 en meses aún no sucedidos → proyección).
         if self.estilo == "overlay":
             es_fallback = not v_real
             val = self._proyectados(item)[mes] if es_fallback else v_real
@@ -210,6 +202,16 @@ class TablaCostosModel(TablaMensualModel):
                 f = QFont()
                 f.setBold(not es_fallback)
                 return f
+            return None
+
+        # MODO % (fuera de overlay, p. ej. Carga): valor derivado, no editable, apagado
+        if modo == "porcentaje":
+            if role == Qt.DisplayRole:
+                return formatear_monto(self._valor_celda(item, mes))
+            if role == Qt.BackgroundRole:
+                return QBrush(QColor(tema.c["superficie_alt"]))
+            if role == Qt.ForegroundRole:
+                return QBrush(QColor(tema.c["texto_ter"]))
             return None
 
         if self.estilo == "input":

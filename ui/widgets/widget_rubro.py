@@ -63,12 +63,20 @@ class WidgetRubro(QFrame):
         self.spin_incidencia.setButtonSymbols(QDoubleSpinBox.NoButtons)
         self.spin_incidencia.editingFinished.connect(self._guardar_incidencia)
 
+        self.btn_borrar_rubro = QPushButton("🗑️")
+        self.btn_borrar_rubro.setToolTip("Eliminar este rubro")
+        self.btn_borrar_rubro.setCursor(Qt.PointingHandCursor)
+        self.btn_borrar_rubro.setFixedSize(30, 30)
+        self.btn_borrar_rubro.clicked.connect(self.eliminar_rubro_ui)
+
         header.addWidget(self.btn_toggle)
         header.addWidget(self.edit_nombre, stretch=1)
         header.addWidget(self.lbl_infla)
         header.addSpacing(6)
         header.addWidget(self.lbl_incidencia)
         header.addWidget(self.spin_incidencia)
+        header.addSpacing(4)
+        header.addWidget(self.btn_borrar_rubro)
         layout.addWidget(self.header)
 
         # ---------------- Cuerpo (desplegable) ----------------
@@ -120,7 +128,8 @@ class WidgetRubro(QFrame):
             self._on_toggle(self.rubro.id, self._expandido)
 
     def _actualizar_chevron(self):
-        self.btn_toggle.setText("🔽" if self._expandido else "▶️")
+        # Triángulos geométricos (no emoji): se ven siempre, en Windows y Linux.
+        self.btn_toggle.setText("▼" if self._expandido else "►")
 
     # ---- tema ----
 
@@ -152,6 +161,11 @@ class WidgetRubro(QFrame):
             f"background: {c['primario_suave']}; border-radius: 8px; padding: 4px 10px;"
         )
         self.lbl_incidencia.setStyleSheet(f"font-size: 13px; color: {c['texto_sec']};")
+        self.btn_borrar_rubro.setStyleSheet(f"""
+            QPushButton {{ border: 1px solid {c['borde']}; border-radius: 8px;
+                background: {c['superficie']}; font-size: 14px; }}
+            QPushButton:hover {{ background: {c['peligro_suave']}; border-color: {c['peligro']}; }}
+        """)
         self.spin_incidencia.setStyleSheet(f"""
             QDoubleSpinBox {{
                 border: 1px solid {c['borde']}; border-radius: 6px;
@@ -207,6 +221,15 @@ class WidgetRubro(QFrame):
         nombre, ok = QInputDialog.getText(self, "Nuevo Elemento", "Nombre:")
         if ok and nombre:
             self.controller.crear_elemento(self.empresa, self.rubro.id, nombre, 0.0, 0.0, 0.0)
+
+    def eliminar_rubro_ui(self):
+        confirmacion = QMessageBox.question(
+            self, "Eliminar rubro",
+            f"¿Eliminar el rubro «{self.rubro.nombre}» y todos sus elementos?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+        )
+        if confirmacion == QMessageBox.Yes:
+            self.controller.eliminar_de_empresa(self.empresa.id, "rubros", self.rubro.id)
 
     def _manejar_doble_clic_elemento(self, index):
         if index.column() != 0:

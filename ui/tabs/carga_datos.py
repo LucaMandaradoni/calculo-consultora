@@ -356,9 +356,7 @@ class TabCargaDatos(QWidget):
         la nav y en la tab «Presupuesto Real», donde ahora viven esos datos)."""
         if empresa is None:
             return
-        self.hay_datos_pendientes = bool(
-            self.controller.meses_pendientes_datos_reales(empresa)
-        )
+        self.hay_datos_pendientes = self.controller.hay_datos_reales_pendientes(empresa)
 
 
     def crear_unidad_ui(self):

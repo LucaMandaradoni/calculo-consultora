@@ -379,6 +379,47 @@ class EmpresaController(QObject):
         """Meses finalizados sin ningún real (usado para avisar antes de cerrar)."""
         return self.meses_pendientes_datos_reales(empresa)
 
+    # ---- Faltantes por categoría (ventas / costos / gastos) ----
+
+    def _ventas_cargadas(self, empresa, mes):
+        return any(mes < len(u.ventas_reales) and u.ventas_reales[mes] for u in empresa.unidades)
+
+    def _costos_cargados(self, empresa, mes):
+        for u in empresa.unidades:
+            cr = u.obtener_costos_reales()
+            if mes < len(cr) and cr[mes]:
+                return True
+        return False
+
+    def _gastos_cargados(self, empresa, mes):
+        for c in empresa.cuentas_contables:
+            gr = getattr(c, "gastos_reales", [])
+            if mes < len(gr) and gr[mes]:
+                return True
+        return False
+
+    def faltantes_datos_reales(self, empresa):
+        """
+        Para los meses ya finalizados, devuelve qué categorías siguen sin cargar:
+        {"ventas": [meses], "costos": [meses], "gastos": [meses]}  (índices 0..11).
+        """
+        faltantes = {"ventas": [], "costos": [], "gastos": []}
+        if empresa is None:
+            return faltantes
+        for mes in self.meses_finalizados(empresa):
+            if not self._ventas_cargadas(empresa, mes):
+                faltantes["ventas"].append(mes)
+            if not self._costos_cargados(empresa, mes):
+                faltantes["costos"].append(mes)
+            if not self._gastos_cargados(empresa, mes):
+                faltantes["gastos"].append(mes)
+        return faltantes
+
+    def hay_datos_reales_pendientes(self, empresa):
+        """True si falta cargar ventas y/o costos y/o gastos de algún mes finalizado."""
+        f = self.faltantes_datos_reales(empresa)
+        return bool(f["ventas"] or f["costos"] or f["gastos"])
+
 
     # CIERRE DE AÑO / HISTORIAL
 

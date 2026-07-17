@@ -1,7 +1,7 @@
 import datetime
 
-from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex
-from PySide6.QtGui import QColor, QBrush
+from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex, QRectF
+from PySide6.QtGui import QColor, QBrush, QPainter
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -23,6 +23,95 @@ _ANO_ANTERIOR = _ANO_ACTUAL - 1
 from helpers.helper import*
 
 _MESES_CORTOS = MESES_NOMBRES
+
+
+class _BarraMini(QWidget):
+    """Barra horizontal chica: visualiza el valor de un mes respecto del máximo."""
+
+    def __init__(self):
+        super().__init__()
+        self._ratio = 0.0
+        self._color = "#6d5df6"
+        self._track = "#e8eaf3"
+        self.setFixedHeight(6)
+        self.setMinimumWidth(20)
+
+    def set_ratio(self, r):
+        self._ratio = max(0.0, min(1.0, r))
+        self.update()
+
+    def set_colores(self, color, track):
+        self._color, self._track = color, track
+        self.update()
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        p.setPen(Qt.NoPen)
+        w, h = self.width(), self.height()
+        r = h / 2
+        p.setBrush(QColor(self._track))
+        p.drawRoundedRect(QRectF(0, 0, w, h), r, r)
+        if self._ratio > 0:
+            fw = max(h, w * self._ratio)
+            p.setBrush(QColor(self._color))
+            p.drawRoundedRect(QRectF(0, 0, fw, h), r, r)
+        p.end()
+
+
+class TarjetaMes(QFrame):
+    """Tarjeta de un mes: nombre + % editable + mini-barra visual."""
+
+    def __init__(self, on_editar):
+        super().__init__()
+        self.setObjectName("TarjetaMes")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(8, 7, 8, 8)
+        lay.setSpacing(4)
+
+        self.lbl_mes = QLabel()
+        self.lbl_mes.setAlignment(Qt.AlignLeft)
+
+        self.spin = QDoubleSpinBox()
+        self.spin.setRange(-100.0, 10000.0)
+        self.spin.setDecimals(2)
+        self.spin.setSuffix("%")
+        self.spin.setButtonSymbols(QDoubleSpinBox.NoButtons)
+        self.spin.setAlignment(Qt.AlignLeft)
+        self.spin.editingFinished.connect(lambda: on_editar(self.spin.value()))
+
+        self.barra = _BarraMini()
+
+        lay.addWidget(self.lbl_mes)
+        lay.addWidget(self.spin)
+        lay.addWidget(self.barra)
+
+    def set_mes(self, texto):
+        self.lbl_mes.setText(texto)
+
+    def set_valor(self, v):
+        self.spin.blockSignals(True)
+        self.spin.setValue(v)
+        self.spin.blockSignals(False)
+
+    def set_ratio(self, r):
+        self.barra.set_ratio(r)
+
+    def aplicar_tema(self):
+        c = tema.c
+        self.setStyleSheet(f"""
+            #TarjetaMes {{ background: {c['superficie_alt']}; border: 1px solid {c['borde']};
+                border-radius: 10px; }}
+        """)
+        self.lbl_mes.setStyleSheet(
+            f"color: {c['texto_sec']}; font-size: 10px; font-weight: 700; "
+            f"letter-spacing: 0.5px; background: transparent; border: none;"
+        )
+        self.spin.setStyleSheet(
+            f"QDoubleSpinBox {{ border: none; background: transparent; color: {c['primario']}; "
+            f"font-size: 14px; font-weight: 700; padding: 0; }}"
+        )
+        self.barra.set_colores(c["primario"], c["borde"])
 
 # Los 13 encabezados (Dic año anterior → Ene…Nov → Dic año actual) se construyen
 # dinámicamente a partir del año base de la empresa en TablaInflacionMensualModel._headers.
@@ -130,11 +219,21 @@ class SeccionControlesProyeccion(QFrame):
 
         self.setObjectName("PanelControles")
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 12, 16, 12)
-        layout.setSpacing(6)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(18, 14, 18, 16)
+        root.setSpacing(12)
 
-        # --- Fila: modo de inflacion del rubro ---
+        # --- Título: 📈 Proyección económica {año} ---
+        fila_titulo = QHBoxLayout()
+        fila_titulo.setSpacing(9)
+        self.lbl_icono_titulo = QLabel("📈")
+        self.lbl_titulo = QLabel(f"Proyección económica {_ANO_ACTUAL}")
+        fila_titulo.addWidget(self.lbl_icono_titulo)
+        fila_titulo.addWidget(self.lbl_titulo)
+        fila_titulo.addStretch()
+        root.addLayout(fila_titulo)
+
+        # --- Fila: modo de inflación del rubro ---
         fila_rubro = QHBoxLayout()
         fila_rubro.setSpacing(10)
 
@@ -159,41 +258,64 @@ class SeccionControlesProyeccion(QFrame):
         fila_rubro.addWidget(self.lbl_calculada)
         fila_rubro.addStretch()
 
-        layout.addLayout(fila_rubro)
+        # --- Cuerpo: [izquierda: label + tarjetas de mes]  [derecha: ¿Sabías que?] ---
+        cuerpo = QHBoxLayout()
+        cuerpo.setSpacing(16)
 
-        # --- Tabla de inflacion mensual (13 columnas) ---
-        self.lbl_infl = QLabel(
-            f"Inflación mensual  —  {_ANO_ANTERIOR} / {_ANO_ACTUAL}   "
-            f"(diciembre del año anterior arranca la proyección de enero)"
-        )
+        izq = QVBoxLayout()
+        izq.setSpacing(8)
+        izq.addLayout(fila_rubro)
+
+        self.lbl_infl = QLabel()
         self.lbl_infl.setWordWrap(True)
-        layout.addWidget(self.lbl_infl)
+        izq.addWidget(self.lbl_infl)
 
-        self.model_infl = TablaInflacionMensualModel(controller)
-        self.tabla_infl = QTableView()
-        self.tabla_infl.setModel(self.model_infl)
-        self.tabla_infl.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        self.tabla_infl.verticalHeader().setVisible(False)
-        self.tabla_infl.verticalHeader().setDefaultSectionSize(34)
-        # No fijamos una altura "mágica": en Windows el header+fila supera 64px y
-        # la fila se ve cortada. La calculamos a partir de las alturas reales.
-        self.tabla_infl.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.tabla_infl.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        self.tabla_infl.setEditTriggers(
-            QAbstractItemView.DoubleClicked
-            | QAbstractItemView.AnyKeyPressed
-            | QAbstractItemView.EditKeyPressed
-        )
-        layout.addWidget(self.tabla_infl)
-        self._ajustar_altura_tabla()
+        # Fila de 13 tarjetas de mes (Dic año anterior + Ene..Dic)
+        cont_meses = QWidget()
+        fila_meses = QHBoxLayout(cont_meses)
+        fila_meses.setContentsMargins(0, 2, 0, 0)
+        fila_meses.setSpacing(6)
+        self.tarjetas = []
+        for i in range(13):
+            t = TarjetaMes(on_editar=lambda v, idx=i: self._editar_mes(idx, v))
+            self.tarjetas.append(t)
+            fila_meses.addWidget(t, stretch=1)
+        izq.addWidget(cont_meses)
+        izq.addStretch()
+
+        cuerpo.addLayout(izq, stretch=1)
+        cuerpo.addWidget(self._crear_sabias_que())
+        root.addLayout(cuerpo)
 
         # Conexiones
         self.combo_modo.currentIndexChanged.connect(self._cambio_modo)
         self.spin_manual.editingFinished.connect(self._cambio_manual)
-        self.model_infl.dataChanged.connect(self._notificar_cambio)
 
         tema.cambiado.connect(self._aplicar_tema)
         self._aplicar_tema()
+
+    def _crear_sabias_que(self):
+        self.card_sabias = QFrame()
+        self.card_sabias.setObjectName("CardSabias")
+        self.card_sabias.setFixedWidth(250)
+        lay = QVBoxLayout(self.card_sabias)
+        lay.setContentsMargins(16, 14, 16, 14)
+        lay.setSpacing(8)
+
+        fila = QHBoxLayout()
+        fila.setSpacing(7)
+        self.sabias_icono = QLabel("💡")
+        self.sabias_titulo = QLabel("¿Sabías que?")
+        fila.addWidget(self.sabias_icono)
+        fila.addWidget(self.sabias_titulo)
+        fila.addStretch()
+        lay.addLayout(fila)
+
+        self.sabias_texto = QLabel()
+        self.sabias_texto.setWordWrap(True)
+        lay.addWidget(self.sabias_texto)
+        lay.addStretch()
+        return self.card_sabias
 
     def _aplicar_tema(self):
         c = tema.c
@@ -204,45 +326,78 @@ class SeccionControlesProyeccion(QFrame):
                 border-radius: 12px;
             }}
         """)
+        self.lbl_icono_titulo.setStyleSheet("font-size: 17px; background: transparent;")
+        self.lbl_titulo.setStyleSheet(f"font-size: 16px; font-weight: 700; color: {c['texto']};")
         self.lbl_rubro.setStyleSheet(f"font-weight: 600; color: {c['texto']};")
-        self.lbl_calculada.setStyleSheet(f"color: {c['primario']}; font-weight: 700; font-size: 15px;")
+        self.lbl_calculada.setStyleSheet(
+            f"color: {c['primario']}; font-weight: 700; font-size: 14px; "
+            f"background: {c['primario_suave']}; border-radius: 7px; padding: 4px 10px;"
+        )
         self.lbl_infl.setStyleSheet(f"color: {c['texto_sec']}; font-size: 12px; font-weight: 600;")
+        for t in self.tarjetas:
+            t.aplicar_tema()
+
+        self.card_sabias.setStyleSheet(f"""
+            #CardSabias {{ background: {c['superficie_alt']}; border: 1px solid {c['borde']};
+                border-radius: 12px; }}
+        """)
+        self.sabias_icono.setStyleSheet("font-size: 15px; background: transparent;")
+        self.sabias_titulo.setStyleSheet(f"color: {c['texto']}; font-weight: 700; font-size: 13px; background: transparent;")
+        self.sabias_texto.setStyleSheet(f"color: {c['texto_sec']}; font-size: 12px; background: transparent;")
 
     def refrescar(self, empresa):
         self.empresa = empresa
         if empresa is None:
             return
 
+        anio = datetime.date.today().year
+        self.lbl_titulo.setText(f"Proyección económica {anio}")
+
         self.combo_modo.blockSignals(True)
         self.spin_manual.blockSignals(True)
-
         idx = self.combo_modo.findData(empresa.modo_inflacion_rubro)
         if idx >= 0:
             self.combo_modo.setCurrentIndex(idx)
-
         self.spin_manual.setValue(empresa.inflacion_rubro_manual)
-
         self.combo_modo.blockSignals(False)
         self.spin_manual.blockSignals(False)
 
         self.lbl_infl.setText(
-            f"Inflación mensual  —  {datetime.date.today().year - 1} / {datetime.date.today().year}   "
+            f"Inflación mensual  —  {anio - 1} / {anio}\n"
             f"(diciembre del año anterior arranca la proyección de enero)"
         )
 
-        self.model_infl.actualizar_datos(empresa)
-        self._ajustar_altura_tabla()
+        self._poblar_meses(empresa)
         self._actualizar_visibilidad()
 
-    def _ajustar_altura_tabla(self):
-        t = self.tabla_infl
-        alto_header = t.horizontalHeader().height()
-        base_fila = t.verticalHeader().defaultSectionSize()
-        alto_fila = max(t.sizeHintForRow(0), base_fila)
-        extra = 2 * t.frameWidth() + 4
-        if t.horizontalScrollBar().isVisible():
-            extra += t.horizontalScrollBar().sizeHint().height()
-        t.setFixedHeight(alto_header + alto_fila + extra)
+    def _poblar_meses(self, empresa):
+        anterior = datetime.date.today().year - 1
+        etiquetas = [f"DIC {anterior}"] + [m.upper() for m in _MESES_CORTOS]
+        infl = (empresa.inflaciones_mensuales or [0.0] * 12)
+        valores = [getattr(empresa, "inflacion_dic_anterior", 0.0)] + [
+            infl[i] if i < len(infl) else 0.0 for i in range(12)
+        ]
+        for tarjeta, etiqueta, valor in zip(self.tarjetas, etiquetas, valores):
+            tarjeta.set_mes(etiqueta)
+            tarjeta.set_valor(valor)
+        self._refrescar_barras()
+
+    def _refrescar_barras(self):
+        valores = [t.spin.value() for t in self.tarjetas]
+        maximo = max([abs(v) for v in valores] + [0.0001])
+        for t, v in zip(self.tarjetas, valores):
+            t.set_ratio(abs(v) / maximo if maximo else 0.0)
+
+    def _editar_mes(self, idx, valor):
+        if self.empresa is None:
+            return
+        if idx == 0:
+            self.controller.actualizar_inflacion_dic_anterior(self.empresa, valor)
+        else:
+            self.controller.actualizar_inflacion_mensual(self.empresa, idx - 1, valor)
+        self._refrescar_barras()
+        self._actualizar_visibilidad()
+        self._notificar_cambio()
 
     def _actualizar_visibilidad(self):
         if self.empresa is None:
@@ -251,9 +406,17 @@ class SeccionControlesProyeccion(QFrame):
         self.spin_manual.setVisible(es_manual)
         self.lbl_calculada.setVisible(not es_manual)
 
-        if not es_manual:
-            calculada = self.controller.obtener_inflacion_rubro_calculada(self.empresa)
-            self.lbl_calculada.setText(f"{calculada:.2f} %")
+        if es_manual:
+            efectiva = self.empresa.inflacion_rubro_manual
+        else:
+            efectiva = self.controller.obtener_inflacion_rubro_calculada(self.empresa)
+            self.lbl_calculada.setText(f"{efectiva:.2f} %")
+
+        anio = datetime.date.today().year
+        self.sabias_texto.setText(
+            f"La inflación del rubro estimada para {anio} es de {efectiva:.2f} %.\n\n"
+            "Revisá periódicamente este valor para mantener tus proyecciones actualizadas."
+        )
 
     def _cambio_modo(self):
         if self.empresa is None:

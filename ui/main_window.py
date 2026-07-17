@@ -646,7 +646,7 @@ class MainWindow(QMainWindow):
         """Muestra el aviso ⚠ en la nav de «Presupuesto Real» si hay meses ya
         finalizados sin datos reales cargados, y ajusta el año de «Ventas {año}»."""
         empresa = self.selector_empresa.currentData()
-        pendiente = bool(self.controller.meses_pendientes_datos_reales(empresa)) if empresa else False
+        pendiente = self.controller.hay_datos_reales_pendientes(empresa) if empresa else False
         anio_pasado = _anio_actual() - 1
         for i, (_icon, titulo, attr) in enumerate(NAV):
             if attr == "tab_ventas_pasadas":

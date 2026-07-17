@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
 )
 
 from ui.widgets.banner_aviso import BannerAviso
-from ui.helpers.avisos import texto_aviso_datos_reales
+from ui.helpers.avisos import texto_aviso_datos_reales_detallado
 from ui.helpers.tema import tema
 
 _ANO_ACTUAL = datetime.date.today().year
@@ -175,7 +175,15 @@ class _GraficoComparativo(QWidget):
         anio = datetime.date.today().year   # año en curso (real, del SO)
         chart.setTitle(f"{self.categoria.capitalize()}: real vs. proyectado · {anio}")
 
+        # Objetivo de venta mensual (sólo aplica al gráfico de ventas): línea guía
+        # horizontal para ver de un vistazo si la venta real alcanza el objetivo.
+        objetivo = None
+        if self.categoria == "ventas" and self.empresa is not None:
+            objetivo = self.controller.obtener_ventas_mensuales_proyectadas(self.empresa)
+
         valores_para_max = list(proyectada) + [real[m] for m in meses_con_real] + [1.0]
+        if objetivo:
+            valores_para_max.append(objetivo)
         maximo = max(valores_para_max)
         div, sufijo = _escala(maximo)
 
@@ -189,18 +197,30 @@ class _GraficoComparativo(QWidget):
         pen_proy.setStyle(Qt.DashLine)
         s_proy.setPen(pen_proy)
 
-        # Serie real (solo meses cargados)
+        # Serie real (solo meses cargados) — en ROJO, igual que en Presupuesto Real
         s_real = QLineSeries()
         s_real.setName("Real")
         for m in meses_con_real:
             s_real.append(m, real[m] / div)
-        pen_real = QPen(QColor(c["primario"]))
+        pen_real = QPen(QColor(c["peligro"]))
         pen_real.setWidth(3)
         s_real.setPen(pen_real)
         s_real.setPointsVisible(True)
 
         chart.addSeries(s_proy)
         chart.addSeries(s_real)
+
+        s_obj = None
+        if objetivo:
+            s_obj = QLineSeries()
+            s_obj.setName("Objetivo mensual")
+            s_obj.append(0, objetivo / div)
+            s_obj.append(11, objetivo / div)
+            pen_obj = QPen(QColor(c["ambar"]))
+            pen_obj.setWidth(2)
+            pen_obj.setStyle(Qt.DotLine)
+            s_obj.setPen(pen_obj)
+            chart.addSeries(s_obj)
 
         eje_x = QBarCategoryAxis()
         eje_x.append(MESES_NOMBRES)
@@ -219,6 +239,9 @@ class _GraficoComparativo(QWidget):
         chart.addAxis(eje_y, Qt.AlignLeft)
         s_proy.attachAxis(eje_y)
         s_real.attachAxis(eje_y)
+        if s_obj is not None:
+            s_obj.attachAxis(eje_x)
+            s_obj.attachAxis(eje_y)
 
         legend = chart.legend()
         legend.setVisible(True)
@@ -247,8 +270,9 @@ class TabGraficos(QWidget):
         layout.addWidget(self.encabezado)
 
         self.subtitulo = QLabel(
-            "Cada línea sólida (azul) es el dato real cargado; la línea punteada (gris) "
-            "es la proyección. El espacio entre ambas es el desvío."
+            "La línea sólida (roja) es el dato real cargado; la punteada (gris) es la "
+            "proyección; la línea de puntos (ámbar) es tu objetivo de venta mensual. "
+            "El espacio entre real y proyección es el desvío."
         )
         self.subtitulo.setWordWrap(True)
         layout.addWidget(self.subtitulo)
@@ -285,5 +309,7 @@ class TabGraficos(QWidget):
         self.graf_costos.refrescar(empresa)
         self.graf_gastos.refrescar(empresa)
 
-        pendientes = self.controller.meses_pendientes_datos_reales(empresa)
-        self.banner.actualizar(texto_aviso_datos_reales(pendientes, datetime.date.today().year))
+        faltantes = self.controller.faltantes_datos_reales(empresa)
+        self.banner.actualizar(
+            texto_aviso_datos_reales_detallado(faltantes, datetime.date.today().year)
+        )
