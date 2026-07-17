@@ -13,7 +13,7 @@ class BarraAccionesTabla(QWidget):
         layout.setContentsMargins(0, 10, 0, 10)
 
         self.btn_crear = QPushButton("➕  " + texto_crear)
-        self.btn_eliminar = QPushButton("🗑️  " + texto_eliminar)
+        self.btn_eliminar = QPushButton("🗑  " + texto_eliminar)
 
         layout.addWidget(self.btn_crear)
         layout.addWidget(self.btn_eliminar)

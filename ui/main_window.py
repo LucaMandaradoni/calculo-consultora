@@ -352,6 +352,13 @@ class MainWindow(QMainWindow):
         lay.addWidget(self.kpi_container)
 
         self.stack = QStackedWidget()
+        # El ancho mínimo de una página ancha (Proyección) NO debe forzar a crecer a
+        # toda la ventana: las tablas anchas ya scrollean solas. Ignorar el ancho de
+        # la pila evita que abrir una pestaña estire y corte la ventana.
+        _pol = self.stack.sizePolicy()
+        _pol.setHorizontalPolicy(QSizePolicy.Ignored)
+        self.stack.setSizePolicy(_pol)
+
         self.tab_carga = TabCargaDatos(self.controller)
         self.tab_ventas_pasadas = TabVentasPasadas(self.controller)
         self.tab_proyecciones = TabProyeccion(self.controller)
@@ -388,7 +395,7 @@ class MainWindow(QMainWindow):
             "se archiva una copia en el Historial."
         )
         self.boton_crear_empresa = QPushButton("➕  Nueva empresa")
-        self.boton_eliminar_empresa = QPushButton("🗑️  Eliminar empresa")
+        self.boton_eliminar_empresa = QPushButton("🗑  Eliminar empresa")
         for b in (self.boton_crear_empresa, self.boton_eliminar_empresa):
             b.setCursor(Qt.PointingHandCursor)
 

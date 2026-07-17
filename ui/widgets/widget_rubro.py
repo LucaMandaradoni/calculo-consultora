@@ -63,7 +63,7 @@ class WidgetRubro(QFrame):
         self.spin_incidencia.setButtonSymbols(QDoubleSpinBox.NoButtons)
         self.spin_incidencia.editingFinished.connect(self._guardar_incidencia)
 
-        self.btn_borrar_rubro = QPushButton("🗑️")
+        self.btn_borrar_rubro = QPushButton("🗑")
         self.btn_borrar_rubro.setToolTip("Eliminar este rubro")
         self.btn_borrar_rubro.setCursor(Qt.PointingHandCursor)
         self.btn_borrar_rubro.setFixedSize(30, 30)
@@ -101,7 +101,7 @@ class WidgetRubro(QFrame):
 
         botones = QHBoxLayout()
         self.btn_agregar = QPushButton("➕  Elemento")
-        self.btn_eliminar = QPushButton("🗑️  Elemento")
+        self.btn_eliminar = QPushButton("🗑  Elemento")
         self.btn_agregar.setCursor(Qt.PointingHandCursor)
         self.btn_eliminar.setCursor(Qt.PointingHandCursor)
         botones.addWidget(self.btn_agregar)
@@ -128,8 +128,8 @@ class WidgetRubro(QFrame):
             self._on_toggle(self.rubro.id, self._expandido)
 
     def _actualizar_chevron(self):
-        # Triángulos geométricos (no emoji): se ven siempre, en Windows y Linux.
-        self.btn_toggle.setText("▼" if self._expandido else "►")
+        # Emojis de flechita: 🔼 para cerrar (expandido) / 🔽 para abrir (colapsado).
+        self.btn_toggle.setText("🔼" if self._expandido else "🔽")
 
     # ---- tema ----
 
