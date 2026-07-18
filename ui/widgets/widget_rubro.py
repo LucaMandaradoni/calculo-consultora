@@ -219,13 +219,15 @@ class WidgetRubro(QFrame):
             self.controller.renombrar_item(self.rubro.id, nuevo, self.empresa, self.empresa.rubros)
 
     def crear_elemento_ui(self):
-        nombre, ok = QInputDialog.getText(self, "Nuevo Elemento", "Nombre:")
+        # Los diálogos se parentan a la ventana principal (no a este widget), porque
+        # este QFrame tiene stylesheet propio y el diálogo lo heredaría (fondo negro).
+        nombre, ok = QInputDialog.getText(self.window(), "Nuevo Elemento", "Nombre:")
         if ok and nombre:
             self.controller.crear_elemento(self.empresa, self.rubro.id, nombre, 0.0, 0.0, 0.0)
 
     def eliminar_rubro_ui(self):
         confirmacion = QMessageBox.question(
-            self, "Eliminar rubro",
+            self.window(), "Eliminar rubro",
             f"¿Eliminar el rubro «{self.rubro.nombre}» y todos sus elementos?",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         )
@@ -238,7 +240,7 @@ class WidgetRubro(QFrame):
         elemento = self.rubro.elementos[index.row()]
         nombre_actual = elemento.nombre
         nombre, ok = QInputDialog.getText(
-            self, "Renombrar Elemento", "Nuevo nombre:", text=nombre_actual
+            self.window(), "Renombrar Elemento", "Nuevo nombre:", text=nombre_actual
         )
         if ok and nombre and nombre != nombre_actual:
             self.controller.renombrar_elemento(self.empresa, self.rubro.id, elemento.id, nombre)
@@ -246,11 +248,11 @@ class WidgetRubro(QFrame):
     def eliminar_elemento_ui(self):
         index = self.tabla.currentIndex()
         if not index.isValid():
-            QMessageBox.information(self, "Eliminar elemento", "Seleccioná un elemento de la tabla primero.")
+            QMessageBox.information(self.window(), "Eliminar elemento", "Seleccioná un elemento de la tabla primero.")
             return
         elemento = self.rubro.elementos[index.row()]
         confirmacion = QMessageBox.question(
-            self, "Eliminar elemento", f"¿Eliminar «{elemento.nombre}»?",
+            self.window(), "Eliminar elemento", f"¿Eliminar «{elemento.nombre}»?",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No
         )
         if confirmacion == QMessageBox.Yes:

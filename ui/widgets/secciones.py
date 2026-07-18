@@ -336,8 +336,10 @@ class SeccionParametrosEmpresa(QFrame):
             metodo_controller(self.empresa, valor)
 
     def mostrar_info_markup(self):
+        # Parentar a la ventana principal: este panel tiene stylesheet propio y el
+        # diálogo lo heredaría (quedaría con fondo negro en modo claro).
         QMessageBox.information(
-            self, "¿Qué es el markup?",
+            self.window(), "¿Qué es el markup?",
             "El markup es el porcentaje que se le suma al costo para definir el "
             "precio de venta.\n\nEjemplo: costo $100 + markup 50% → precio $150."
         )
@@ -345,7 +347,7 @@ class SeccionParametrosEmpresa(QFrame):
     def mostrar_info_gasto_mensual(self):
         anterior = _anio_actual() - 1
         QMessageBox.information(
-            self, "Gasto mensual",
+            self.window(), "Gasto mensual",
             "Podés elegir cómo se define:\n\n"
             "•  AUTOMÁTICO: se toma el total de los gastos de la estructura del mes "
             f"de noviembre de {anterior}. Si cambiás esos gastos, se actualiza solo.\n\n"
