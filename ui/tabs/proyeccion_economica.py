@@ -66,15 +66,15 @@ class TabProyeccion(QWidget):
             ),
             model=TablaProyeccionModel(
                 controller=controller,
-                get_items_fn=lambda emp: emp.unidades,
-                get_nombre_fn=lambda uni: uni.nombre,
-                crecimiento_fn=lambda uni: uni.crecimiento,
-                set_crecimiento_fn=lambda emp, uni, crecimiento:
-                    controller.actualizar_crecimiento_unidad(emp, uni, crecimiento),
-                proyeccion_fn=lambda emp, uni:
-                    controller.obtener_costo_proyectado(emp, uni),
+                get_items_fn=lambda emp: emp.items_costo(),
+                get_nombre_fn=lambda it: it.nombre,
+                crecimiento_fn=lambda it: getattr(it, "crecimiento", 0),
+                set_crecimiento_fn=lambda emp, it, crecimiento:
+                    controller.actualizar_crecimiento_unidad(emp, it, crecimiento),
+                proyeccion_fn=lambda emp, it:
+                    controller.obtener_costo_proyectado(emp, it),
                 crecimiento_editable=False,
-                nombre_columna_0="Unidad",
+                nombre_columna_0="Unidad / Componente",
                 facturacion_fn=lambda emp:
                     controller.facturacion_anual_proyectada(emp),
             )

@@ -130,6 +130,8 @@ class TablaCostosModel(TablaMensualModel):
         if col == self.COL_NOMBRE:
             if role == Qt.DisplayRole:
                 return self.get_nombre(item)
+            if role == Qt.EditRole and self.set_nombre:
+                return self.get_nombre(item)
             return None
 
         if col == self.COL_MODO:
@@ -289,7 +291,10 @@ class TablaCostosModel(TablaMensualModel):
                 return base | Qt.ItemIsEditable
             return base
 
-        # Nombre, Total, % Fact: solo lectura
+        if col == self.COL_NOMBRE and self.set_nombre:
+            return base | Qt.ItemIsEditable
+
+        # Total, % Fact: solo lectura
         return base
 
     # --------------------------------------------------------------- setData
@@ -301,6 +306,12 @@ class TablaCostosModel(TablaMensualModel):
         row = index.row()
         col = index.column()
         item = self.items[row]
+
+        if col == self.COL_NOMBRE:
+            nombre = str(value).strip()
+            if nombre and self.set_nombre:
+                self.set_nombre(self.empresa, item, nombre)
+            return bool(nombre)
 
         if col == self.COL_MODO:
             if self.set_modo_fn:

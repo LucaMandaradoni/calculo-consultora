@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
 from ui.tablas.resumen import TablaResumenModel
 from ui.helpers.tema import tema
 from ui.helpers.tablas import hacer_tabla_proporcional, ajustar_anchos_proporcionales
+from ui.widgets.columna_congelada import congelar_primera_columna
 
 
 class SeccionResumen(QWidget):
@@ -41,6 +42,7 @@ class SeccionResumen(QWidget):
         self.tabla.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
         self.tabla.setShowGrid(True)
         layout.addWidget(self.tabla)
+        congelar_primera_columna(self.tabla)
         layout.addStretch()
 
     def _aplicar_tema_desc(self):

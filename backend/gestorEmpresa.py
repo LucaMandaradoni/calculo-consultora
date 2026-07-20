@@ -70,13 +70,24 @@ class GestorEmpresas:
         empresa = self.buscar_empresa(id_empresa)
         if not empresa:
             raise Exception("No se pudo crear cuenta contable")
-            
+
         nuevo_id = empresa.generar_id(empresa.cuentas_contables)
-        
+
         nueva_cuenta = empresa.agregar_cuenta_contable(nombre_cuenta, nuevo_id, gastos)
-        
+
         self.guardar_estado()
         return nueva_cuenta
+
+    def crear_componente_costo_para_empresa(self, id_empresa, nombre):
+        empresa = self.buscar_empresa(id_empresa)
+        if not empresa:
+            raise Exception("No se pudo crear componente de costo")
+
+        nuevo_id = empresa.generar_id(empresa.componentes_costo)
+        nuevo = empresa.agregar_componente_costo(nombre, nuevo_id)
+
+        self.guardar_estado()
+        return nuevo
 
 
 

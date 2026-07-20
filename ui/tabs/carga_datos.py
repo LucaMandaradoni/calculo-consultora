@@ -16,8 +16,10 @@ from ui.tablas.costos import TablaCostosModel
 from ui.widgets.selector_costo import ModoCostoDelegate
 from ui.widgets.tabla_editable import TablaEditable
 from ui.widgets.acciones_tablas import BarraAccionesTabla
+from ui.widgets.columna_congelada import congelar_primera_columna
 from ui.helpers.tablas import hacer_tabla_proporcional, ajustar_anchos_proporcionales
 from ui.helpers.tema import tema
+from backend.componenteCosto import ComponenteCosto
 
 
 def _anio_pasado():
@@ -130,6 +132,9 @@ class SeccionTablaMensual(QWidget):
             self.acciones = acciones
             layout.addWidget(self.acciones)
 
+        # Columna de nombres fija al scrollear horizontal.
+        congelar_primera_columna(self.tabla)
+
         tema.cambiado.connect(self._aplicar_tema)
         self._aplicar_tema()
 
@@ -192,12 +197,19 @@ class TabCargaDatos(QWidget):
             "Crear Cuenta",
             "Eliminar Cuenta"
         )
+        acciones_componentes = BarraAccionesTabla(
+            "Crear componente",
+            "Eliminar componente"
+        )
 
         acciones_unidades.btn_crear.clicked.connect(self.crear_unidad_ui)
         acciones_unidades.btn_eliminar.clicked.connect(self.eliminar_unidad_ui)
-        
+
         acciones_ctas.btn_crear.clicked.connect(self.crear_cuenta_contable_ui)
         acciones_ctas.btn_eliminar.clicked.connect(self.eliminar_cuenta_contable_ui)
+
+        acciones_componentes.btn_crear.clicked.connect(self.crear_componente_ui)
+        acciones_componentes.btn_eliminar.clicked.connect(self.eliminar_componente_ui)
 
 
         # SECCION VENTAS PASADAS
@@ -218,41 +230,31 @@ class TabCargaDatos(QWidget):
                 
         )
 
-        # SECCION COSTOS OPERATIVOS
+        # SECCION COSTOS OPERATIVOS (unidades de negocio + componentes de costo)
         self.seccion_costos = SeccionTablaMensual(
             titulo="Costos Operativos",
             descripcion=(
-                "Puede cargar costos manualmente por mes "
-                "o indicar qué porcentaje de la venta representó "
-                "el costo de la unidad."
+                "💡 Doble clic en el nombre para renombrar. Podés cargar costos "
+                "mes a mes o como % de la venta. Con los botones de abajo agregás "
+                "componentes de costo que no son unidades de negocio."
             ),
             model=TablaCostosModel(
-                get_items_fn   = lambda emp: emp.unidades,
-                get_nombre_fn  = lambda uni: uni.nombre,
-                get_valores_fn = lambda uni: uni.obtener_costos(),
-                set_valor_fn   = lambda emp, uni, mes, val:
+                get_items_fn   = lambda emp: emp.items_costo(),
+                get_nombre_fn  = lambda it: it.nombre,
+                get_valores_fn = lambda it: it.obtener_costos(),
+                set_valor_fn   = lambda emp, it, mes, val:
                     self.controller.actualizar_valor_generico(
-                        emp,
-                        uni,
-                        "costos",
-                        mes,
-                        val
+                        emp, it, "costos", mes, val
                     ),
-                set_modo_fn = lambda emp, uni, modo:
-                    self.controller.actualizar_modo_costos(
-                        emp,
-                        uni,
-                        modo
-                    ),
-
-                set_porcentaje_fn = lambda emp, uni, porcentaje:
-                    self.controller.actualizar_porcentaje_costo(
-                        emp,
-                        uni,
-                        porcentaje
-                    ),
-                nombre_columna_0="Unidad"
-            )
+                set_modo_fn = lambda emp, it, modo:
+                    self.controller.actualizar_modo_costos(emp, it, modo),
+                set_porcentaje_fn = lambda emp, it, porcentaje:
+                    self.controller.actualizar_porcentaje_costo(emp, it, porcentaje),
+                set_nombre_fn = lambda emp, it, nombre:
+                    self.controller.renombrar_item(it.id, nombre, self.empresa, self.empresa.items_costo()),
+                nombre_columna_0="Unidad / Componente",
+            ),
+            acciones=acciones_componentes,
         )
 
 
@@ -385,6 +387,31 @@ class TabCargaDatos(QWidget):
 
         if ok and nombre:
             self.controller.crear_cuenta_contable(empresa_actual.id, nombre, [])
+
+
+    def crear_componente_ui(self):
+        empresa_actual = self.obtener_empresa_actual()
+        if not empresa_actual:
+            return
+        nombre, ok = QInputDialog.getText(self, "Nuevo componente de costo", "Nombre:")
+        if ok and nombre:
+            self.controller.crear_componente_costo(empresa_actual.id, nombre)
+
+
+    def eliminar_componente_ui(self):
+        empresa = self.obtener_empresa_actual()
+        if not empresa:
+            return
+        item = self.seccion_costos.obtener_item_seleccionado()
+        if not isinstance(item, ComponenteCosto):
+            QMessageBox.information(
+                self, "Eliminar componente",
+                "Seleccioná un COMPONENTE de costo de la tabla.\n"
+                "Las unidades de negocio se eliminan desde la pestaña de Ventas."
+            )
+            return
+        if self.confirmar_eliminacion("Eliminar componente", item.nombre):
+            self.controller.eliminar_de_empresa(empresa.id, "componentes_costo", item.id)
 
 
 

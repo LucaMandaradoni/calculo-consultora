@@ -1,0 +1,139 @@
+"""
+Congela la primera columna (la de los nombres) de una QTableView, de modo que al
+hacer scroll horizontal esa columna quede fija y no se pierda de vista a qué fila
+corresponde cada dato.
+
+Se implementa superponiendo una segunda vista (`frozen`) que muestra únicamente la
+columna 0, sincronizada con la tabla original (mismo modelo y selección, mismo
+scroll vertical, mismo alto de fila y ancho de la columna 0). Está basado en el
+ejemplo «Frozen Column» de Qt, adaptado para reutilizarse en cualquier tabla.
+"""
+
+from PySide6.QtCore import Qt, QObject, QEvent
+from PySide6.QtWidgets import QTableView, QHeaderView
+
+from ui.helpers.tema import tema
+
+
+class _CongeladorColumna(QObject):
+    def __init__(self, tabla):
+        super().__init__(tabla)
+        self.tabla = tabla
+        self.frozen = QTableView(tabla)
+        self._configurar()
+        self._conectar()
+        self._actualizar_geometria()
+
+    def _configurar(self):
+        t, f = self.tabla, self.frozen
+        f.setModel(t.model())
+        f.setSelectionModel(t.selectionModel())
+        f.setFocusPolicy(Qt.NoFocus)
+        f.setEditTriggers(t.editTriggers())
+        f.setSelectionBehavior(t.selectionBehavior())
+        f.setSelectionMode(t.selectionMode())
+        f.setShowGrid(t.showGrid())
+        f.setAlternatingRowColors(t.alternatingRowColors())
+
+        vh = f.verticalHeader()
+        vh.setVisible(t.verticalHeader().isVisible())
+        vh.setDefaultSectionSize(t.verticalHeader().defaultSectionSize())
+        if t.verticalHeader().isVisible():
+            vh.setFixedWidth(t.verticalHeader().width())
+
+        # La única columna visible (la 0) estira para llenar SIEMPRE el ancho de la
+        # vista congelada, así no queda ninguna franja por la que se cuele el fondo.
+        f.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        f.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        f.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        f.setFrameShape(QTableView.NoFrame)
+
+        delegado = t.itemDelegateForColumn(0)
+        if delegado is not None:
+            f.setItemDelegateForColumn(0, delegado)
+
+        self._ocultar_columnas()
+        t.viewport().stackUnder(f)
+        f.show()
+        f.raise_()
+
+        tema.cambiado.connect(self._aplicar_tema)
+        self._aplicar_tema()
+
+    def _aplicar_tema(self):
+        # Fondo OPACO (base + alterna): sin esto las filas base quedan transparentes
+        # con el QSS global y se cuela la columna que pasa por debajo al scrollear.
+        c = tema.c
+        self.frozen.setStyleSheet(f"""
+            QTableView {{
+                border: none;
+                background-color: {c['superficie']};
+                alternate-background-color: {c['superficie_alt']};
+                gridline-color: {c['borde_suave']};
+                color: {c['texto']};
+                selection-background-color: {c['seleccion']};
+                selection-color: {c['texto']};
+            }}
+        """)
+
+    def _ocultar_columnas(self):
+        modelo = self.tabla.model()
+        if modelo is None:
+            return
+        for col in range(modelo.columnCount()):
+            self.frozen.setColumnHidden(col, col != 0)
+
+    def _conectar(self):
+        t, f = self.tabla, self.frozen
+        # Scroll vertical sincronizado en ambos sentidos.
+        t.verticalScrollBar().valueChanged.connect(f.verticalScrollBar().setValue)
+        f.verticalScrollBar().valueChanged.connect(t.verticalScrollBar().setValue)
+        # Ancho de la columna 0 y alto de filas.
+        t.horizontalHeader().sectionResized.connect(self._on_col_resized)
+        t.verticalHeader().sectionResized.connect(self._on_row_resized)
+        # Reenviar clicks/doble-clicks al main (renombres, selección, etc.).
+        f.doubleClicked.connect(t.doubleClicked)
+        f.clicked.connect(t.clicked)
+
+        modelo = t.model()
+        if modelo is not None:
+            modelo.modelReset.connect(self._on_modelo_cambiado)
+            modelo.layoutChanged.connect(self._on_modelo_cambiado)
+
+        t.installEventFilter(self)
+        t.viewport().installEventFilter(self)
+
+    def eventFilter(self, obj, event):
+        if event.type() in (QEvent.Resize, QEvent.Show):
+            self._actualizar_geometria()
+        return False
+
+    def _on_col_resized(self, logico, viejo, nuevo):
+        if logico == 0:
+            self.frozen.setColumnWidth(0, nuevo)
+            self._actualizar_geometria()
+
+    def _on_row_resized(self, fila, viejo, nuevo):
+        self.frozen.setRowHeight(fila, nuevo)
+
+    def _on_modelo_cambiado(self):
+        self._ocultar_columnas()
+        self.frozen.setColumnWidth(0, self.tabla.columnWidth(0))
+        self._actualizar_geometria()
+
+    def _actualizar_geometria(self):
+        t, f = self.tabla, self.frozen
+        x = t.frameWidth()
+        if t.verticalHeader().isVisible():
+            x += t.verticalHeader().width()
+        ancho = t.columnWidth(0)
+        alto = t.viewport().height() + t.horizontalHeader().height()
+        f.setColumnWidth(0, ancho)
+        f.setGeometry(x, t.frameWidth(), ancho, alto)
+        # Reflejar el estado del header (visible/oculto) por si cambió.
+        f.horizontalHeader().setVisible(t.horizontalHeader().isVisible())
+
+
+def congelar_primera_columna(tabla):
+    """Congela la primera columna de `tabla` cuando hay scroll horizontal."""
+    return _CongeladorColumna(tabla)

@@ -3,6 +3,7 @@ import datetime
 from backend.unidadDeNegocio import UnidadDeNegocio
 from backend.rubro import Rubro
 from backend.cuentaContable import CuentaContable
+from backend.componenteCosto import ComponenteCosto
 from helpers.helper import*
 
 valor_usd = 0
@@ -29,6 +30,10 @@ class Empresa:
         # inflacion_dic_anterior: inflacion de diciembre del año anterior (arranca enero)
         self.inflaciones_mensuales = data.get("inflaciones_mensuales", [0.0] * 12)
         self.inflacion_dic_anterior = data.get("inflacion_dic_anterior", 0.0)
+        # Inflacion REAL mes a mes (Presupuesto Real). None = todavia no cargada:
+        # en ese caso se usa la proyectada. Cuando se carga, "pisa" a la proyectada.
+        self.inflaciones_mensuales_reales = data.get("inflaciones_mensuales_reales", [None] * 12)
+        self.inflacion_dic_anterior_real = data.get("inflacion_dic_anterior_real", None)
         self.modo_inflacion_rubro = data.get("modo_inflacion_rubro", "calculada")
         self.inflacion_rubro_manual = data.get("inflacion_rubro_manual", 0.0)
         self.cotizacion_dolar = data.get("cotizacion_dolar", 0.0)
@@ -49,8 +54,13 @@ class Empresa:
         self.unidades = [UnidadDeNegocio(u) for u in data.get("unidades_de_negocio", [])]
         self.rubros = [Rubro(r) for r in data.get("rubros", [])]
         self.cuentas_contables = [CuentaContable(c) for c in data.get("cuentas_contables", [])]
+        # Componentes de costo: entradas extra de la tabla de costos que no son
+        # unidades de negocio. Necesitan una referencia a la empresa para el modo %.
+        self.componentes_costo = [ComponenteCosto(c) for c in data.get("componentes_costo", [])]
+        for comp in self.componentes_costo:
+            comp._empresa = self
 
-        
+
         self.calcular_proyeccion()
 
 
@@ -63,6 +73,8 @@ class Empresa:
             "rent_neta_deseada_mensual": self.rent_neta_deseada_mensual,
             "inflaciones_mensuales": self.inflaciones_mensuales,
             "inflacion_dic_anterior": self.inflacion_dic_anterior,
+            "inflaciones_mensuales_reales": self.inflaciones_mensuales_reales,
+            "inflacion_dic_anterior_real": self.inflacion_dic_anterior_real,
             "modo_inflacion_rubro": self.modo_inflacion_rubro,
             "inflacion_rubro_manual": self.inflacion_rubro_manual,
             "cotizacion_dolar": self.cotizacion_dolar,
@@ -74,7 +86,8 @@ class Empresa:
             # La empresa le pide a sus hijos que se conviertan a dict
             "unidades_de_negocio": [u.to_dict() for u in self.unidades],
             "rubros": [r.to_dict() for r in self.rubros],
-            "cuentas_contables": [c.to_dict() for c in self.cuentas_contables]
+            "cuentas_contables": [c.to_dict() for c in self.cuentas_contables],
+            "componentes_costo": [c.to_dict() for c in self.componentes_costo],
         }
 
 
@@ -128,6 +141,34 @@ class Empresa:
         })
         self.cuentas_contables.append(nueva_cuenta)
         return nueva_cuenta
+
+    def agregar_componente_costo(self, nombre, id):
+        nuevo = ComponenteCosto({"nombre": nombre, "id": id})
+        nuevo._empresa = self
+        self.componentes_costo.append(nuevo)
+        return nuevo
+
+    def items_costo(self):
+        """Todo lo que va como fila en la tabla de costos: unidades + componentes."""
+        return self.unidades + self.componentes_costo
+
+    def total_mensual_ventas_pasadas(self):
+        totales = [0.0] * 12
+        for u in self.unidades:
+            vals = u.ventas_pasadas or []
+            for m in range(12):
+                if m < len(vals):
+                    totales[m] += vals[m]
+        return totales
+
+    def total_mensual_ventas_reales(self):
+        totales = [0.0] * 12
+        for u in self.unidades:
+            vals = u.ventas_reales or []
+            for m in range(12):
+                if m < len(vals):
+                    totales[m] += vals[m]
+        return totales
 
     def agregar_rubro(self, nombre, id, incidencia):
         nuevo_rubro = Rubro({
@@ -250,6 +291,14 @@ class Empresa:
         dic_anterior = self._a_fraccion(self.inflacion_dic_anterior)
         return [dic_anterior] + infl[0:11]                       # [Dic-ant, Ene..Nov]
 
+    def _factor_acumulado(self, mensuales_normalizadas):
+        factores = []
+        acumulado = 1.0
+        for mensual in mensuales_normalizadas:
+            acumulado *= (1 + mensual)
+            factores.append(acumulado)
+        return factores
+
     def factor_inflacion_acumulada(self):
         """
         Factor de inflacion mensual COMPUESTO (acumulado), un valor por mes.
@@ -257,38 +306,35 @@ class Empresa:
         factor[k] = factor[k-1] * (1 + infl[k]).
         Replica la fila de 'inflacion acumulada' del Excel (3.0, 3.09, 3.2136, ...).
         """
-        factores = []
-        acumulado = 1.0
-        for mensual in self.inflaciones_mensuales_normalizadas():
-            acumulado *= (1 + mensual)
-            factores.append(acumulado)
-        return factores
+        return self._factor_acumulado(self.inflaciones_mensuales_normalizadas())
 
-    def proyectar_serie(self, base, crecimiento, aplicar_rubro=True):
+    def proyectar_serie(self, base, crecimiento, aplicar_rubro=True, inflaciones=None):
         """
         Nucleo de proyeccion mes a mes para VENTAS y COSTOS.
         La inflacion mensual se aplica POR MES (independiente, NO acumulada),
             proyeccion[mes] = base[mes] * (1+crecimiento) * (1+inflacion_rubro) * (1+inflacion_mes_anterior)
+        `inflaciones` permite proyectar con otra serie mensual (p. ej. la REAL).
         """
         base = (base or [0.0] * 12)[:]
         normalizar_largo_12(base)
 
         rubro = self.inflacion_rubro_efectiva() if aplicar_rubro else 0.0
         crec = self._a_fraccion(crecimiento)
-        inflaciones = self.inflaciones_para_ventas()
+        if inflaciones is None:
+            inflaciones = self.inflaciones_para_ventas()
 
         proyectada = []
         for i in range(12):
             valor = base[i] * (1 + rubro) * (1 + crec) * (1 + inflaciones[i])
-                
+
             proyectada.append(round(valor, 2))
         return proyectada
 
     def proyectar_ventas(self, unidad):
         return self.proyectar_serie(unidad.ventas_pasadas, unidad.crecimiento)
 
-    def proyectar_costos(self, unidad):
-        return self.proyectar_serie(unidad.obtener_costos(), unidad.crecimiento)
+    def proyectar_costos(self, item):
+        return self.proyectar_serie(item.obtener_costos(), getattr(item, "crecimiento", 0))
 
     def proyectar_gastos(self, cuenta):
         """
@@ -297,6 +343,47 @@ class Empresa:
         """
         base_mensual = cuenta.gasto_mes_noviembre()
         factores = self.factor_inflacion_acumulada()
+        return [round(base_mensual * f, 2) for f in factores]
+
+    # ---- Inflacion REAL efectiva (Presupuesto Real): real donde se cargo, si no la proyectada ----
+
+    def inflaciones_mensuales_reales_efectivas(self):
+        """Valor (en %) de cada mes: el real si esta cargado, si no el proyectado."""
+        reales = self.inflaciones_mensuales_reales or [None] * 12
+        proy = self.inflaciones_mensuales or [0.0] * 12
+        efectivas = []
+        for i in range(12):
+            r = reales[i] if i < len(reales) else None
+            p = proy[i] if i < len(proy) else 0.0
+            efectivas.append(r if r is not None else p)
+        return efectivas
+
+    def _dic_anterior_real_efectivo(self):
+        return (self.inflacion_dic_anterior_real
+                if self.inflacion_dic_anterior_real is not None
+                else self.inflacion_dic_anterior)
+
+    def inflaciones_para_ventas_reales(self):
+        infl = [self._a_fraccion(v) for v in self.inflaciones_mensuales_reales_efectivas()]
+        dic_anterior = self._a_fraccion(self._dic_anterior_real_efectivo())
+        return [dic_anterior] + infl[0:11]
+
+    def factor_inflacion_acumulada_real(self):
+        return self._factor_acumulado(
+            [self._a_fraccion(v) for v in self.inflaciones_mensuales_reales_efectivas()]
+        )
+
+    def proyectar_ventas_real(self, unidad):
+        return self.proyectar_serie(unidad.ventas_pasadas, unidad.crecimiento,
+                                    inflaciones=self.inflaciones_para_ventas_reales())
+
+    def proyectar_costos_real(self, item):
+        return self.proyectar_serie(item.obtener_costos(), getattr(item, "crecimiento", 0),
+                                    inflaciones=self.inflaciones_para_ventas_reales())
+
+    def proyectar_gastos_real(self, cuenta):
+        base_mensual = cuenta.gasto_mes_noviembre()
+        factores = self.factor_inflacion_acumulada_real()
         return [round(base_mensual * f, 2) for f in factores]
 
     def calcular_venta_proyectada_mes_por_mes(self, unidad, inflaciones_mes_a_mes=None, crecimiento=None):
@@ -377,6 +464,11 @@ class Empresa:
             u.modo_costos = "manual"
             u.costos_reales = [0] * 12
 
+        for comp in self.componentes_costo:
+            comp.costos = (getattr(comp, "costos_reales", None) or [0] * 12)[:]
+            comp.modo_costos = "manual"
+            comp.costos_reales = [0] * 12
+
         for c in self.cuentas_contables:
             c.gastos_mes_a_mes = (getattr(c, "gastos_reales", None) or [0] * 12)[:]
             c.gastos_reales = [0] * 12
@@ -385,6 +477,10 @@ class Empresa:
         inflaciones = self.inflaciones_mensuales or [0.0] * 12
         if len(inflaciones) >= 12:
             self.inflacion_dic_anterior = inflaciones[11]
+
+        # El año nuevo arranca sin inflacion real cargada.
+        self.inflaciones_mensuales_reales = [None] * 12
+        self.inflacion_dic_anterior_real = None
 
         self.anio_base += 1
         self.calcular_proyeccion()
