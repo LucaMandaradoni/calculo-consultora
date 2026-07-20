@@ -38,7 +38,12 @@ def texto_aviso_datos_reales_detallado(faltantes, anio):
     `faltantes` es {"ventas": [meses], "costos": [meses], "gastos": [meses]}.
     Devuelve "" si no falta nada.
     """
-    etiquetas = (("ventas", "ventas"), ("costos", "costos"), ("gastos", "gastos"))
+    etiquetas = (
+        ("ventas", "ventas"),
+        ("costos", "costos"),
+        ("gastos", "gastos"),
+        ("inflación", "inflación"),
+    )
     partes = [
         f"{nombre} ({listar_meses(faltantes[clave])})"
         for clave, nombre in etiquetas

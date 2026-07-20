@@ -7,6 +7,7 @@ from ui.tablas.real_vs_proyectado import TablaRealVsProyeccionModel
 from ui.tablas.costos import TablaCostosModel
 from ui.widgets.seccion_resumen import SeccionResumen
 from ui.widgets.banner_aviso import BannerAviso
+from ui.widgets.controles_proyeccion import SeccionInflacionReal
 from ui.helpers.avisos import texto_aviso_datos_reales_detallado
 
 _ANO_ACTUAL = datetime.date.today().year
@@ -32,6 +33,11 @@ class TabPresupuestoEconomicoReal(QWidget):
         self.banner = BannerAviso()
         layout.addWidget(self.banner)
 
+        # Inflación mes a mes REAL: en gris la proyectada, en rojo la que se carga.
+        # Al cambiarla se recalculan los valores proyectados (grises) de las tablas.
+        self.controles = SeccionInflacionReal(controller, on_cambio=self._refrescar_tablas)
+        layout.addWidget(self.controles)
+
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
 
@@ -55,34 +61,34 @@ class TabPresupuestoEconomicoReal(QWidget):
                         emp, uni, "ventas_reales", mes, val
                     ),
                 proyeccion_fn=lambda emp, uni:
-                    controller.obtener_venta_proyectada_real(emp, uni),
+                    controller.obtener_venta_proyectada(emp, uni),
                 nombre_columna_0="Unidad",
                 facturacion_fn=lambda emp:
                     controller.facturacion_anual_real(emp),
             ),
         )
 
-        # --- Costos (unidades + componentes; con selector de Modo / % sobre ventas reales) ---
+        # --- Costos (con selector de Modo / % sobre ventas reales) ---
         self.seccion_costos = SeccionTablaMensual(
             titulo="Costos reales vs. proyectados",
             descripcion=descripcion_comun,
             model=TablaCostosModel(
-                get_items_fn=lambda emp: emp.items_costo(),
-                get_nombre_fn=lambda it: it.nombre,
-                get_valores_fn=lambda it: it.obtener_costos_reales(),
-                set_valor_fn=lambda emp, it, mes, val:
+                get_items_fn=lambda emp: emp.unidades,
+                get_nombre_fn=lambda uni: uni.nombre,
+                get_valores_fn=lambda uni: uni.obtener_costos_reales(),
+                set_valor_fn=lambda emp, uni, mes, val:
                     controller.actualizar_valor_generico(
-                        emp, it, "costos_reales", mes, val
+                        emp, uni, "costos_reales", mes, val
                     ),
-                set_modo_fn=lambda emp, it, modo:
-                    controller.actualizar_modo_costos_reales(emp, it, modo),
-                set_porcentaje_fn=lambda emp, it, pct:
-                    controller.actualizar_porcentaje_costos_reales(emp, it, pct),
-                get_modo_fn=lambda it: it.modo_costos_reales,
-                get_porcentaje_fn=lambda it: it.porcentaje_costos_reales,
-                proyeccion_fn=lambda emp, it:
-                    controller.obtener_costo_proyectado_real(emp, it),
-                nombre_columna_0="Unidad / Componente",
+                set_modo_fn=lambda emp, uni, modo:
+                    controller.actualizar_modo_costos_reales(emp, uni, modo),
+                set_porcentaje_fn=lambda emp, uni, pct:
+                    controller.actualizar_porcentaje_costos_reales(emp, uni, pct),
+                get_modo_fn=lambda uni: uni.modo_costos_reales,
+                get_porcentaje_fn=lambda uni: uni.porcentaje_costos_reales,
+                proyeccion_fn=lambda emp, uni:
+                    controller.obtener_costo_proyectado(emp, uni),
+                nombre_columna_0="Unidad",
                 facturacion_fn=lambda emp:
                     controller.facturacion_anual_real(emp),
                 estilo="overlay",
@@ -103,7 +109,7 @@ class TabPresupuestoEconomicoReal(QWidget):
                         emp, cta, "gastos_reales", mes, val
                     ),
                 proyeccion_fn=lambda emp, cta:
-                    controller.obtener_gasto_proyectado_real(emp, cta),
+                    controller.obtener_gasto_proyectado(emp, cta),
                 nombre_columna_0="Cuenta Contable",
                 facturacion_fn=lambda emp:
                     controller.facturacion_anual_real(emp),
@@ -132,11 +138,20 @@ class TabPresupuestoEconomicoReal(QWidget):
     def refrescar(self, empresa):
         self.empresa = empresa
         self._actualizar_etiquetas_anio(empresa)
-        self.seccion_resumen.refrescar(empresa)
-        self.seccion_ventas.refrescar(empresa)
-        self.seccion_costos.refrescar(empresa)
-        self.seccion_gastos.refrescar(empresa)
+        self.controles.refrescar(empresa)
+        self._refrescar_tablas()
         self.actualizar_avisos(empresa)
+
+    def _refrescar_tablas(self):
+        """Re-dibuja las tablas (las llama también el panel de inflación real, para
+        que los valores proyectados en gris muten con la inflación recién cargada)."""
+        if self.empresa is None:
+            return
+        self.seccion_resumen.refrescar(self.empresa)
+        self.seccion_ventas.refrescar(self.empresa)
+        self.seccion_costos.refrescar(self.empresa)
+        self.seccion_gastos.refrescar(self.empresa)
+        self.actualizar_avisos(self.empresa)
 
     def _actualizar_etiquetas_anio(self, empresa):
         if empresa is None:

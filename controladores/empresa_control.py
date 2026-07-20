@@ -432,12 +432,17 @@ class EmpresaController(QObject):
                 return True
         return False
 
+    def _inflacion_real_cargada(self, empresa, mes):
+        reales = empresa.inflaciones_mensuales_reales or []
+        return mes < len(reales) and reales[mes] is not None
+
     def faltantes_datos_reales(self, empresa):
         """
-        Para los meses ya finalizados, devuelve qué categorías siguen sin cargar:
-        {"ventas": [meses], "costos": [meses], "gastos": [meses]}  (índices 0..11).
+        Para los meses ya finalizados, devuelve qué sigue sin cargar:
+        {"ventas": [meses], "costos": [meses], "gastos": [meses], "inflación": [meses]}
+        (índices 0..11).
         """
-        faltantes = {"ventas": [], "costos": [], "gastos": []}
+        faltantes = {"ventas": [], "costos": [], "gastos": [], "inflación": []}
         if empresa is None:
             return faltantes
         for mes in self.meses_finalizados(empresa):
@@ -447,12 +452,14 @@ class EmpresaController(QObject):
                 faltantes["costos"].append(mes)
             if not self._gastos_cargados(empresa, mes):
                 faltantes["gastos"].append(mes)
+            if not self._inflacion_real_cargada(empresa, mes):
+                faltantes["inflación"].append(mes)
         return faltantes
 
     def hay_datos_reales_pendientes(self, empresa):
-        """True si falta cargar ventas y/o costos y/o gastos de algún mes finalizado."""
+        """True si falta cargar ventas, costos, gastos o inflación de un mes finalizado."""
         f = self.faltantes_datos_reales(empresa)
-        return bool(f["ventas"] or f["costos"] or f["gastos"])
+        return any(f[clave] for clave in f)
 
 
     # CIERRE DE AÑO / HISTORIAL

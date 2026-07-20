@@ -35,11 +35,12 @@ class _CongeladorColumna(QObject):
         f.setShowGrid(t.showGrid())
         f.setAlternatingRowColors(t.alternatingRowColors())
 
+        # El encabezado vertical (números de fila) de Qt ya queda fijo al scrollear
+        # horizontal, así que la vista congelada NO dibuja el suyo: sólo se corre
+        # hacia la derecha para arrancar justo después de él (ver _actualizar_geometria).
         vh = f.verticalHeader()
-        vh.setVisible(t.verticalHeader().isVisible())
+        vh.setVisible(False)
         vh.setDefaultSectionSize(t.verticalHeader().defaultSectionSize())
-        if t.verticalHeader().isVisible():
-            vh.setFixedWidth(t.verticalHeader().width())
 
         # La única columna visible (la 0) estira para llenar SIEMPRE el ancho de la
         # vista congelada, así no queda ninguna franja por la que se cuele el fondo.

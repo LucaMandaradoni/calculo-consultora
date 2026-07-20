@@ -65,6 +65,9 @@ class TarjetaMes(QFrame):
     def __init__(self, on_editar):
         super().__init__()
         self.setObjectName("TarjetaMes")
+        # Rol de color del valor dentro de la paleta del tema. En Presupuesto Real
+        # se usa "texto_ter" (proyectado, gris) o "peligro" (real cargado, rojo).
+        self._rol_color = "primario"
         lay = QVBoxLayout(self)
         lay.setContentsMargins(8, 7, 8, 8)
         lay.setSpacing(4)
@@ -97,8 +100,14 @@ class TarjetaMes(QFrame):
     def set_ratio(self, r):
         self.barra.set_ratio(r)
 
+    def set_rol_color(self, rol):
+        """Cambia el color del valor (rol de la paleta) y re-aplica el estilo."""
+        self._rol_color = rol
+        self.aplicar_tema()
+
     def aplicar_tema(self):
         c = tema.c
+        color = c.get(self._rol_color, c["primario"])
         self.setStyleSheet(f"""
             #TarjetaMes {{ background: {c['superficie_alt']}; border: 1px solid {c['borde']};
                 border-radius: 10px; }}
@@ -108,10 +117,10 @@ class TarjetaMes(QFrame):
             f"letter-spacing: 0.5px; background: transparent; border: none;"
         )
         self.spin.setStyleSheet(
-            f"QDoubleSpinBox {{ border: none; background: transparent; color: {c['primario']}; "
+            f"QDoubleSpinBox {{ border: none; background: transparent; color: {color}; "
             f"font-size: 14px; font-weight: 700; padding: 0; }}"
         )
-        self.barra.set_colores(c["primario"], c["borde"])
+        self.barra.set_colores(color, c["borde"])
 
 # Los 13 encabezados (Dic año anterior → Ene…Nov → Dic año actual) se construyen
 # dinámicamente a partir del año base de la empresa en TablaInflacionMensualModel._headers.
@@ -435,5 +444,138 @@ class SeccionControlesProyeccion(QFrame):
         self._notificar_cambio()
 
     def _notificar_cambio(self, *args):
+        if self.on_cambio:
+            self.on_cambio()
+
+
+class SeccionInflacionReal(QFrame):
+    """
+    Panel de la tab «Presupuesto Real»: inflación mes a mes REAL.
+
+    Muestra la inflación PROYECTADA (la cargada en Proyección Económica) en GRIS.
+    Cuando el usuario carga la inflación real de un mes, ese valor pasa a ROJO y
+    con él se recalculan los valores proyectados (grises) de las tablas de la tab.
+    No incluye la inflación del rubro: esa se define en Proyección Económica.
+    """
+
+    def __init__(self, controller, on_cambio=None):
+        super().__init__()
+        self.controller = controller
+        self.on_cambio = on_cambio
+        self.empresa = None
+        self._valores_mostrados = [0.0] * 13
+
+        self.setObjectName("PanelControles")
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(18, 14, 18, 16)
+        root.setSpacing(10)
+
+        fila_titulo = QHBoxLayout()
+        fila_titulo.setSpacing(9)
+        self.lbl_icono_titulo = QLabel("📊")
+        self.lbl_titulo = QLabel(f"Proyección vs realidad {_ANO_ACTUAL}")
+        fila_titulo.addWidget(self.lbl_icono_titulo)
+        fila_titulo.addWidget(self.lbl_titulo)
+        fila_titulo.addStretch()
+        root.addLayout(fila_titulo)
+
+        self.lbl_infl = QLabel()
+        self.lbl_infl.setWordWrap(True)
+        root.addWidget(self.lbl_infl)
+
+        cont_meses = QWidget()
+        fila_meses = QHBoxLayout(cont_meses)
+        fila_meses.setContentsMargins(0, 2, 0, 0)
+        fila_meses.setSpacing(6)
+        self.tarjetas = []
+        for i in range(13):
+            t = TarjetaMes(on_editar=lambda v, idx=i: self._editar_mes(idx, v))
+            self.tarjetas.append(t)
+            fila_meses.addWidget(t, stretch=1)
+        root.addWidget(cont_meses)
+
+        tema.cambiado.connect(self._aplicar_tema)
+        self._aplicar_tema()
+
+    # ---- tema ----
+
+    def _aplicar_tema(self):
+        c = tema.c
+        self.setStyleSheet(f"""
+            #PanelControles {{
+                background: {c['superficie']};
+                border: 1px solid {c['borde']};
+                border-radius: 12px;
+            }}
+        """)
+        self.lbl_icono_titulo.setStyleSheet("font-size: 17px; background: transparent;")
+        self.lbl_titulo.setStyleSheet(f"font-size: 16px; font-weight: 700; color: {c['texto']};")
+        self.lbl_infl.setStyleSheet(f"color: {c['texto_sec']}; font-size: 12px; font-weight: 600;")
+        for t in self.tarjetas:
+            t.aplicar_tema()
+
+    # ---- datos ----
+
+    def refrescar(self, empresa):
+        self.empresa = empresa
+        if empresa is None:
+            return
+        anio = datetime.date.today().year
+        self.lbl_titulo.setText(f"Proyección vs realidad {anio}")
+        self.lbl_infl.setText(
+            f"Inflación mensual real — {anio - 1} / {anio}\n"
+            "En gris la proyectada; escribí la real de un mes y queda en rojo "
+            "(con ella se recalculan los valores proyectados de las tablas)."
+        )
+        self._poblar_meses(empresa)
+
+    def _estado_meses(self, empresa):
+        """Devuelve (valores efectivos, flags de 'es real') para los 13 casilleros."""
+        efectivas = empresa.inflaciones_mensuales_reales_efectivas()
+        reales = empresa.inflaciones_mensuales_reales or [None] * 12
+
+        dic_real = empresa.inflacion_dic_anterior_real
+        dic_valor = dic_real if dic_real is not None else empresa.inflacion_dic_anterior
+
+        valores = [dic_valor] + list(efectivas)
+        es_real = [dic_real is not None] + [
+            (reales[i] is not None if i < len(reales) else False) for i in range(12)
+        ]
+        return valores, es_real
+
+    def _poblar_meses(self, empresa):
+        anterior = datetime.date.today().year - 1
+        etiquetas = [f"DIC {anterior}"] + [m.upper() for m in _MESES_CORTOS]
+        valores, es_real = self._estado_meses(empresa)
+
+        for tarjeta, etiqueta, valor, real in zip(self.tarjetas, etiquetas, valores, es_real):
+            tarjeta.set_mes(etiqueta)
+            tarjeta.set_valor(valor)
+            tarjeta.set_rol_color("peligro" if real else "texto_ter")
+
+        self._valores_mostrados = list(valores)
+        self._refrescar_barras()
+
+    def _refrescar_barras(self):
+        valores = [t.spin.value() for t in self.tarjetas]
+        maximo = max([abs(v) for v in valores] + [0.0001])
+        for t, v in zip(self.tarjetas, valores):
+            t.set_ratio(abs(v) / maximo if maximo else 0.0)
+
+    def _editar_mes(self, idx, valor):
+        """Carga la inflación REAL del mes. Sólo marca como real si el valor cambió
+        respecto del mostrado (así, entrar y salir de un casillero no lo pisa)."""
+        if self.empresa is None:
+            return
+        if abs(valor - self._valores_mostrados[idx]) < 1e-9:
+            return
+
+        if idx == 0:
+            self.controller.actualizar_inflacion_dic_anterior_real(self.empresa, valor)
+        else:
+            self.controller.actualizar_inflacion_mensual_real(self.empresa, idx - 1, valor)
+
+        self._poblar_meses(self.empresa)
         if self.on_cambio:
             self.on_cambio()
