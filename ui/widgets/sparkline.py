@@ -1,7 +1,7 @@
 """Mini gráfico de línea (sparkline) para las tarjetas KPI."""
 
 from PySide6.QtWidgets import QWidget
-from PySide6.QtCore import Qt, QPointF, QRectF
+from PySide6.QtCore import Qt, QPointF, QRectF, QSize
 from PySide6.QtGui import QPainter, QColor, QPen, QBrush, QLinearGradient, QPainterPath
 
 
@@ -10,7 +10,11 @@ class Sparkline(QWidget):
         super().__init__(parent)
         self._valores = []
         self._color = color
-        self.setMinimumSize(70, 34)
+        # Sólo altura mínima: el ancho lo maneja la tarjeta (para poder encogerse).
+        self.setMinimumHeight(34)
+
+    def sizeHint(self):
+        return QSize(88, 38)
 
     def set_color(self, color):
         self._color = color

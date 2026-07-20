@@ -113,7 +113,9 @@ class SeccionTablaMensual(QWidget):
         # """)
 
         self.tabla.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
-        self.tabla.setMinimumHeight(320)
+        # Altura mínima modesta para que la app entre en pantallas bajas / con
+        # escalado de Windows alto; las filas de sobra scrollean dentro de la tabla.
+        self.tabla.setMinimumHeight(170)
 
 
         layout.addWidget(self.label)

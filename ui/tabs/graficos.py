@@ -59,7 +59,7 @@ class _GraficoComparativo(QWidget):
         # Contenedor del gráfico
         self.chart_view = QChartView()
         self.chart_view.setRenderHint(QPainter.Antialiasing)
-        self.chart_view.setMinimumHeight(380)
+        self.chart_view.setMinimumHeight(270)
         self.layout_principal.addWidget(self.chart_view)
 
         tema.cambiado.connect(self._on_tema)

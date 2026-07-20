@@ -789,7 +789,22 @@
             "anio_base": 2026,
             "historial": [],
             "unidades_de_negocio": [],
-            "rubros": [],
+            "rubros": [
+                {
+                    "id": 1,
+                    "nombre": "ruubro 1",
+                    "incidencia": 100.0,
+                    "elementos": [
+                        {
+                            "id": 1,
+                            "nombre": "hola",
+                            "incidencia": 1203.0,
+                            "precio_enero": 100.0,
+                            "precio_diciembre": 100.0
+                        }
+                    ]
+                }
+            ],
             "cuentas_contables": []
         },
         {

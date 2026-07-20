@@ -10,14 +10,21 @@ if RAIZ_PROYECTO not in sys.path:
     sys.path.insert(0, RAIZ_PROYECTO)
 
 
+from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import Qt
+
+# Escalado High-DPI: respetar EXACTAMENTE la escala de Windows (125%, 150%, etc.)
+# en vez de redondearla. Debe fijarse ANTES de crear el QApplication.
+QApplication.setHighDpiScaleFactorRoundingPolicy(
+    Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
+)
+
 from backend.gestorEmpresa import GestorEmpresas
 from backend.helpers_json import RepoEmpresa
 from controladores.empresa_control import EmpresaController
 from ui.main_window import MainWindow
 from ui.helpers.tema import tema
 from ui.helpers.estilos import estilos_globales
-
-from PySide6.QtWidgets import QApplication
 
 
 def main():
@@ -35,7 +42,9 @@ def main():
     controller = EmpresaController(gestor)
 
     window = MainWindow(controller)
-    window.show()
+    # Maximizada: usa toda la pantalla disponible sin importar la resolución ni el
+    # nivel de escalado de Windows (evita que quede más grande que la pantalla).
+    window.showMaximized()
 
     sys.exit(app.exec())
 

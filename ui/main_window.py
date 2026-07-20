@@ -2,7 +2,7 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout,
     QComboBox, QLabel, QStackedWidget, QMainWindow, QButtonGroup,
     QFrame, QPushButton, QInputDialog, QMessageBox,
-    QGraphicsDropShadowEffect, QSizePolicy
+    QGraphicsDropShadowEffect, QSizePolicy, QScrollArea
 )
 from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QColor
@@ -106,12 +106,16 @@ class KpiCard(QFrame):
         self.acento_role = acento_role    # color de badge/sparkline
         self.setObjectName("KPICard")
 
+        # La tarjeta puede encogerse: no debe imponer un ancho mínimo grande (si no,
+        # en pantallas chicas / con escalado de Windows > 100% la ventana se corta).
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(18, 16, 18, 16)
-        lay.setSpacing(14)
+        lay.setContentsMargins(16, 14, 16, 14)
+        lay.setSpacing(12)
 
         self.badge = QLabel(emoji)
-        self.badge.setFixedSize(46, 46)
+        self.badge.setFixedSize(44, 44)
         self.badge.setAlignment(Qt.AlignCenter)
         lay.addWidget(self.badge, alignment=Qt.AlignTop)
 
@@ -120,6 +124,9 @@ class KpiCard(QFrame):
         self.lbl_titulo = QLabel(titulo.upper())
         self.lbl_titulo.setWordWrap(True)
         self.lbl_valor = QLabel("$0")
+        # El valor puede achicarse (no fuerza su ancho de texto como mínimo).
+        self.lbl_valor.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.lbl_valor.setMinimumWidth(0)
         self.lbl_delta = QLabel("")
         col.addWidget(self.lbl_titulo)
         col.addWidget(self.lbl_valor)
@@ -127,7 +134,9 @@ class KpiCard(QFrame):
         lay.addLayout(col, stretch=1)
 
         self.spark = Sparkline()
-        self.spark.setFixedWidth(120)
+        self.spark.setMinimumWidth(0)
+        self.spark.setMaximumWidth(120)
+        self.spark.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
         lay.addWidget(self.spark)
 
         self.sombra = QGraphicsDropShadowEffect()
@@ -135,6 +144,12 @@ class KpiCard(QFrame):
         self.setGraphicsEffect(self.sombra)
 
         self.aplicar_tema()
+
+    def resizeEvent(self, event):
+        # Priorizamos el NÚMERO: la sparkline (decorativa) sólo se muestra cuando la
+        # tarjeta es lo bastante ancha para que el valor entre completo al lado.
+        super().resizeEvent(event)
+        self.spark.setVisible(self.width() >= 430)
 
     def _color_suave(self, role):
         return {"primario": "primario_suave", "exito": "exito_suave",
@@ -188,6 +203,9 @@ class MainWindow(QMainWindow):
         self.controller = controller
         self._cierre_ofrecido = set()
         self.setWindowTitle("Consultora")
+        # Tamaño mínimo modesto: la ventana puede achicarse para caber en pantallas
+        # chicas o con escalado de Windows alto. El contenido ancho scrollea solo.
+        self.setMinimumSize(900, 600)
         self.resize(1360, 880)
         self.crear_ui()
         self.conectar_signals()
@@ -370,7 +388,15 @@ class MainWindow(QMainWindow):
         for _icon, _titulo, attr in NAV:
             self.stack.addWidget(getattr(self, attr))
 
-        lay.addWidget(self.stack, stretch=1)
+        # La pila va dentro de un scroll VERTICAL: si la ventana es baja (pantallas
+        # chicas o escalado de Windows alto), el contenido scrollea en vez de cortarse.
+        # El scroll horizontal queda apagado porque las tablas anchas scrollean solas.
+        self.scroll_paginas = QScrollArea()
+        self.scroll_paginas.setWidgetResizable(True)
+        self.scroll_paginas.setFrameShape(QScrollArea.NoFrame)
+        self.scroll_paginas.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.scroll_paginas.setWidget(self.stack)
+        lay.addWidget(self.scroll_paginas, stretch=1)
 
         self.nav_buttons[0].setChecked(True)
         return contenido
@@ -383,9 +409,12 @@ class MainWindow(QMainWindow):
         titulos.setSpacing(2)
         self.lbl_bienvenida = QLabel("¡Bienvenido de vuelta!")
         self.lbl_subtitulo = QLabel("Acá tenés el resumen de tu empresa y proyecciones.")
+        # Los títulos pueden achicarse para no forzar el ancho de la ventana.
+        for _l in (self.lbl_bienvenida, self.lbl_subtitulo):
+            _l.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         titulos.addWidget(self.lbl_bienvenida)
         titulos.addWidget(self.lbl_subtitulo)
-        barra.addLayout(titulos)
+        barra.addLayout(titulos, stretch=1)
         barra.addStretch()
 
         self.boton_cerrar_anio = QPushButton("🔄  Cerrar año")
