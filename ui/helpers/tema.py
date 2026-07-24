@@ -37,10 +37,17 @@ def _leer_prefs():
 
 
 def _guardar_prefs(data):
+    """
+    Persiste `data` MEZCLANDO con lo que ya haya (no pisa el resto de las
+    preferencias): así el tema y el zoom conviven en el mismo archivo sin
+    borrarse entre sí.
+    """
     try:
+        actuales = _leer_prefs()
+        actuales.update(data)
         os.makedirs(os.path.dirname(_PATH_PREFS), exist_ok=True)
         with open(_PATH_PREFS, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=4)
+            json.dump(actuales, f, indent=4)
     except Exception:
         pass
 

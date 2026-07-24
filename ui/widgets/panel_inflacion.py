@@ -13,11 +13,12 @@ subclases; el resto lo pone esta clase.
 from PySide6.QtCore import Qt, QRectF
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
-    QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget,
+    QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget,
 )
 
 from helpers.calendario import MESES_DEL_ANIO, anio_pasado, etiqueta_mes
 from ui.helpers.tema import tema
+from ui.helpers.escala import escala
 
 #: Trece casilleros: diciembre del año anterior + los doce meses del año.
 CASILLEROS = MESES_DEL_ANIO + 1
@@ -129,16 +130,20 @@ class TarjetaMes(QFrame):
     def aplicar_tema(self):
         c = tema.c
         color = c.get(self._rol_color, c["primario"])
+        # Ancho mínimo para que el valor (p. ej. "136.72%") siempre entre: así la
+        # tarjeta no se deforma cuando hay poco espacio (pantalla chica o mucho
+        # zoom del sistema). Cuando no entran las 13, la fila scrollea en horizontal.
+        self.setMinimumWidth(escala.px(66))
         self.setStyleSheet(f"""
             #TarjetaMes {{ background: {c['superficie_alt']}; border: 1px solid {c['borde']};
                 border-radius: 10px; }}
         """)
         self.lbl_mes.setStyleSheet(
-            f"color: {c['texto_sec']}; font-size: 10px; font-weight: 700; "
+            f"color: {c['texto_sec']}; font-size: {escala.px(10)}px; font-weight: 700; "
             f"letter-spacing: 0.5px; background: transparent; border: none;")
         self.spin.setStyleSheet(
             f"QDoubleSpinBox {{ border: none; background: transparent; color: {color}; "
-            f"font-size: 14px; font-weight: 700; padding: 0; }}")
+            f"font-size: {escala.px(14)}px; font-weight: 700; padding: 0; }}")
         self.barra.set_colores(color, c["borde"])
 
 
@@ -202,11 +207,36 @@ class PanelInflacionMensual(QFrame):
     def contenedor_de_tarjetas(self):
         contenedor = QWidget()
         fila = QHBoxLayout(contenedor)
-        fila.setContentsMargins(0, 2, 0, 0)
+        fila.setContentsMargins(0, 2, 0, 2)
         fila.setSpacing(6)
         for tarjeta in self.tarjetas:
             fila.addWidget(tarjeta, stretch=1)
-        return contenedor
+        self._fila_tarjetas = contenedor
+
+        # Las 13 tarjetas van dentro de un scroll HORIZONTAL: si no entran (pantalla
+        # chica o zoom del sistema alto), en vez de aplastarse aparece una barra y
+        # se corren de lado. Con `widgetResizable` el contenido se estira para llenar
+        # cuando hay lugar y sólo scrollea cuando el ancho mínimo (las 13 tarjetas
+        # con su ancho mínimo) no entra en el viewport.
+        scroll = QScrollArea()
+        scroll.setWidget(contenedor)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.viewport().setAutoFillBackground(False)
+        scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+        self._scroll_tarjetas = scroll
+        self._ajustar_alto_tarjetas()
+        return scroll
+
+    def _ajustar_alto_tarjetas(self):
+        """Fija el alto del scroll al de una tarjeta + la barra horizontal."""
+        if not hasattr(self, "_scroll_tarjetas"):
+            return
+        alto = self.tarjetas[0].sizeHint().height()
+        alto += self._scroll_tarjetas.horizontalScrollBar().sizeHint().height() + 4
+        self._scroll_tarjetas.setFixedHeight(alto)
 
     def _armar_cuerpo(self):
         """Disposicion por defecto: la leyenda y debajo la fila de tarjetas."""
@@ -224,13 +254,15 @@ class PanelInflacionMensual(QFrame):
                 border-radius: 12px;
             }}
         """)
-        self.lbl_icono_titulo.setStyleSheet("font-size: 17px; background: transparent;")
+        self.lbl_icono_titulo.setStyleSheet(f"font-size: {escala.px(17)}px; background: transparent;")
         self.lbl_titulo.setStyleSheet(
-            f"font-size: 16px; font-weight: 700; color: {c['texto']};")
+            f"font-size: {escala.px(16)}px; font-weight: 700; color: {c['texto']};")
         self.lbl_infl.setStyleSheet(
-            f"color: {c['texto_sec']}; font-size: 12px; font-weight: 600;")
+            f"color: {c['texto_sec']}; font-size: {escala.px(12)}px; font-weight: 600;")
         for tarjeta in self.tarjetas:
             tarjeta.aplicar_tema()
+        # Con el zoom cambia el alto de las tarjetas: reajustar el del scroll.
+        self._ajustar_alto_tarjetas()
         self.aplicar_tema_propio()
 
     def aplicar_tema_propio(self):

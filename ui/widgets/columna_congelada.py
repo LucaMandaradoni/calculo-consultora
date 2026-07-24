@@ -122,6 +122,18 @@ class _CongeladorColumna(QObject):
         self.frozen.setColumnWidth(0, self.tabla.columnWidth(0))
         self._actualizar_geometria()
 
+    def sincronizar(self):
+        """
+        Vuelve a copiar del original el alto de fila y el ancho de la columna 0.
+        La llama la sección cuando cambia el zoom, DESPUÉS de haber ajustado el
+        alto de fila del original: si no, la vista congelada se quedaría con las
+        filas al alto viejo y los nombres aparecerían amontonados arriba.
+        """
+        self.frozen.verticalHeader().setDefaultSectionSize(
+            self.tabla.verticalHeader().defaultSectionSize())
+        self.frozen.setColumnWidth(0, self.tabla.columnWidth(0))
+        self._actualizar_geometria()
+
     def _actualizar_geometria(self):
         t, f = self.tabla, self.frozen
         x = t.frameWidth()

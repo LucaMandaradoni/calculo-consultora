@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
 )
 
 from helpers.calendario import MESES_DEL_ANIO, anio_actual, anio_pasado
+from ui.helpers.escala import escala
 from ui.helpers.formato import formatear_porcentaje
 from ui.helpers.tema import tema
 from ui.widgets.panel_inflacion import (
@@ -88,17 +89,17 @@ class SeccionControlesProyeccion(PanelInflacionMensual):
         c = tema.c
         self.lbl_rubro.setStyleSheet(f"font-weight: 600; color: {c['texto']};")
         self.lbl_calculada.setStyleSheet(
-            f"color: {c['primario']}; font-weight: 700; font-size: 14px; "
+            f"color: {c['primario']}; font-weight: 700; font-size: {escala.px(14)}px; "
             f"background: {c['primario_suave']}; border-radius: 7px; padding: 4px 10px;")
         self.card_sabias.setStyleSheet(f"""
             #CardSabias {{ background: {c['superficie_alt']}; border: 1px solid {c['borde']};
                 border-radius: 12px; }}
         """)
-        self.sabias_icono.setStyleSheet("font-size: 15px; background: transparent;")
+        self.sabias_icono.setStyleSheet(f"font-size: {escala.px(15)}px; background: transparent;")
         self.sabias_titulo.setStyleSheet(
-            f"color: {c['texto']}; font-weight: 700; font-size: 13px; background: transparent;")
+            f"color: {c['texto']}; font-weight: 700; font-size: {escala.px(13)}px; background: transparent;")
         self.sabias_texto.setStyleSheet(
-            f"color: {c['texto_sec']}; font-size: 12px; background: transparent;")
+            f"color: {c['texto_sec']}; font-size: {escala.px(12)}px; background: transparent;")
 
     # ---------------------------------- datos ----------------------------------
 

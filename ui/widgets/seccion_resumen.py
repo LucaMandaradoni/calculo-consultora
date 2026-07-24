@@ -7,6 +7,7 @@ from ui.tablas.resumen import TablaResumenModel
 from ui.helpers.tema import tema
 from ui.helpers.tablas import hacer_tabla_proporcional
 from ui.widgets.columna_congelada import congelar_primera_columna
+from ui.helpers.escala import escala
 
 
 class SeccionResumen(QWidget):
@@ -32,10 +33,10 @@ class SeccionResumen(QWidget):
         self.model = TablaResumenModel(controller, series_fn)
         self.tabla = QTableView()
         self.tabla.setModel(self.model)
-        self.tabla.horizontalHeader().setMinimumSectionSize(46)
+        self.tabla.horizontalHeader().setMinimumSectionSize(escala.px(46))
         self._ajustador = hacer_tabla_proporcional(self.tabla)
         self.tabla.verticalHeader().setVisible(False)
-        self.tabla.verticalHeader().setDefaultSectionSize(38)
+        self.tabla.verticalHeader().setDefaultSectionSize(escala.px(38))
         self.tabla.setAlternatingRowColors(True)
         self.tabla.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.tabla.setSelectionMode(QAbstractItemView.NoSelection)
@@ -47,7 +48,15 @@ class SeccionResumen(QWidget):
 
     def _aplicar_tema_desc(self):
         if self._lbl_desc is not None:
-            self._lbl_desc.setStyleSheet(f"color: {tema.c['texto_sec']}; font-size: 13px;")
+            self._lbl_desc.setStyleSheet(f"color: {tema.c['texto_sec']}; font-size: {escala.px(13)}px;")
+
+    def _aplicar_zoom(self):
+        """La llama la ventana al cambiar el zoom (sólo en la página visible)."""
+        self.tabla.verticalHeader().setDefaultSectionSize(escala.px(38))
+        self.tabla.horizontalHeader().setMinimumSectionSize(escala.px(46))
+        self._aplicar_tema_desc()
+        self._ajustador.programar()
+        self._ajustar_altura()
 
     def refrescar(self, empresa):
         self.model.actualizar_datos(empresa)

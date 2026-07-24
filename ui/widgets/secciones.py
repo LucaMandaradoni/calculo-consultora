@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
 
 from helpers.calendario import anio_actual, anio_pasado
 from ui.helpers.tema import tema
+from ui.helpers.escala import escala
 
 
 
@@ -176,11 +177,11 @@ class SeccionParametrosEmpresa(QFrame):
                 border-radius: 14px;
             }}
         """)
-        self.lbl_icono_titulo.setStyleSheet("font-size: 16px; background: transparent;")
-        self.titulo.setStyleSheet(f"font-size: 15px; font-weight: 700; color: {c['texto']};")
+        self.lbl_icono_titulo.setStyleSheet(f"font-size: {escala.px(16)}px; background: transparent;")
+        self.titulo.setStyleSheet(f"font-size: {escala.px(15)}px; font-weight: 700; color: {c['texto']};")
 
         for lbl in (self.lbl_ganancia, self.lbl_markup, self.lbl_dolar, self.lbl_gasto):
-            lbl.setStyleSheet(f"color: {c['texto']}; font-size: 13px; font-weight: 600;")
+            lbl.setStyleSheet(f"color: {c['texto']}; font-size: {escala.px(13)}px; font-weight: 600;")
 
         estilo_input = f"""
             QDoubleSpinBox {{
@@ -189,7 +190,7 @@ class SeccionParametrosEmpresa(QFrame):
                 padding: 8px 11px;
                 background: {c['input_bg']};
                 color: {c['texto']};
-                font-size: 13px;
+                font-size: {escala.px(13)}px;
                 min-height: 20px;
             }}
             QDoubleSpinBox:focus {{ border: 1px solid {c['primario']}; }}
@@ -215,7 +216,7 @@ class SeccionParametrosEmpresa(QFrame):
         self._estilizar_toggle(self.btn_usd, self.btn_ars)
         self._estilizar_toggle(self.btn_gasto_auto, self.btn_gasto_manual)
 
-        self.lbl_hint_gasto.setStyleSheet(f"color: {c['texto_sec']}; font-size: 11px;")
+        self.lbl_hint_gasto.setStyleSheet(f"color: {c['texto_sec']}; font-size: {escala.px(11)}px;")
         self._actualizar_hint_gasto()
 
     def _estilizar_toggle(self, btn_izq, btn_der):
@@ -224,7 +225,7 @@ class SeccionParametrosEmpresa(QFrame):
             QPushButton {{
                 border: 1px solid {c['borde']};
                 padding: 4px 12px;
-                font-size: 12px;
+                font-size: {escala.px(12)}px;
                 font-weight: 600;
                 background: {c['superficie']};
                 color: {c['texto_sec']};

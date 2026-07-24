@@ -20,10 +20,13 @@ from helpers.calendario import anio_actual, anio_pasado
 from ui.helpers.tema import tema
 from ui.helpers.estilos import (
     estilo_boton_primario, estilo_boton_peligro, estilo_boton_secundario,
+    estilos_zoom_contenido,
 )
 from ui.widgets.switch import Switch
 from ui.widgets.sparkline import Sparkline
+from ui.widgets.barra_zoom import BarraZoom
 from ui.helpers.formato import formatear_monto
+from ui.helpers.escala import escala
 
 
 # Navegación: (emoji, título, atributo de la página).
@@ -39,7 +42,7 @@ NAV = [
 ]
 
 # Leyenda de atajos que se muestra debajo de la navegación.
-LEYENDA_ATAJOS = "W / S  navegar    ·    A / D  subpestañas"
+LEYENDA_ATAJOS = "W / S  navegar   ·   A / D  subpestañas\nE / R  zoom"
 
 
 class NavButton(QPushButton):
@@ -208,6 +211,8 @@ class MainWindow(QMainWindow):
         self._cierre_ofrecido = set()
         # Páginas cuyos datos quedaron viejos y hay que recalcular al mostrarlas.
         self._paginas_desactualizadas = set(range(len(NAV)))
+        # Páginas que todavía no reflejan el zoom vigente (se re-estilan al abrirlas).
+        self._paginas_zoom_desactualizadas = set(range(len(NAV)))
         self.setWindowTitle("Consultora")
         # Tamaño mínimo modesto: la ventana puede achicarse para caber en pantallas
         # chicas o con escalado de Windows alto. El contenido ancho scrollea solo.
@@ -227,18 +232,22 @@ class MainWindow(QMainWindow):
     #: S (abajo); las subpestañas de la página con A y D.
     _PASOS_NAV = {Qt.Key_W: -1, Qt.Key_S: 1}
     _PASOS_SUBTAB = {Qt.Key_A: -1, Qt.Key_D: 1}
+    #: Zoom del contenido: E acerca, R aleja.
+    _TECLAS_ZOOM = {Qt.Key_E: "aumentar", Qt.Key_R: "disminuir"}
 
     def eventFilter(self, obj, event):
         """
         Filtro a nivel de aplicación: corre para CADA evento de CADA widget
-        (decenas de miles al navegar). Por eso descarta en dos comparaciones lo
-        que no es una tecla de atajo, antes de mirar el foco o los popups, que
-        son consultas bastante más caras.
+        (decenas de miles al navegar). Por eso descarta primero lo que no es una
+        tecla de atajo, antes de mirar el foco o los popups, que son consultas
+        bastante más caras.
         """
         if event.type() != QEvent.KeyPress:
             return False
-        paso = self._PASOS_NAV.get(event.key()) or self._PASOS_SUBTAB.get(event.key())
-        if paso is None or event.modifiers():
+        key = event.key()
+        es_atajo = (key in self._PASOS_NAV or key in self._PASOS_SUBTAB
+                    or key in self._TECLAS_ZOOM)
+        if not es_atajo or event.modifiers():
             return False
 
         # Con un desplegable abierto, las teclas son suyas (elegir una opción).
@@ -251,10 +260,12 @@ class MainWindow(QMainWindow):
         if isinstance(QApplication.focusWidget(), (QLineEdit, QAbstractSpinBox)):
             return False
 
-        if event.key() in self._PASOS_NAV:
-            self._mover_pagina(paso)
+        if key in self._PASOS_NAV:
+            self._mover_pagina(self._PASOS_NAV[key])
+        elif key in self._PASOS_SUBTAB:
+            self._mover_subtab(self._PASOS_SUBTAB[key])
         else:
-            self._mover_subtab(paso)
+            getattr(escala, self._TECLAS_ZOOM[key])()
         return True
 
     def _subtabs_actuales(self):
@@ -356,6 +367,7 @@ class MainWindow(QMainWindow):
         lay.addSpacing(8)
         self.lbl_leyenda_atajos = QLabel(LEYENDA_ATAJOS)
         self.lbl_leyenda_atajos.setAlignment(Qt.AlignCenter)
+        self.lbl_leyenda_atajos.setWordWrap(True)
         lay.addWidget(self.lbl_leyenda_atajos)
 
         lay.addStretch()
@@ -479,6 +491,10 @@ class MainWindow(QMainWindow):
             "QScrollArea > QWidget > QWidget { background: transparent; }"
         )
         lay.addWidget(self.scroll_paginas, stretch=1)
+
+        # Barra de zoom fija al pie del contenido (no de la barra lateral).
+        self.barra_zoom = BarraZoom()
+        lay.addWidget(self.barra_zoom)
 
         self.nav_buttons[0].setChecked(True)
         return contenido
@@ -640,6 +656,7 @@ class MainWindow(QMainWindow):
         self.controller.estructura_empresa_cambiada.connect(self.refrescar_ui)
         self.controller.valor_unidades_cambiado.connect(self.actualizar_kpi_actual)
         self.controller.valor_unidades_cambiado.connect(self._on_valores_cambiados)
+        escala.cambiado.connect(self._on_zoom_cambiado)
 
     # ------------------------------------------------------------ navegación
 
@@ -654,7 +671,33 @@ class MainWindow(QMainWindow):
         self.kpi_container.setVisible(NAV[idx][2] != "tab_inflacion")
 
         self._refrescar_pagina(idx)
+        self._reestilar_zoom_si_hace_falta(idx)
         self._actualizar_badges_datos_reales()
+
+    # -------------------------------- zoom perezoso --------------------------------
+    # Aplicar el zoom re-estila el subárbol de la página (fuentes de tablas y
+    # pestañas + alto de fila). Hacerlo sobre las 7 páginas a la vez costaba
+    # segundos (re-polish de todo el árbol). Se re-estila sólo la página visible;
+    # las demás quedan marcadas y se re-estilan al abrirlas.
+
+    def _on_zoom_cambiado(self):
+        self._paginas_zoom_desactualizadas = set(range(len(NAV)))
+        self._reestilar_zoom_si_hace_falta(self.stack.currentIndex())
+
+    def _reestilar_zoom_si_hace_falta(self, idx):
+        if idx not in self._paginas_zoom_desactualizadas:
+            return
+        pagina = getattr(self, NAV[idx][2])
+        # Overlay chico (sólo tamaños) sobre la página: escala tablas y pestañas
+        # sin re-aplicar el stylesheet global de toda la app.
+        pagina.setStyleSheet(estilos_zoom_contenido())
+        # Los widgets con estilo propio (paneles, títulos, tablas mensuales) no los
+        # alcanza el overlay: se les pide re-aplicar su estilo a la escala nueva.
+        for widget in pagina.findChildren(QWidget):
+            reestilar = getattr(widget, "_aplicar_zoom", None) or getattr(widget, "_aplicar_tema", None)
+            if reestilar is not None:
+                reestilar()
+        self._paginas_zoom_desactualizadas.discard(idx)
 
     # ---------------------------- refresco perezoso ----------------------------
     # Recalcular una pestaña cuesta caro (proyecciones + medir los anchos de todas
@@ -756,6 +799,7 @@ class MainWindow(QMainWindow):
         # vista: las demás esperan a que el usuario las abra.
         self._marcar_paginas_desactualizadas()
         self._refrescar_pagina(self.stack.currentIndex())
+        self._reestilar_zoom_si_hace_falta(self.stack.currentIndex())
 
         self._actualizar_etiquetas_anio(empresa)
         self._actualizar_badges_datos_reales()

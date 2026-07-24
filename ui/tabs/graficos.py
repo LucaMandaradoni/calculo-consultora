@@ -12,6 +12,7 @@ from ui.helpers.avisos import texto_aviso_datos_reales_detallado
 from ui.helpers.tema import tema
 from ui.helpers.formato import formatear_monto
 from helpers.calendario import MESES_DEL_ANIO, MESES_NOMBRES, anio_actual
+from ui.helpers.escala import escala
 
 
 # Color de la serie proyectada (el plan)
@@ -138,12 +139,12 @@ class _GraficoComparativo(QWidget):
 
         lbl_t = QLabel(titulo.upper())
         lbl_t.setStyleSheet(
-            f"color: {c['texto_sec']}; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;"
+            f"color: {c['texto_sec']}; font-size: {escala.px(11)}px; font-weight: 700; letter-spacing: 0.5px;"
         )
         lbl_t.setWordWrap(True)
 
         lbl_v = QLabel(valor)
-        lbl_v.setStyleSheet(f"color: {color_valor}; font-size: 20px; font-weight: 800;")
+        lbl_v.setStyleSheet(f"color: {color_valor}; font-size: {escala.px(20)}px; font-weight: 800;")
 
         lay.addWidget(lbl_t)
         lay.addWidget(lbl_v)
@@ -291,8 +292,8 @@ class TabGraficos(QWidget):
 
     def _aplicar_tema(self):
         c = tema.c
-        self.encabezado.setStyleSheet(f"font-size: 20px; font-weight: 800; color: {c['texto']};")
-        self.subtitulo.setStyleSheet(f"color: {c['texto_sec']}; font-size: 13px;")
+        self.encabezado.setStyleSheet(f"font-size: {escala.px(20)}px; font-weight: 800; color: {c['texto']};")
+        self.subtitulo.setStyleSheet(f"color: {c['texto_sec']}; font-size: {escala.px(13)}px;")
 
     def refrescar(self, empresa):
         self.empresa = empresa

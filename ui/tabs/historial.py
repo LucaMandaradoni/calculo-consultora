@@ -8,6 +8,7 @@ from ui.tablas.real_vs_proyectado import TablaRealVsProyeccionModel
 from ui.tabs.tab_economica import TabEconomica
 from ui.widgets.seccion_resumen import SeccionResumen
 from ui.widgets.seccion_tabla import SeccionTablaMensual
+from ui.helpers.escala import escala
 
 DESCRIPCION = "Datos del año cerrado (solo lectura)."
 
@@ -60,9 +61,9 @@ class TabHistorial(TabEconomica):
 
     def _aplicar_tema(self):
         c = tema.c
-        self.titulo.setStyleSheet(f"font-size: 20px; font-weight: 800; color: {c['texto']};")
+        self.titulo.setStyleSheet(f"font-size: {escala.px(20)}px; font-weight: 800; color: {c['texto']};")
         self.lbl_anio.setStyleSheet(f"font-weight: 600; color: {c['texto']};")
-        self.lbl_vacio.setStyleSheet(f"color: {c['texto_sec']}; font-size: 14px;")
+        self.lbl_vacio.setStyleSheet(f"color: {c['texto_sec']}; font-size: {escala.px(14)}px;")
 
     # ------------------------------- secciones -------------------------------
 

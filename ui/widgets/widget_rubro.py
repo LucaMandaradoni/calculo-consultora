@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 from ui.tablas.inflacion import TablaElementosRubroModel
 from ui.helpers.tema import tema
+from ui.helpers.escala import escala
 
 
 class WidgetRubro(QFrame):
@@ -144,13 +145,13 @@ class WidgetRubro(QFrame):
         """)
         self.btn_toggle.setStyleSheet(
             f"QPushButton {{ border: none; background: transparent; border-radius: 8px; "
-            f"font-size: 13px; padding: 0; }}"
+            f"font-size: {escala.px(13)}px; padding: 0; }}"
             f"QPushButton:hover {{ background: {c['hover']}; }}"
         )
         self._actualizar_chevron()
         self.edit_nombre.setStyleSheet(f"""
             QLineEdit {{
-                font-size: 16px; font-weight: 700; color: {c['texto']};
+                font-size: {escala.px(16)}px; font-weight: 700; color: {c['texto']};
                 border: 1px solid transparent; border-radius: 6px;
                 padding: 3px 6px; background: transparent;
             }}
@@ -158,19 +159,19 @@ class WidgetRubro(QFrame):
             QLineEdit:focus {{ border: 1px solid {c['primario']}; background: {c['input_bg']}; }}
         """)
         self.lbl_infla.setStyleSheet(
-            f"color: {c['primario']}; font-size: 13px; font-weight: 700; "
+            f"color: {c['primario']}; font-size: {escala.px(13)}px; font-weight: 700; "
             f"background: {c['primario_suave']}; border-radius: 8px; padding: 4px 10px;"
         )
-        self.lbl_incidencia.setStyleSheet(f"font-size: 13px; color: {c['texto_sec']};")
+        self.lbl_incidencia.setStyleSheet(f"font-size: {escala.px(13)}px; color: {c['texto_sec']};")
         self.btn_borrar_rubro.setStyleSheet(f"""
             QPushButton {{ border: 1px solid {c['borde']}; border-radius: 8px;
-                background: {c['superficie']}; font-size: 14px; padding: 0; }}
+                background: {c['superficie']}; font-size: {escala.px(14)}px; padding: 0; }}
             QPushButton:hover {{ background: {c['peligro_suave']}; border-color: {c['peligro']}; }}
         """)
         self.spin_incidencia.setStyleSheet(f"""
             QDoubleSpinBox {{
                 border: 1px solid {c['borde']}; border-radius: 6px;
-                padding: 4px 8px; font-size: 13px;
+                padding: 4px 8px; font-size: {escala.px(13)}px;
                 background: {c['input_bg']}; color: {c['texto']};
             }}
             QDoubleSpinBox:focus {{ border: 1px solid {c['primario']}; }}

@@ -1,6 +1,7 @@
 from PySide6.QtWidgets import QLabel
 
 from ui.helpers.tema import tema
+from ui.helpers.escala import escala
 
 
 class BannerAviso(QLabel):
@@ -22,7 +23,7 @@ class BannerAviso(QLabel):
                 border: 1px solid {c['ambar']};
                 border-radius: 10px;
                 padding: 12px 16px;
-                font-size: 13px;
+                font-size: {escala.px(13)}px;
                 font-weight: 600;
             }}
         """)

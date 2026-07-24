@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 
 from ui.widgets.widget_rubro import WidgetRubro
 from ui.helpers.tema import tema
+from ui.helpers.escala import escala
 
 
 class _ResumenModel(QAbstractTableModel):
@@ -122,17 +123,17 @@ class PanelResumenInflacion(QFrame):
                 border-radius: 12px;
             }}
         """)
-        self.lbl_titulo.setStyleSheet(f"font-weight: 700; font-size: 14px; color: {c['texto']};")
-        self.lbl_desc.setStyleSheet(f"color: {c['texto_sec']}; font-size: 11px;")
-        self.lbl_total_text.setStyleSheet(f"font-weight: 600; font-size: 13px; color: {c['texto']};")
+        self.lbl_titulo.setStyleSheet(f"font-weight: 700; font-size: {escala.px(14)}px; color: {c['texto']};")
+        self.lbl_desc.setStyleSheet(f"color: {c['texto_sec']}; font-size: {escala.px(11)}px;")
+        self.lbl_total_text.setStyleSheet(f"font-weight: 600; font-size: {escala.px(13)}px; color: {c['texto']};")
         self.lbl_total_valor.setStyleSheet(
-            f"font-weight: 700; font-size: 20px; color: {c['primario']}; padding-left: 8px;"
+            f"font-weight: 700; font-size: {escala.px(20)}px; color: {c['primario']}; padding-left: 8px;"
         )
         self.tabla.setStyleSheet(f"""
             QTableView {{ border: none; gridline-color: {c['borde_suave']};
-                font-size: 13px; background: {c['superficie']}; color: {c['texto']}; }}
+                font-size: {escala.px(13)}px; background: {c['superficie']}; color: {c['texto']}; }}
             QHeaderView::section {{ background: {c['superficie_alt']}; color: {c['texto_sec']};
-                font-weight: 600; font-size: 12px; padding: 6px; border: none;
+                font-weight: 600; font-size: {escala.px(12)}px; padding: 6px; border: none;
                 border-bottom: 1px solid {c['borde']}; }}
         """)
 
@@ -202,7 +203,7 @@ class TabInflacionRubro(QWidget):
         )
         self.scroll_area.viewport().setStyleSheet("background: transparent;")
         self.contenedor.setStyleSheet("#ContRubros { background: transparent; }")
-        self.titulo.setStyleSheet(f"font-size: 20px; font-weight: 800; color: {c['texto']};")
+        self.titulo.setStyleSheet(f"font-size: {escala.px(20)}px; font-weight: 800; color: {c['texto']};")
         self.btn_ayuda.setStyleSheet(f"""
             QPushButton {{ background: {c['primario_suave']}; color: {c['primario']};
                 border: 1px solid {c['primario']}; border-radius: 8px;
@@ -212,7 +213,7 @@ class TabInflacionRubro(QWidget):
         self.btn_crear_rubro.setStyleSheet(f"""
             QPushButton {{ background: {c['exito_suave']}; color: {c['exito']};
                 border: 1px solid {c['exito']}; border-radius: 10px;
-                padding: 11px 16px; font-weight: 700; font-size: 14px; }}
+                padding: 11px 16px; font-weight: 700; font-size: {escala.px(14)}px; }}
             QPushButton:hover {{ background: {c['exito']}; color: #ffffff; }}
         """)
 

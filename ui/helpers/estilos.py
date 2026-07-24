@@ -281,6 +281,25 @@ def estilos_globales():
     """
 
 
+
+def estilos_zoom_contenido():
+    """
+    Hoja de estilo CHICA con sólo los tamaños que dependen del zoom (fuentes y
+    espaciados de tablas y pestañas), a la escala vigente. Se aplica sobre CADA
+    PÁGINA del contenido —no sobre toda la app— para que hacer zoom no dispare un
+    re-polish de todo el árbol de widgets (que costaba ~2,3 s por paso). Al ir en
+    una página, sus reglas le ganan a las del stylesheet global para ese subárbol;
+    sólo tocan tamaños, así que los colores del tema siguen viniendo del global.
+    """
+    from ui.helpers.escala import escala
+    px = escala.px
+    return f"""
+    QTableView {{ font-size: {px(14)}px; }}
+    QHeaderView::section {{ font-size: {px(12)}px; padding: {px(11)}px; }}
+    QTabBar::tab {{ font-size: {px(14)}px; padding: {px(11)}px {px(20)}px; }}
+    """
+
+
 # Compat: algunos módulos aún importan estos nombres.
 GLOBAL_STYLES = estilos_globales()
 ESTILO_BOTON_PRIMARIO = estilo_boton_primario()
