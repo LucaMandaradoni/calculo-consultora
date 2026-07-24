@@ -16,6 +16,7 @@ from ui.helpers.tablas import hacer_tabla_proporcional
 from ui.helpers.tema import tema
 from ui.tablas.columnas import ColumnaModoCosto, ColumnaPorcentajeCosto
 from ui.widgets.columna_congelada import congelar_primera_columna
+from ui.widgets.delegado_resaltado import DelegadoCeldaActual
 from ui.widgets.selector_costo import ModoCostoDelegate, PorcentajeCostoDelegate
 from ui.widgets.tabla_editable import TablaEditable
 
@@ -101,8 +102,14 @@ class SeccionTablaMensual(QWidget):
         # espacio sobrante hacia abajo y la tabla queda arriba.
         tabla.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
-        # Los delegates se ubican por TIPO de columna: el modelo sabe donde esta
-        # cada una, asi que agregar o mover columnas no rompe nada.
+        # Delegate por defecto: resalta con un recuadro la celda actual (clave en
+        # modo oscuro). Se pone ANTES de congelar la columna, para que la vista
+        # congelada lo herede y los nombres también muestren el recuadro.
+        tabla.setItemDelegate(DelegadoCeldaActual(tabla))
+
+        # Los delegates de columna van por TIPO de columna: el modelo sabe donde
+        # esta cada una, asi que agregar o mover columnas no rompe nada. Ambos
+        # heredan del de resaltado, así que también dibujan el recuadro.
         self._instalar_delegate(tabla, ColumnaModoCosto, ModoCostoDelegate)
         # «% Costo» necesita un editor con decimales, para porcentajes < 1%.
         self._instalar_delegate(tabla, ColumnaPorcentajeCosto, PorcentajeCostoDelegate)
@@ -159,6 +166,9 @@ class SeccionTablaMensual(QWidget):
         # Re-ajustar los anchos al contenido nuevo (numeros mas largos, etc.).
         self._ajustador.programar()
         self._ajustar_altura()
+        # Con los editores ya abiertos (que pueden agrandar las filas), la columna
+        # congelada copia el alto REAL de cada fila y queda alineada con el original.
+        self._congelador.sincronizar()
 
     def _ajustar_altura(self):
         """
@@ -168,8 +178,10 @@ class SeccionTablaMensual(QWidget):
         """
         tabla = self.tabla
         filas = min(self.model.rowCount(), MAX_FILAS_VISIBLES)
-        alto_fila = tabla.verticalHeader().defaultSectionSize()
-        alto = tabla.horizontalHeader().height() + filas * alto_fila + 2 * tabla.frameWidth()
+        # Alto REAL de cada fila (no el teórico): a mucho zoom del sistema el editor
+        # del combo «Modo» agranda las filas, y hay que contar ese alto de más.
+        alto = tabla.horizontalHeader().height() + 2 * tabla.frameWidth()
+        alto += sum(tabla.rowHeight(fila) for fila in range(filas))
         # Estas tablas casi siempre desbordan a lo ancho (13+ columnas), así que
         # se reserva el alto de la barra horizontal para que entre pegada abajo.
         alto += tabla.horizontalScrollBar().sizeHint().height()

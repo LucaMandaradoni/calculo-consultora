@@ -58,6 +58,10 @@ class SeccionControlesProyeccion(PanelInflacionMensual):
         izquierda.setSpacing(6)
         izquierda.addWidget(self.lbl_infl)
         izquierda.addWidget(self.contenedor_de_tarjetas())
+        # La tarjeta «¿Sabías que?» es más alta a zoom alto y estira esta columna:
+        # el stretch manda el espacio sobrante ABAJO, así la leyenda y las tarjetas
+        # quedan arriba (alineadas con el tope de la tarjeta) y no separadas por un hueco.
+        izquierda.addStretch()
 
         cuerpo.addLayout(izquierda, stretch=1)
         cuerpo.addWidget(self._crear_sabias_que(), alignment=Qt.AlignTop)

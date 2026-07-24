@@ -11,7 +11,7 @@ subclases; el resto lo pone esta clase.
 """
 
 from PySide6.QtCore import Qt, QRectF
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtGui import QColor, QFont, QPainter
 from PySide6.QtWidgets import (
     QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget,
 )
@@ -19,6 +19,9 @@ from PySide6.QtWidgets import (
 from helpers.calendario import MESES_DEL_ANIO, anio_pasado, etiqueta_mes
 from ui.helpers.tema import tema
 from ui.helpers.escala import escala
+
+#: Alto "sin tope" de Qt (QWIDGETSIZE_MAX), para soltar un alto fijo previo.
+SIN_TOPE_DE_ALTO = 16777215
 
 #: Trece casilleros: diciembre del año anterior + los doce meses del año.
 CASILLEROS = MESES_DEL_ANIO + 1
@@ -187,6 +190,15 @@ class PanelInflacionMensual(QFrame):
     MARGENES = (18, 14, 18, 16)
     ESPACIADO = 10
 
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        # Si cambia el ANCHO (la ventana se redimensiona), la leyenda con word-wrap
+        # se reacomoda y el panel necesita otro alto. Se recalcula sólo ante cambio
+        # de ancho: los cambios de alto los produce el propio setFixedHeight y no
+        # deben re-disparar el cálculo (evita un bucle).
+        if evento.oldSize().width() != evento.size().width():
+            self._ajustar_alto_panel()
+
     # ------------------------------- estructura -------------------------------
 
     def _crear_encabezado(self):
@@ -257,13 +269,39 @@ class PanelInflacionMensual(QFrame):
         self.lbl_icono_titulo.setStyleSheet(f"font-size: {escala.px(17)}px; background: transparent;")
         self.lbl_titulo.setStyleSheet(
             f"font-size: {escala.px(16)}px; font-weight: 700; color: {c['texto']};")
-        self.lbl_infl.setStyleSheet(
-            f"color: {c['texto_sec']}; font-size: {escala.px(12)}px; font-weight: 600;")
+        # La leyenda tiene word-wrap: su alto depende de la fuente. Si se cambiara
+        # por QSS, el `font()` del widget NO se actualiza y Qt calcularía el alto
+        # con la fuente vieja (dejaba el panel enorme con hueco a bajo zoom). Por
+        # eso acá la fuente va por `setFont`: así `font()` es la real y el alto
+        # (heightForWidth) se calcula bien.
+        fuente = QFont(self.lbl_infl.font())
+        fuente.setPixelSize(escala.px(12))
+        fuente.setWeight(QFont.DemiBold)
+        self.lbl_infl.setFont(fuente)
+        self.lbl_infl.setStyleSheet(f"color: {c['texto_sec']};")
         for tarjeta in self.tarjetas:
             tarjeta.aplicar_tema()
         # Con el zoom cambia el alto de las tarjetas: reajustar el del scroll.
         self._ajustar_alto_tarjetas()
         self.aplicar_tema_propio()
+        self._ajustar_alto_panel()
+
+    def _ajustar_alto_panel(self):
+        """
+        Fija el alto del panel al que realmente ocupa su contenido.
+
+        Al bajar el zoom, el layout no encoge solo (se queda con el alto de la
+        etiqueta a la escala anterior). Con la fuente ya seteada por `setFont`
+        (métricas correctas), se fuerza el recálculo del layout y el `sizeHint`
+        da el alto justo, que se fija con `setFixedHeight`: el panel queda del
+        tamaño de su contenido, sin hueco a bajo zoom ni recorte a alto zoom.
+        """
+        self.setFixedHeight(SIN_TOPE_DE_ALTO)   # soltar el alto fijo anterior
+        for hijo in self.findChildren(QWidget):
+            hijo.updateGeometry()
+        self.layout().invalidate()
+        self.layout().activate()
+        self.setFixedHeight(self.sizeHint().height())
 
     def aplicar_tema_propio(self):
         """Gancho para los widgets extra de cada subclase."""

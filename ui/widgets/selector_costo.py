@@ -1,13 +1,14 @@
 from PySide6.QtWidgets import (
-    QStyledItemDelegate,
     QComboBox,
     QDoubleSpinBox,
 )
 
 from PySide6.QtCore import Qt
 
+from ui.widgets.delegado_resaltado import DelegadoCeldaActual
 
-class PorcentajeCostoDelegate(QStyledItemDelegate):
+
+class PorcentajeCostoDelegate(DelegadoCeldaActual):
     """
     Editor de la columna «% Costo»: un QDoubleSpinBox que acepta decimales, para
     poder cargar porcentajes menores a 1% (ej. 0,35%). El editor por defecto de Qt
@@ -35,7 +36,7 @@ class PorcentajeCostoDelegate(QStyledItemDelegate):
         model.setData(index, editor.value(), Qt.EditRole)
 
 
-class ModoCostoDelegate(QStyledItemDelegate):
+class ModoCostoDelegate(DelegadoCeldaActual):
 
     OPCIONES = [
         ("Mes a mes", "manual"),

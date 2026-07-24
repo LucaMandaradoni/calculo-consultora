@@ -116,7 +116,10 @@ _OSCURO = {
     "peligro_suave":  "#3a1f22",
     "input_bg":       "#211f42",
     "hover":          "#26244c",
-    "seleccion":      "#2a2760",
+    # Selección más clara que la superficie para que la fila elegida se distinga
+    # (antes casi se confundía con el fondo). El recuadro de acento del delegate
+    # marca además la celda actual.
+    "seleccion":      "#3b3480",
     "sombra":         90,
 }
 

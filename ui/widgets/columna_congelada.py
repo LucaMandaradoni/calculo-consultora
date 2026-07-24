@@ -49,6 +49,10 @@ class _CongeladorColumna(QObject):
         f.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         f.setFrameShape(QTableView.NoFrame)
 
+        # Que la columna congelada resalte la celda actual igual que el original:
+        # se le copia el delegate por defecto (el que dibuja el recuadro) y, si la
+        # columna 0 tiene uno propio, también.
+        f.setItemDelegate(t.itemDelegate())
         delegado = t.itemDelegateForColumn(0)
         if delegado is not None:
             f.setItemDelegateForColumn(0, delegado)
@@ -125,17 +129,32 @@ class _CongeladorColumna(QObject):
     def sincronizar(self):
         """
         Vuelve a copiar del original el alto de fila y el ancho de la columna 0.
-        La llama la sección cuando cambia el zoom, DESPUÉS de haber ajustado el
-        alto de fila del original: si no, la vista congelada se quedaría con las
-        filas al alto viejo y los nombres aparecerían amontonados arriba.
+        La llama la sección cuando cambia el zoom o tras refrescar los datos.
         """
         self.frozen.verticalHeader().setDefaultSectionSize(
             self.tabla.verticalHeader().defaultSectionSize())
         self.frozen.setColumnWidth(0, self.tabla.columnWidth(0))
         self._actualizar_geometria()
 
+    def _copiar_alturas(self):
+        """
+        Copia el alto EXACTO del header y de cada fila del original a la vista
+        congelada. Es lo que mantiene los nombres alineados con sus filas aunque
+        el original tenga filas más altas que su `defaultSectionSize` —p. ej. la
+        tabla de costos, donde el editor del combo «Modo» agranda la fila con
+        mucho zoom del sistema (DPI alto): antes la columna congelada se quedaba
+        con el alto teórico y los nombres no coincidían con las filas.
+        """
+        t, f = self.tabla, self.frozen
+        f.horizontalHeader().setFixedHeight(t.horizontalHeader().height())
+        modelo = t.model()
+        for fila in range(modelo.rowCount() if modelo else 0):
+            f.setRowHeight(fila, t.rowHeight(fila))
+
     def _actualizar_geometria(self):
         t, f = self.tabla, self.frozen
+        self._copiar_alturas()
+
         x = t.frameWidth()
         if t.verticalHeader().isVisible():
             x += t.verticalHeader().width()
