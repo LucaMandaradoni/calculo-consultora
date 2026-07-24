@@ -2,12 +2,11 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout,
     QComboBox, QLabel, QStackedWidget, QMainWindow, QButtonGroup,
     QFrame, QPushButton, QInputDialog, QMessageBox,
-    QGraphicsDropShadowEffect, QSizePolicy, QScrollArea
+    QGraphicsDropShadowEffect, QSizePolicy, QScrollArea,
+    QAbstractSpinBox, QApplication, QLineEdit,
 )
-from PySide6.QtCore import Qt, QSize
+from PySide6.QtCore import QEvent, Qt, QSize
 from PySide6.QtGui import QColor
-
-import datetime
 
 from ui.tabs.carga_datos import TabCargaDatos
 from ui.tabs.ventas_pasadas import TabVentasPasadas
@@ -17,30 +16,30 @@ from ui.tabs.graficos import TabGraficos
 from ui.tabs.inflacion_rubro import TabInflacionRubro
 from ui.tabs.historial import TabHistorial
 from ui.helpers.avisos import listar_meses
+from helpers.calendario import anio_actual, anio_pasado
 from ui.helpers.tema import tema
 from ui.helpers.estilos import (
     estilo_boton_primario, estilo_boton_peligro, estilo_boton_secundario,
 )
 from ui.widgets.switch import Switch
 from ui.widgets.sparkline import Sparkline
-
-
-def _anio_actual():
-    """Año en curso según el reloj del sistema operativo (nunca hardcodeado)."""
-    return datetime.date.today().year
+from ui.helpers.formato import formatear_monto
 
 
 # Navegación: (emoji, título, atributo de la página).
 # El título de "tab_ventas_pasadas" es dinámico (se ajusta al año pasado).
 NAV = [
     ("📥", "Carga de Datos",       "tab_carga"),
-    ("📊", f"Ventas {_anio_actual() - 1}", "tab_ventas_pasadas"),
+    ("📊", f"Ventas {anio_pasado()}", "tab_ventas_pasadas"),
     ("📈", "Proyección Económica", "tab_proyecciones"),
     ("🧾", "Presupuesto Real",     "tab_presupuesto_real"),
     ("📉", "Desvíos",              "tab_graficos"),
     ("💸", "Inflación del Rubro",  "tab_inflacion"),
     ("📚", "Historial",            "tab_historial"),
 ]
+
+# Leyenda de atajos que se muestra debajo de la navegación.
+LEYENDA_ATAJOS = "W / S  navegar    ·    A / D  subpestañas"
 
 
 class NavButton(QPushButton):
@@ -54,7 +53,7 @@ class NavButton(QPushButton):
         self.setFixedHeight(40)
 
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(14, 0, 12, 0)
+        lay.setContentsMargins(14, 0, 10, 0)
         lay.setSpacing(11)
 
         self.lbl_icono = QLabel(emoji)
@@ -76,9 +75,14 @@ class NavButton(QPushButton):
     def set_aviso(self, visible):
         self.lbl_aviso.setText("⚠️" if visible else "")
 
-    def aplicar_estado(self):
-        c = tema.c
+    def aplicar_estado(self, forzar=False):
+        # Reconstruir el QSS de los 7 botones en cada navegación es caro y sólo
+        # cambian dos (el que se va y el que llega).
         activo = self.isChecked()
+        if not forzar and activo == getattr(self, "_estado_pintado", None):
+            return
+        self._estado_pintado = activo
+        c = tema.c
         col = c["side_texto_activo"] if activo else c["side_texto"]
         peso = 700 if activo else 500
         self.lbl_texto.setStyleSheet(
@@ -202,6 +206,8 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.controller = controller
         self._cierre_ofrecido = set()
+        # Páginas cuyos datos quedaron viejos y hay que recalcular al mostrarlas.
+        self._paginas_desactualizadas = set(range(len(NAV)))
         self.setWindowTitle("Consultora")
         # Tamaño mínimo modesto: la ventana puede achicarse para caber en pantallas
         # chicas o con escalado de Windows alto. El contenido ancho scrollea solo.
@@ -212,6 +218,67 @@ class MainWindow(QMainWindow):
         tema.cambiado.connect(self._aplicar_tema)
         self._aplicar_tema()
         self.refrescar_ui()
+        # Atajos de teclado (W/S navegan, A/D mueven subpestañas). El filtro va a
+        # nivel de aplicación para que funcionen aunque el foco esté en una tabla,
+        # pero se desactivan mientras se escribe para no pisar la escritura.
+        QApplication.instance().installEventFilter(self)
+
+    #: Atajos de navegación: la columna izquierda se recorre con W (arriba) y
+    #: S (abajo); las subpestañas de la página con A y D.
+    _PASOS_NAV = {Qt.Key_W: -1, Qt.Key_S: 1}
+    _PASOS_SUBTAB = {Qt.Key_A: -1, Qt.Key_D: 1}
+
+    def eventFilter(self, obj, event):
+        """
+        Filtro a nivel de aplicación: corre para CADA evento de CADA widget
+        (decenas de miles al navegar). Por eso descarta en dos comparaciones lo
+        que no es una tecla de atajo, antes de mirar el foco o los popups, que
+        son consultas bastante más caras.
+        """
+        if event.type() != QEvent.KeyPress:
+            return False
+        paso = self._PASOS_NAV.get(event.key()) or self._PASOS_SUBTAB.get(event.key())
+        if paso is None or event.modifiers():
+            return False
+
+        # Con un desplegable abierto, las teclas son suyas (elegir una opción).
+        if QApplication.activePopupWidget() is not None:
+            return False
+        # Mientras se escribe en un input, los atajos no deben interferir.
+        # No se excluye el QComboBox cerrado a propósito: la tabla de costos tiene
+        # un combo de «Modo» abierto en cada fila que suele quedarse con el foco,
+        # así que excluirlo dejaría la navegación muerta justo ahí.
+        if isinstance(QApplication.focusWidget(), (QLineEdit, QAbstractSpinBox)):
+            return False
+
+        if event.key() in self._PASOS_NAV:
+            self._mover_pagina(paso)
+        else:
+            self._mover_subtab(paso)
+        return True
+
+    def _subtabs_actuales(self):
+        """QTabWidget de subpestañas de la página actual, o None si no tiene."""
+        pagina = self.stack.currentWidget()
+        for attr in ("tabs", "tabs_tablas"):
+            sub = getattr(pagina, attr, None)
+            if sub is not None:
+                return sub
+        return None
+
+    def _mover_pagina(self, delta):
+        """Sube o baja un ítem en la columna de navegación, sin dar la vuelta."""
+        destino = self.stack.currentIndex() + delta
+        if 0 <= destino < self.stack.count():
+            self._ir_a_pagina(destino)
+
+    def _mover_subtab(self, delta):
+        sub = self._subtabs_actuales()
+        if sub is None:
+            return
+        nuevo = sub.currentIndex() + delta
+        if 0 <= nuevo < sub.count():
+            sub.setCurrentIndex(nuevo)
 
     # ------------------------------------------------------------------ UI
 
@@ -283,6 +350,13 @@ class MainWindow(QMainWindow):
             self.nav_group.addButton(btn, i)
             self.nav_buttons.append(btn)
             lay.addWidget(btn)
+
+        # Los atajos ya no son una tecla por pestaña, así que en vez de un keycap
+        # en cada ítem va una sola leyenda para toda la navegación.
+        lay.addSpacing(8)
+        self.lbl_leyenda_atajos = QLabel(LEYENDA_ATAJOS)
+        self.lbl_leyenda_atajos.setAlignment(Qt.AlignCenter)
+        lay.addWidget(self.lbl_leyenda_atajos)
 
         lay.addStretch()
 
@@ -396,6 +470,14 @@ class MainWindow(QMainWindow):
         self.scroll_paginas.setFrameShape(QScrollArea.NoFrame)
         self.scroll_paginas.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.scroll_paginas.setWidget(self.stack)
+        # En Windows el viewport del scroll se pinta con el color Base de la paleta
+        # (blanco) y taparía el fondo del tema: lo forzamos transparente.
+        self.scroll_paginas.viewport().setAutoFillBackground(False)
+        self.stack.setAutoFillBackground(False)
+        self.scroll_paginas.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }"
+            "QScrollArea > QWidget > QWidget { background: transparent; }"
+        )
         lay.addWidget(self.scroll_paginas, stretch=1)
 
         self.nav_buttons[0].setChecked(True)
@@ -467,7 +549,7 @@ class MainWindow(QMainWindow):
         """)
 
         for btn in self.nav_buttons:
-            btn.aplicar_estado()
+            btn.aplicar_estado(forzar=True)   # cambió el tema: repintar sí o sí
 
         # Promo
         self.promo.setStyleSheet(f"""
@@ -482,6 +564,9 @@ class MainWindow(QMainWindow):
         self.lbl_tema_icono.setStyleSheet("font-size: 15px; background: transparent;")
         self.switch_tema.set_colores(c["side_activo"], "#3a3663")
         self.lbl_version.setStyleSheet(f"color: {c['side_label']}; font-size: 10px; background: transparent;")
+        self.lbl_leyenda_atajos.setStyleSheet(
+            f"color: {c['side_label']}; font-size: 10px; font-weight: 600; "
+            f"letter-spacing: 0.3px; background: transparent;")
 
         # Topbar
         self.lbl_bienvenida.setStyleSheet(f"color: {c['texto']}; font-size: 22px; font-weight: 800;")
@@ -514,6 +599,18 @@ class MainWindow(QMainWindow):
                 selection-background-color: {c['side_activo']};
                 selection-color: #ffffff;
                 outline: none;
+                padding: 2px;
+            }}
+            QComboBox QAbstractItemView::item {{
+                background: {c['side_bg_alt']};
+                color: {c['side_texto_activo']};
+                min-height: 24px;
+                padding: 3px 6px;
+            }}
+            QComboBox QAbstractItemView::item:selected,
+            QComboBox QAbstractItemView::item:hover {{
+                background: {c['side_activo']};
+                color: #ffffff;
             }}
         """
 
@@ -556,12 +653,28 @@ class MainWindow(QMainWindow):
         # Las KPI cards no se muestran en la tab de Inflación (poco espacio, dato no relevante)
         self.kpi_container.setVisible(NAV[idx][2] != "tab_inflacion")
 
+        self._refrescar_pagina(idx)
+        self._actualizar_badges_datos_reales()
+
+    # ---------------------------- refresco perezoso ----------------------------
+    # Recalcular una pestaña cuesta caro (proyecciones + medir los anchos de todas
+    # las tablas). Antes se rehacía en CADA navegación, aunque nada hubiera
+    # cambiado: ir y volver entre dos pestañas pagaba el costo completo las dos
+    # veces. Ahora se anota qué páginas quedaron desactualizadas y sólo esas se
+    # recalculan, y recién cuando se las va a mostrar.
+
+    def _marcar_paginas_desactualizadas(self):
+        self._paginas_desactualizadas = set(range(len(NAV)))
+
+    def _refrescar_pagina(self, idx):
+        """Recalcula la página `idx` sólo si sus datos quedaron viejos."""
+        if idx not in self._paginas_desactualizadas:
+            return
         empresa = self.selector_empresa.currentData()
         if empresa is None:
             return
-        pagina = getattr(self, NAV[idx][2])
-        pagina.refrescar(empresa)
-        self._actualizar_badges_datos_reales()
+        getattr(self, NAV[idx][2]).refrescar(empresa)
+        self._paginas_desactualizadas.discard(idx)
 
     # --------------------------------------------------------------- CRUD
 
@@ -639,13 +752,10 @@ class MainWindow(QMainWindow):
         self.empresa_seleccionada = empresa
 
         self.actualizar_kpi(empresa)
-        self.tab_carga.refrescar(empresa)
-        self.tab_ventas_pasadas.refrescar(empresa)
-        self.tab_proyecciones.refrescar(empresa)
-        self.tab_presupuesto_real.refrescar(empresa)
-        self.tab_graficos.refrescar(empresa)
-        self.tab_inflacion.refrescar(empresa)
-        self.tab_historial.refrescar(empresa)
+        # Las siete páginas quedan viejas, pero sólo se recalcula la que está a la
+        # vista: las demás esperan a que el usuario las abra.
+        self._marcar_paginas_desactualizadas()
+        self._refrescar_pagina(self.stack.currentIndex())
 
         self._actualizar_etiquetas_anio(empresa)
         self._actualizar_badges_datos_reales()
@@ -660,17 +770,17 @@ class MainWindow(QMainWindow):
         serie_pasada = self.controller.serie_ventas_pasadas_mensual(empresa)
 
         self.card_anual.set_datos(
-            f"${v_anual:,.2f}",
+            f"${formatear_monto(v_anual)}",
             self.controller.variacion_objetivo_vs_pasado(empresa),
             None, serie_proy,
         )
         self.card_mensual.set_datos(
-            f"${v_mensual:,.2f}", None, "Promedio mensual", serie_proy,
+            f"${formatear_monto(v_mensual)}", None, "Promedio mensual", serie_proy,
         )
         self.card_historico.set_datos(
-            f"${v_pasada:,.2f}",
+            f"${formatear_monto(v_pasada)}",
             self.controller.variacion_historico_vs_anterior(empresa),
-            f"Total facturado {_anio_actual() - 1}", serie_pasada,
+            f"Total facturado {anio_pasado()}", serie_pasada,
         )
 
     def actualizar_kpi_actual(self):
@@ -683,10 +793,10 @@ class MainWindow(QMainWindow):
         finalizados sin datos reales cargados, y ajusta el año de «Ventas {año}»."""
         empresa = self.selector_empresa.currentData()
         pendiente = self.controller.hay_datos_reales_pendientes(empresa) if empresa else False
-        anio_pasado = _anio_actual() - 1
+        anterior = anio_pasado()
         for i, (_icon, titulo, attr) in enumerate(NAV):
             if attr == "tab_ventas_pasadas":
-                self.nav_buttons[i].set_texto(f"Ventas {anio_pasado}")
+                self.nav_buttons[i].set_texto(f"Ventas {anterior}")
             self.nav_buttons[i].set_aviso(pendiente and attr == "tab_presupuesto_real")
 
     # --------------------------------------------------------- cierre de año
@@ -747,5 +857,8 @@ class MainWindow(QMainWindow):
         empresa = self.selector_empresa.currentData()
         if empresa is None:
             return
+        # Un valor editado repercute en las otras páginas (totales, proyección,
+        # desvíos): se marcan para que se recalculen cuando se las abra.
+        self._marcar_paginas_desactualizadas()
         self.tab_carga.actualizar_avisos(empresa)
         self._actualizar_badges_datos_reales()

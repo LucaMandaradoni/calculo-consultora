@@ -192,6 +192,18 @@ def estilos_globales():
         selection-background-color: {c['seleccion']};
         selection-color: {c['texto']};
         outline: none;
+        padding: 2px;
+    }}
+    QComboBox QAbstractItemView::item {{
+        background: {c['superficie']};
+        color: {c['texto']};
+        min-height: 24px;
+        padding: 3px 6px;
+    }}
+    QComboBox QAbstractItemView::item:selected,
+    QComboBox QAbstractItemView::item:hover {{
+        background: {c['seleccion']};
+        color: {c['texto']};
     }}
     QMenu {{
         background: {c['superficie']};

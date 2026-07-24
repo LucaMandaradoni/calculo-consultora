@@ -128,7 +128,19 @@ class _CongeladorColumna(QObject):
         if t.verticalHeader().isVisible():
             x += t.verticalHeader().width()
         ancho = t.columnWidth(0)
-        alto = t.viewport().height() + t.horizontalHeader().height()
+
+        # Alto = header + filas reales, pero sin pasar el alto del viewport (cuando
+        # hay más filas que espacio, la vista scrollea). Así NO se dibuja un
+        # rectángulo vacío por debajo de la última fila (que además empujaba el
+        # scroll horizontal hacia abajo).
+        header_h = t.horizontalHeader().height()
+        modelo = t.model()
+        n = modelo.rowCount() if modelo else 0
+        alto_filas = sum(t.rowHeight(r) for r in range(n))
+        alto_datos = header_h + alto_filas
+        alto_max = t.viewport().height() + header_h
+        alto = min(alto_datos, alto_max)
+
         f.setColumnWidth(0, ancho)
         f.setGeometry(x, t.frameWidth(), ancho, alto)
         # Reflejar el estado del header (visible/oculto) por si cambió.

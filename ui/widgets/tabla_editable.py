@@ -4,6 +4,8 @@ from PySide6.QtCore import Qt
 
 from PySide6.QtWidgets import QApplication
 
+from ui.helpers.formato import parsear_numero
+
 
 class TablaEditable(QTableView):
 
@@ -95,26 +97,32 @@ class TablaEditable(QTableView):
 
         inicio = self.currentIndex()
 
-        filas = texto.split("\n")
+        # Se descartan filas vacías al final (Excel suele agregar un salto extra).
+        filas = [f for f in texto.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+        while filas and not filas[-1].strip():
+            filas.pop()
 
         for r, fila in enumerate(filas):
 
             columnas = fila.split("\t")
 
-            for c, valor in enumerate(columnas):
+            for c, celda in enumerate(columnas):
 
                 index = self.model().index(
                     inicio.row() + r,
                     inicio.column() + c
                 )
 
-                if index.isValid():
+                if not index.isValid():
+                    continue
 
-                    self.model().setData(
-                        index,
-                        valor,
-                        Qt.EditRole
-                    )
+                # Convertir el formato de Excel del cliente ($ 88.480.169,48) al
+                # número que la app necesita. Si no es un número (p. ej. la columna
+                # de nombres), se pega el texto tal cual.
+                numero = parsear_numero(celda)
+                valor = numero if numero is not None else celda.strip()
+
+                self.model().setData(index, valor, Qt.EditRole)
 
     # =====================================================
     # DELETE

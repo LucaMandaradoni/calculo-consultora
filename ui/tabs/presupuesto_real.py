@@ -1,177 +1,131 @@
-import datetime
+"""Tab «Presupuesto Real»: lo proyectado con los datos reales encima."""
 
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QTabWidget
-
-from ui.tabs.carga_datos import SeccionTablaMensual
-from ui.tablas.real_vs_proyectado import TablaRealVsProyeccionModel
+from helpers.calendario import anio_actual
+from ui.helpers.avisos import texto_aviso_datos_reales_detallado
 from ui.tablas.costos import TablaCostosModel
-from ui.widgets.seccion_resumen import SeccionResumen
+from ui.tablas.real_vs_proyectado import TablaRealVsProyeccionModel
+from ui.tabs.tab_economica import TabEconomica
 from ui.widgets.banner_aviso import BannerAviso
 from ui.widgets.controles_proyeccion import SeccionInflacionReal
-from ui.helpers.avisos import texto_aviso_datos_reales_detallado
+from ui.widgets.seccion_resumen import SeccionResumen
+from ui.widgets.seccion_tabla import SeccionTablaMensual
 
-_ANO_ACTUAL = datetime.date.today().year
+DESCRIPCION_RESUMEN = (
+    "Estado de resultados real mes a mes (usa el dato real cargado y completa "
+    "con la proyección los meses pendientes). "
+    "Resultado bruto = ventas − costos. "
+    "Rentabilidad neta = ventas − costos − gastos."
+)
 
 
-class TabPresupuestoEconomicoReal(QWidget):
+def _descripcion_overlay(anio):
+    return (f"Valores proyectados para {anio} en gris. A medida que cargás los "
+            "datos reales, reemplazan la estimación y se muestran en ROJO.")
+
+
+class TabPresupuestoEconomicoReal(TabEconomica):
     """
-    Presupuesto económico real: muestra las tablas proyectadas (ventas, costos
-    y gastos) sobre las que, a medida que se cargan los datos reales del año,
-    los valores reales SOBREESCRIBEN la estimación y se resaltan en rojo.
+    Muestra las tablas proyectadas (ventas, costos y gastos) sobre las que, a
+    medida que se cargan los datos reales del año, los valores reales
+    SOBREESCRIBEN la estimacion y se resaltan en rojo.
     """
 
-    def __init__(self, controller):
-        super().__init__()
-        self.controller = controller
-        self.empresa = None
+    def anio_de_las_pestanias(self):
+        return anio_actual()
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(12)
-
-        # Banner de recordatorio de meses pendientes
+    def widgets_encima_de_las_tabs(self):
         self.banner = BannerAviso()
-        layout.addWidget(self.banner)
+        # Al cargar la inflacion real se recalculan los valores proyectados
+        # (los grises) de todas las tablas: hay que re-dibujarlas.
+        self.controles = SeccionInflacionReal(
+            self.controller, on_cambio=self._al_cambiar_la_inflacion)
+        return [self.banner, self.controles]
 
-        # Inflación mes a mes REAL: en gris la proyectada, en rojo la que se carga.
-        # Al cambiarla se recalculan los valores proyectados (grises) de las tablas.
-        self.controles = SeccionInflacionReal(controller, on_cambio=self._refrescar_tablas)
-        layout.addWidget(self.controles)
+    def crear_secciones(self):
+        controller = self.controller
+        descripcion = _descripcion_overlay(anio_actual())
 
-        self.tabs = QTabWidget()
-        self.tabs.setDocumentMode(True)
-
-        descripcion_comun = (
-            f"Valores proyectados para {_ANO_ACTUAL} en gris. "
-            "A medida que cargás los datos reales, reemplazan la estimación "
-            "y se muestran en ROJO."
-        )
-
-        # --- Ventas ---
         self.seccion_ventas = SeccionTablaMensual(
             titulo="Ventas reales vs. proyectadas",
-            descripcion=descripcion_comun,
+            descripcion=descripcion,
             model=TablaRealVsProyeccionModel(
                 controller=controller,
                 get_items_fn=lambda emp: emp.unidades,
                 get_nombre_fn=lambda uni: uni.nombre,
                 get_reales_fn=lambda uni: uni.ventas_reales,
                 set_real_fn=lambda emp, uni, mes, val:
-                    controller.actualizar_valor_generico(
-                        emp, uni, "ventas_reales", mes, val
-                    ),
-                proyeccion_fn=lambda emp, uni:
-                    controller.obtener_venta_proyectada(emp, uni),
+                    controller.actualizar_valor_generico(emp, uni, "ventas_reales", mes, val),
+                proyeccion_fn=controller.obtener_venta_proyectada_real,
                 nombre_columna_0="Unidad",
-                facturacion_fn=lambda emp:
-                    controller.facturacion_anual_real(emp),
+                facturacion_fn=controller.facturacion_anual_real,
             ),
         )
 
-        # --- Costos (con selector de Modo / % sobre ventas reales) ---
+        # Los costos llevan selector de Modo: el costo real tambien puede
+        # cargarse como % de las ventas REALES del mes.
         self.seccion_costos = SeccionTablaMensual(
             titulo="Costos reales vs. proyectados",
-            descripcion=descripcion_comun,
+            descripcion=descripcion,
             model=TablaCostosModel(
-                get_items_fn=lambda emp: emp.unidades,
-                get_nombre_fn=lambda uni: uni.nombre,
-                get_valores_fn=lambda uni: uni.obtener_costos_reales(),
-                set_valor_fn=lambda emp, uni, mes, val:
-                    controller.actualizar_valor_generico(
-                        emp, uni, "costos_reales", mes, val
-                    ),
-                set_modo_fn=lambda emp, uni, modo:
-                    controller.actualizar_modo_costos_reales(emp, uni, modo),
-                set_porcentaje_fn=lambda emp, uni, pct:
-                    controller.actualizar_porcentaje_costos_reales(emp, uni, pct),
-                get_modo_fn=lambda uni: uni.modo_costos_reales,
-                get_porcentaje_fn=lambda uni: uni.porcentaje_costos_reales,
-                proyeccion_fn=lambda emp, uni:
-                    controller.obtener_costo_proyectado(emp, uni),
-                nombre_columna_0="Unidad",
-                facturacion_fn=lambda emp:
-                    controller.facturacion_anual_real(emp),
+                get_items_fn=lambda emp: emp.items_costo(),
+                get_nombre_fn=lambda it: it.nombre,
+                get_valores_fn=lambda it: it.obtener_costos_reales(),
+                set_valor_fn=lambda emp, it, mes, val:
+                    controller.actualizar_valor_generico(emp, it, "costos_reales", mes, val),
+                set_modo_fn=controller.actualizar_modo_costos_reales,
+                set_porcentaje_fn=controller.actualizar_porcentaje_costos_reales,
+                get_modo_fn=lambda it: it.modo_costos_reales,
+                get_porcentaje_fn=lambda it: it.porcentaje_costos_reales,
+                set_nombre_fn=lambda emp, it, nombre:
+                    controller.renombrar_item(it.id, nombre, emp, emp.items_costo()),
+                proyeccion_fn=controller.obtener_costo_proyectado_real,
+                nombre_columna_0="Unidad / Componente",
+                facturacion_fn=controller.facturacion_anual_real,
                 estilo="overlay",
             ),
         )
 
-        # --- Gastos ---
         self.seccion_gastos = SeccionTablaMensual(
             titulo="Gastos reales vs. proyectados",
-            descripcion=descripcion_comun,
+            descripcion=descripcion,
             model=TablaRealVsProyeccionModel(
                 controller=controller,
                 get_items_fn=lambda emp: emp.cuentas_contables,
                 get_nombre_fn=lambda cta: cta.nombre,
                 get_reales_fn=lambda cta: cta.gastos_reales,
                 set_real_fn=lambda emp, cta, mes, val:
-                    controller.actualizar_valor_generico(
-                        emp, cta, "gastos_reales", mes, val
-                    ),
-                proyeccion_fn=lambda emp, cta:
-                    controller.obtener_gasto_proyectado(emp, cta),
+                    controller.actualizar_valor_generico(emp, cta, "gastos_reales", mes, val),
+                proyeccion_fn=controller.obtener_gasto_proyectado_real,
                 nombre_columna_0="Cuenta Contable",
-                facturacion_fn=lambda emp:
-                    controller.facturacion_anual_real(emp),
+                porcentaje_sobre_total=True,
             ),
         )
 
-        # --- Resumen real (overlay real/proyectado) ---
         self.seccion_resumen = SeccionResumen(
             controller,
             series_fn=lambda emp: controller.resumen_series(emp, "real"),
-            descripcion=(
-                "Estado de resultados real mes a mes (usa el dato real cargado "
-                "y completa con la proyección los meses pendientes). "
-                "Resultado bruto = ventas − costos. "
-                "Rentabilidad neta = ventas − costos − gastos."
-            ),
+            descripcion=DESCRIPCION_RESUMEN,
         )
 
-        self.tabs.addTab(self.seccion_ventas, f"Ventas {_ANO_ACTUAL}")
-        self.tabs.addTab(self.seccion_costos, f"Costos {_ANO_ACTUAL}")
-        self.tabs.addTab(self.seccion_gastos, f"Gastos {_ANO_ACTUAL}")
-        self.tabs.addTab(self.seccion_resumen, "Resumen")
+        return [
+            ("Ventas", self.seccion_ventas),
+            ("Costos", self.seccion_costos),
+            ("Gastos", self.seccion_gastos),
+            ("Resumen", self.seccion_resumen),
+        ]
 
-        layout.addWidget(self.tabs)
-
-    def refrescar(self, empresa):
-        self.empresa = empresa
-        self._actualizar_etiquetas_anio(empresa)
+    def al_refrescar(self, empresa):
         self.controles.refrescar(empresa)
-        self._refrescar_tablas()
+        descripcion = _descripcion_overlay(anio_actual())
+        for seccion in (self.seccion_ventas, self.seccion_costos, self.seccion_gastos):
+            seccion.set_descripcion(descripcion)
         self.actualizar_avisos(empresa)
 
-    def _refrescar_tablas(self):
-        """Re-dibuja las tablas (las llama también el panel de inflación real, para
-        que los valores proyectados en gris muten con la inflación recién cargada)."""
-        if self.empresa is None:
-            return
-        self.seccion_resumen.refrescar(self.empresa)
-        self.seccion_ventas.refrescar(self.empresa)
-        self.seccion_costos.refrescar(self.empresa)
-        self.seccion_gastos.refrescar(self.empresa)
+    def _al_cambiar_la_inflacion(self):
+        self.refrescar_secciones()
         self.actualizar_avisos(self.empresa)
-
-    def _actualizar_etiquetas_anio(self, empresa):
-        if empresa is None:
-            return
-        anio = datetime.date.today().year   # año en curso (real, del SO)
-
-        self.tabs.setTabText(0, f"Ventas {anio}")
-        self.tabs.setTabText(1, f"Costos {anio}")
-        self.tabs.setTabText(2, f"Gastos {anio}")
-
-        descripcion = (
-            f"Valores proyectados para {anio} en gris. "
-            "A medida que cargás los datos reales, reemplazan la estimación "
-            "y se muestran en ROJO."
-        )
-        for seccion in (self.seccion_ventas, self.seccion_costos, self.seccion_gastos):
-            seccion.descripcion.setText(descripcion)
 
     def actualizar_avisos(self, empresa):
         faltantes = self.controller.faltantes_datos_reales(empresa)
         self.banner.actualizar(
-            texto_aviso_datos_reales_detallado(faltantes, datetime.date.today().year)
-        )
+            texto_aviso_datos_reales_detallado(faltantes, anio_actual()))

@@ -1,254 +1,265 @@
-from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex
-from PySide6.QtGui import QFont, QColor, QBrush
-from ui.helpers.estilos import *
-from ui.helpers.tema import tema
-from ui.helpers.formato import formatear_monto
-from helpers.helper import*
+"""
+Modelo base de todas las tablas de 12 meses.
+
+Las cuatro tablas de la app (carga, costos, proyeccion y presupuesto real)
+comparten la misma forma: una fila por item, doce columnas de mes, un total y
+una fila TOTAL al pie. Antes cada subclase heredaba de esta y volvia a escribir
+`data()` entero, con lo cual la fila TOTAL estaba implementada cuatro veces.
+
+Ahora la mecanica de Qt vive aca una sola vez y las subclases solo redefinen
+tres puntos de extension:
+
+    columnas_antes_de_los_meses()  -> columnas propias (Crec. %, Modo, ...)
+    valores_de(item)               -> de donde sale la serie de 12 meses
+    estilo_de(item)                -> como se pinta y se edita cada mes
+"""
+
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
+
+from backend.serie_mensual import SerieMensual
+from helpers.calendario import MESES_DEL_ANIO, MESES_NOMBRES, anio_actual
+from ui.helpers.celdas import fondo_apagado, fuente_negrita, pincel
+from ui.tablas import estilo_celda
+from ui.tablas.columnas import (
+    ColumnaMes, ColumnaNombre, ColumnaPorcentajeFacturacion,
+    ColumnaPorcentajeSobreTotal, ColumnaPromedioMensual, ColumnaTotal,
+)
+
 
 class TablaMensualModel(QAbstractTableModel):
 
-    COL_TOTAL = 13   # Nombre(0) + 12 meses(1..12) + Total(13)
+    #: Flags de la fila de totales (algunas tablas no la dejan ni seleccionar).
+    FLAGS_FILA_TOTAL = Qt.ItemIsEnabled | Qt.ItemIsSelectable
+
+    #: Color del texto de la fila TOTAL. None = el color de texto normal.
+    #: Hoy las tablas de Proyeccion y de Costos lo dejan en None y el resto lo
+    #: pinta con el color primario; se respeta esa diferencia tal cual estaba.
+    COLOR_FILA_TOTAL = "primario"
 
     def __init__(self, get_items_fn, get_nombre_fn, get_valores_fn, set_valor_fn,
                  nombre_columna_0="Item", set_nombre_fn=None,
-                 facturacion_fn=None, mostrar_promedio=False):
+                 facturacion_fn=None, mostrar_promedio=False,
+                 porcentaje_sobre_total=False, estilo="plano"):
         super().__init__()
         self.get_items = get_items_fn
         self.get_nombre = get_nombre_fn
         self.get_valores = get_valores_fn
         self.set_valor = set_valor_fn
-        self.set_nombre = set_nombre_fn   # opcional: permite renombrar el item (columna 0)
-        self.nombre_columna_0 = nombre_columna_0
-        # Columnas opcionales:
-        #  - facturacion_fn(empresa) -> denominador para el % de participación
-        #  - mostrar_promedio -> columna "Prom./mes" = total anual / 12
+        self.set_nombre = set_nombre_fn   # opcional: permite renombrar el item
+
+        # Columnas opcionales del final:
+        #  - facturacion_fn -> "% Fact.": cuanto pesa la fila sobre la facturacion
+        #  - porcentaje_sobre_total -> "% Costo": cuanto pesa dentro de la tabla
+        #  - mostrar_promedio -> "Prom./mes": total anual dividido en 12
         self.facturacion_fn = facturacion_fn
+        self.porcentaje_sobre_total = porcentaje_sobre_total
         self.mostrar_promedio = mostrar_promedio
-        self.col_porcentaje = (self.COL_TOTAL + 1) if facturacion_fn else None
-        if mostrar_promedio:
-            self.col_promedio = (self.COL_TOTAL + 2) if facturacion_fn else (self.COL_TOTAL + 1)
-        else:
-            self.col_promedio = None
+        self.nombre_columna_0 = nombre_columna_0
+
+        self._estilo = estilo_celda.estilo_mes(estilo)
         self.empresa = None
         self.items = []
+        self._olvidar_lo_calculado()
+        self._columnas = self._armar_columnas()
+
+    # ------------------------------- columnas -------------------------------
+
+    def _armar_columnas(self):
+        columnas = [ColumnaNombre(self.nombre_columna_0)]
+        columnas += self.columnas_antes_de_los_meses()
+        columnas += [ColumnaMes(mes, MESES_NOMBRES[mes]) for mes in range(MESES_DEL_ANIO)]
+        columnas += [ColumnaTotal()]
+        columnas += self._columnas_opcionales()
+        return columnas
+
+    def columnas_antes_de_los_meses(self):
+        """Punto de extension: columnas propias entre el nombre y los meses."""
+        return []
+
+    def _columnas_opcionales(self):
+        opcionales = []
+        if self.porcentaje_sobre_total:
+            opcionales.append(ColumnaPorcentajeSobreTotal())
+        elif self.facturacion_fn is not None:
+            opcionales.append(ColumnaPorcentajeFacturacion())
+        if self.mostrar_promedio:
+            opcionales.append(ColumnaPromedioMensual())
+        return opcionales
+
+    def indice_de(self, tipo_de_columna):
+        """Posicion de una columna por su tipo (para asignarle un delegate)."""
+        for indice, columna in enumerate(self._columnas):
+            if isinstance(columna, tipo_de_columna):
+                return indice
+        return None
+
+    # -------------------------- puntos de extension --------------------------
+
+    def calcular_valores(self, item):
+        """
+        Serie de 12 meses que muestra la fila. Es el punto de extension: las
+        subclases lo redefinen. El acceso va siempre por `valores_de()`, que
+        memoiza el resultado.
+        """
+        return SerieMensual.desde(self.get_valores(item))
+
+    def calcular_proyectados(self, item):
+        """Serie proyectada de respaldo (la usa el estilo real-sobre-proyectado)."""
+        return SerieMensual.cero()
+
+    def estilo_de(self, item):
+        """Estilo con que se pinta y se edita cada mes de esta fila."""
+        return self._estilo
+
+    def mes_editable(self, item):
+        """Si las celdas de mes de esta fila se pueden cargar a mano."""
+        return self.set_valor is not None
+
+    def anio_de_los_datos(self):
+        """Año que representan las columnas (define que meses son futuros)."""
+        return getattr(self.empresa, "anio_base", anio_actual()) if self.empresa else anio_actual()
+
+    # --------------------------------- memoria ---------------------------------
+    # Qt pide `data()` una vez por celda Y POR ROL, y ademas `resizeColumnsToContents`
+    # recorre la tabla entera para medir los anchos. Sin memoria, cada una de esas
+    # miles de consultas volvia a proyectar los 12 meses de la fila desde cero
+    # (~6.400 proyecciones completas por vuelta a las pestañas). Los valores no
+    # cambian entre refrescos, asi que se calculan una vez por fila y se guardan.
+
+    def _olvidar_lo_calculado(self):
+        self._valores = {}
+        self._proyectados = {}
+        self._totales = {}
+        self._total_general = None
+        self._facturacion = None
+
+    def valores_de(self, item):
+        serie = self._valores.get(item)
+        if serie is None:
+            serie = self._valores[item] = self.calcular_valores(item)
+        return serie
+
+    def proyectados_de(self, item):
+        serie = self._proyectados.get(item)
+        if serie is None:
+            serie = self._proyectados[item] = self.calcular_proyectados(item)
+        return serie
+
+    # -------------------------------- totales --------------------------------
+
+    def valor_visible(self, item, mes):
+        """Valor que efectivamente se ve en la celda (puede ser el de respaldo)."""
+        return self.estilo_de(item).valor_visible(self, item, mes)
+
+    def total_de(self, item):
+        total = self._totales.get(item)
+        if total is None:
+            total = self._totales[item] = sum(
+                self.valor_visible(item, mes) for mes in range(MESES_DEL_ANIO))
+        return total
+
+    def total_general(self):
+        if self._total_general is None:
+            self._total_general = sum(self.total_de(item) for item in self.items)
+        return self._total_general
+
+    def facturacion_total(self):
+        """
+        Denominador de los porcentajes. Sale del controlador, que para calcularlo
+        recorre TODAS las unidades: sin memoria se recalculaba una vez por celda.
+        """
+        if self._facturacion is None:
+            if not self.facturacion_fn or self.empresa is None:
+                self._facturacion = 0.0
+            else:
+                self._facturacion = self.facturacion_fn(self.empresa) or 0.0
+        return self._facturacion
+
+    # --------------------------------- datos ---------------------------------
 
     def actualizar_datos(self, empresa):
         self.beginResetModel()
         self.empresa = empresa
         self.items = self.get_items(empresa) if empresa else []
+        self._olvidar_lo_calculado()
         self.endResetModel()
+
+    def es_fila_total(self, row):
+        return row == len(self.items)
 
     def rowCount(self, parent=QModelIndex()):
         return len(self.items) + 1
 
     def columnCount(self, parent=QModelIndex()):
-        extra = (1 if self.col_porcentaje is not None else 0) \
-            + (1 if self.col_promedio is not None else 0)
-        return 14 + extra  # Nombre + 12 meses + Total (+ % + promedio opcionales)
+        return len(self._columnas)
 
-    # --- columnas opcionales (% facturación / promedio) ---
-
-    def _es_columna_extra(self, col):
-        return col in (self.col_porcentaje, self.col_promedio)
-
-    def _valor_anual_para_porcentaje(self, row):
-        """Total anual de la fila usado para el % (subclases pueden redefinirlo)."""
-        return sum(self.get_valores(self.items[row]) or [])
-
-    def _facturacion_total(self):
-        if not self.facturacion_fn or self.empresa is None:
-            return 0.0
-        return self.facturacion_fn(self.empresa) or 0.0
-
-    def _data_columna_extra(self, row, col, role):
-        es_total = self.es_fila_total(row)
-
-        if role == Qt.TextAlignmentRole:
-            return Qt.AlignRight | Qt.AlignVCenter
-
-        if es_total and role == Qt.BackgroundRole:
-            return QBrush(QColor(tema.c["superficie_alt"]))
-        if es_total and role == Qt.FontRole:
-            font = QFont()
-            font.setBold(True)
-            return font
-
-        if role != Qt.DisplayRole:
+    def headerData(self, section, orientation, role):
+        if role != Qt.DisplayRole or orientation != Qt.Horizontal:
             return None
-
-        if col == self.col_porcentaje:
-            if es_total:
-                anual = sum(
-                    self._valor_anual_para_porcentaje(r)
-                    for r in range(len(self.items))
-                )
-            else:
-                anual = self._valor_anual_para_porcentaje(row)
-            fact = self._facturacion_total()
-            pct = (anual / fact * 100) if fact else 0.0
-            return f"{pct:.1f}%"
-
-        if col == self.col_promedio:
-            if es_total:
-                anual = sum(
-                    sum(self.get_valores(it) or []) for it in self.items
-                )
-            else:
-                anual = sum(self.get_valores(self.items[row]) or [])
-            return formatear_monto(anual / 12)
-
-        return None
-
-    def es_fila_total(self, row):
-        return row == len(self.items)
+        return self._columnas[section].encabezado(self)
 
     def data(self, index, role):
         if not index.isValid():
             return None
+        columna = self._columnas[index.column()]
+        if self.es_fila_total(index.row()):
+            return self._data_fila_total(columna, role)
+        return self._data_fila_item(columna, self.items[index.row()], role)
 
-        row = index.row()
-        col = index.column()
-
-        if self._es_columna_extra(col):
-            return self._data_columna_extra(row, col, role)
-
-        if self.es_fila_total(row):
-
-            if role == Qt.DisplayRole:
-                if col == 0:
-                    return "TOTAL"
-
-                total = 0
-                for item in self.items:
-                    valores = self.get_valores(item)
-
-                    if col == 13:
-                        total += sum(valores)
-                    else:
-                        if col - 1 < len(valores):
-                            total += valores[col - 1]
-
-                return formatear_monto(total)
-
-            if role == Qt.TextAlignmentRole:
-                return Qt.AlignRight | Qt.AlignVCenter
-
-            if role == Qt.FontRole:
-                font = QFont()
-                font.setBold(True)
-                return font
-
-            if role == Qt.BackgroundRole:
-                return QBrush(QColor(tema.c["superficie_alt"]))
-
-            if role == Qt.ForegroundRole and self.es_fila_total(index.row()):
-                return QBrush(QColor(tema.c["primario"]))  # Texto del total en el color primario
-
-            if role == Qt.FontRole and self.es_fila_total(index.row()):
-                font = QFont()
-                font.setPixelSize(14)
-                font.setBold(True)
-                return font
-
-            return None
-
-        
-
-        item = self.items[row]
-
-        # Obtener valor base
-        if col == 0:
-            valor = self.get_nombre(item)
-        elif col == 13:
-            valores = self.get_valores(item)
-            valor = sum(valores) if valores else 0
-        else:
-            valores = self.get_valores(item)
-            valor = valores[col - 1] if col - 1 < len(valores) else 0
-
-        # DISPLAY
+    def _data_fila_total(self, columna, role):
         if role == Qt.DisplayRole:
-            if col == 0:
-                return str(valor)
-
-            return formatear_monto(valor)
-
-        # EDIT
-        if role == Qt.EditRole:
-            if col == 0:
-                # Si se puede renombrar, devolvemos el nombre para precargar el editor
-                return self.get_nombre(item) if self.set_nombre else None
-            if col == 13:
-                return None
-            return valor
-
-        # ALIGN
+            return columna.texto_total(self)
         if role == Qt.TextAlignmentRole:
-            if col > 0:
-                return Qt.AlignRight | Qt.AlignVCenter
-            return Qt.AlignLeft | Qt.AlignVCenter
-
+            return columna.alineacion_total
+        if role == Qt.FontRole:
+            return fuente_negrita()
+        if role == Qt.BackgroundRole:
+            return fondo_apagado()
+        if role == Qt.ForegroundRole and self.COLOR_FILA_TOTAL:
+            return pincel(self.COLOR_FILA_TOTAL)
         return None
 
-
-    def setData(self, index, value, role):
-        if role != Qt.EditRole or not self.empresa:
-            return False
-
-        col = index.column()
-
-        # Renombrar el item (columna 0), si está habilitado
-        if col == 0 and self.set_nombre and not self.es_fila_total(index.row()):
-            nombre = str(value).strip()
-            if not nombre:
-                return False
-            item = self.items[index.row()]
-            self.set_nombre(self.empresa, item, nombre)
-            return True
-
-        if 1 <= col <= 12:
-            try:
-                nuevo_valor = float(value)
-                item = self.items[index.row()]
-                mes_idx = col - 1
-
-                if self.set_valor(self.empresa, item, mes_idx, nuevo_valor):
-                    self.dataChanged.emit(index, index, [Qt.DisplayRole])
-
-                    idx_total = self.index(index.row(), 13)
-                    self.dataChanged.emit(idx_total, idx_total, [Qt.DisplayRole])
-                    return True
-            except ValueError:
-                return False
-        return False
-
-    def headerData(self, section, orientation, role):
-        if role == Qt.DisplayRole and orientation == Qt.Horizontal:
-            if section == 0: return self.nombre_columna_0
-            if section == 13: return "Total"
-            if section == self.col_porcentaje: return "% Fact."
-            if section == self.col_promedio: return "Prom./mes"
-            # return ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"][section-1]
-            return MESES_NOMBRES[section-1]
-        return None
-
+    def _data_fila_item(self, columna, item, role):
+        if role == Qt.DisplayRole:
+            return columna.texto(self, item)
+        if role == Qt.EditRole:
+            return columna.valor_edicion(self, item)
+        if role == Qt.TextAlignmentRole:
+            return columna.alineacion
+        return columna.estilo(self, item, role)
 
     def flags(self, index):
         if self.es_fila_total(index.row()):
-            return Qt.ItemIsEnabled | Qt.ItemIsSelectable
+            return self.FLAGS_FILA_TOTAL
+        item = self.items[index.row()]
+        columna = self._columnas[index.column()]
+        flags = Qt.ItemIsEnabled
+        if columna.es_seleccionable(self, item):
+            flags |= Qt.ItemIsSelectable
+        if columna.es_editable(self, item):
+            flags |= Qt.ItemIsEditable
+        return flags
 
-        col = index.column()
+    def setData(self, index, value, role=Qt.EditRole):
+        if role != Qt.EditRole or self.empresa is None:
+            return False
+        if self.es_fila_total(index.row()):
+            return False
 
-        if col == 0:
-            base = Qt.ItemIsEnabled | Qt.ItemIsSelectable
-            return base | Qt.ItemIsEditable if self.set_nombre else base
+        columna = self._columnas[index.column()]
+        if not columna.fijar(self, self.items[index.row()], value):
+            return False
 
-        if col == 13 or self._es_columna_extra(col):
-            return Qt.ItemIsEnabled | Qt.ItemIsSelectable
+        # Lo editado cambia la fila, los totales y los porcentajes: a recalcular.
+        self._olvidar_lo_calculado()
 
-        return Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsEditable
-
-
-
-    
-
+        # Un cambio en una celda mueve el total de la fila y los porcentajes:
+        # se repinta la fila entera y la de totales.
+        self.dataChanged.emit(
+            self.index(index.row(), 0),
+            self.index(index.row(), self.columnCount() - 1),
+        )
+        fila_total = len(self.items)
+        self.dataChanged.emit(
+            self.index(fila_total, 0), self.index(fila_total, self.columnCount() - 1))
+        return True

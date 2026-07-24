@@ -1,5 +1,3 @@
-import datetime
-
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainter, QPen, QColor, QFont
 from PySide6.QtCharts import (
@@ -12,10 +10,9 @@ from PySide6.QtWidgets import (
 from ui.widgets.banner_aviso import BannerAviso
 from ui.helpers.avisos import texto_aviso_datos_reales_detallado
 from ui.helpers.tema import tema
+from ui.helpers.formato import formatear_monto
+from helpers.calendario import MESES_DEL_ANIO, MESES_NOMBRES, anio_actual
 
-_ANO_ACTUAL = datetime.date.today().year
-
-from helpers.helper import*
 
 # Color de la serie proyectada (el plan)
 _COLOR_PROY = "#94a3b8"
@@ -28,10 +25,6 @@ def _escala(maximo):
     if maximo >= 1_000:
         return 1_000, "Miles de $"
     return 1, "$"
-
-
-def _fmt_money(valor):
-    return f"${valor:,.0f}"
 
 
 class _GraficoComparativo(QWidget):
@@ -102,12 +95,12 @@ class _GraficoComparativo(QWidget):
 
         self.fila_cards.addWidget(self._card(
             "Proyectado (meses con dato real)",
-            _fmt_money(datos["acum_proyectado"]) if hay_real else "—",
+            formatear_monto(datos["acum_proyectado"]) if hay_real else "—",
             c["texto_sec"],
         ))
         self.fila_cards.addWidget(self._card(
             "Real acumulado",
-            _fmt_money(datos["acum_real"]) if hay_real else "—",
+            formatear_monto(datos["acum_real"]) if hay_real else "—",
             c["primario"],
         ))
 
@@ -119,7 +112,7 @@ class _GraficoComparativo(QWidget):
             color = c["exito"] if favorable else c["peligro"]
             signo = "+" if datos["desvio_abs"] >= 0 else "−"
             valor = (
-                f"{signo}{_fmt_money(abs(datos['desvio_abs']))}"
+                f"{signo}{formatear_monto(abs(datos['desvio_abs']))}"
                 f"   ({datos['desvio_pct']:+.1f}%)"
             )
         else:
@@ -172,7 +165,7 @@ class _GraficoComparativo(QWidget):
         titulo_font.setBold(True)
         chart.setTitleFont(titulo_font)
         chart.setTitleBrush(QColor(c["texto"]))
-        anio = datetime.date.today().year   # año en curso (real, del SO)
+        anio = anio_actual()
         chart.setTitle(f"{self.categoria.capitalize()}: real vs. proyectado · {anio}")
 
         # Objetivo de venta mensual (sólo aplica al gráfico de ventas): línea guía
@@ -190,7 +183,7 @@ class _GraficoComparativo(QWidget):
         # Serie proyectada (todos los meses)
         s_proy = QLineSeries()
         s_proy.setName("Proyectado")
-        for m in range(12):
+        for m in range(MESES_DEL_ANIO):
             s_proy.append(m, proyectada[m] / div)
         pen_proy = QPen(QColor(_COLOR_PROY))
         pen_proy.setWidth(2)
@@ -311,5 +304,5 @@ class TabGraficos(QWidget):
 
         faltantes = self.controller.faltantes_datos_reales(empresa)
         self.banner.actualizar(
-            texto_aviso_datos_reales_detallado(faltantes, datetime.date.today().year)
+            texto_aviso_datos_reales_detallado(faltantes, anio_actual())
         )

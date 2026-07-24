@@ -1,154 +1,102 @@
-import datetime
+"""Tab «Proyección Económica»: el plan del año que viene."""
 
-from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QTabWidget
-)
-
-from ui.tabs.carga_datos import SeccionTablaMensual
-from ui.tablas.proyeccion import TablaProyeccionModel, TablaGastosProyeccionModel
+from helpers.calendario import anio_actual, anio_pasado
+from ui.tablas.proyeccion import TablaGastosProyeccionModel, TablaProyeccionModel
+from ui.tabs.tab_economica import TabEconomica
 from ui.widgets.controles_proyeccion import SeccionControlesProyeccion
 from ui.widgets.seccion_resumen import SeccionResumen
+from ui.widgets.seccion_tabla import SeccionTablaMensual
 
-_ANO_ACTUAL = datetime.date.today().year
-_ANO_ANTERIOR = _ANO_ACTUAL - 1
+DESCRIPCION_RESUMEN = (
+    "Estado de resultados proyectado mes a mes. "
+    "Resultado bruto = ventas − costos. "
+    "Rentabilidad neta = ventas − costos − gastos de estructura."
+)
 
 
-class TabProyeccion(QWidget):
+def _ajustadas_por(que, anterior, anio):
+    return (f"{que} de {anterior} ajustados por crecimiento, inflación del rubro "
+            f"e inflación mensual de {anio}.")
 
-    def __init__(self, controller):
-        super().__init__()
 
-        self.controller = controller
-        self.empresa = None
+class TabProyeccion(TabEconomica):
+    """Ventas, costos y gastos proyectados, mas el resultado que se espera."""
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(14)
+    def anio_de_las_pestanias(self):
+        return anio_actual()
 
-        # --- Panel de controles (inflacion del rubro + inflacion mensual) ---
+    def widgets_encima_de_las_tabs(self):
+        # Al tocar la inflacion hay que re-dibujar las tablas: todo lo que
+        # muestran es calculado a partir de ella.
         self.controles = SeccionControlesProyeccion(
-            controller,
-            on_cambio=self._refrescar_tablas
-        )
-        layout.addWidget(self.controles)
+            self.controller, on_cambio=self.refrescar_secciones)
+        return [self.controles]
 
-        # --- Sub-pestañas: Ventas / Costos / Gastos ---
-        self.tabs = QTabWidget()
-        self.tabs.setDocumentMode(True)
+    def crear_secciones(self):
+        controller = self.controller
 
         self.seccion_ventas = SeccionTablaMensual(
             titulo="Ventas proyectadas",
-            descripcion=(
-                f"Ventas de {_ANO_ANTERIOR} ajustadas por crecimiento, inflación del rubro "
-                f"e inflación mensual de {_ANO_ACTUAL}."
-            ),
             model=TablaProyeccionModel(
                 controller=controller,
                 get_items_fn=lambda emp: emp.unidades,
                 get_nombre_fn=lambda uni: uni.nombre,
                 crecimiento_fn=lambda uni: uni.crecimiento,
-                set_crecimiento_fn=lambda emp, uni, crecimiento:
-                    controller.actualizar_crecimiento_unidad(emp, uni, crecimiento),
-                proyeccion_fn=lambda emp, uni:
-                    controller.obtener_venta_proyectada(emp, uni),
+                set_crecimiento_fn=controller.actualizar_crecimiento_unidad,
+                proyeccion_fn=controller.obtener_venta_proyectada,
                 crecimiento_editable=True,
                 nombre_columna_0="Unidad",
-                facturacion_fn=lambda emp:
-                    controller.facturacion_anual_proyectada(emp),
-            )
+                facturacion_fn=controller.facturacion_anual_proyectada,
+            ),
         )
 
         self.seccion_costos = SeccionTablaMensual(
             titulo="Costos proyectados",
-            descripcion=(
-                f"Costos de {_ANO_ANTERIOR} ajustados por crecimiento, inflación del rubro "
-                f"e inflación mensual de {_ANO_ACTUAL}."
-            ),
             model=TablaProyeccionModel(
                 controller=controller,
                 get_items_fn=lambda emp: emp.items_costo(),
                 get_nombre_fn=lambda it: it.nombre,
                 crecimiento_fn=lambda it: getattr(it, "crecimiento", 0),
-                set_crecimiento_fn=lambda emp, it, crecimiento:
-                    controller.actualizar_crecimiento_unidad(emp, it, crecimiento),
-                proyeccion_fn=lambda emp, it:
-                    controller.obtener_costo_proyectado(emp, it),
+                set_crecimiento_fn=controller.actualizar_crecimiento_unidad,
+                proyeccion_fn=controller.obtener_costo_proyectado,
+                # El crecimiento del costo lo manda la unidad: no se edita aca.
                 crecimiento_editable=False,
                 nombre_columna_0="Unidad / Componente",
-                facturacion_fn=lambda emp:
-                    controller.facturacion_anual_proyectada(emp),
-            )
+                facturacion_fn=controller.facturacion_anual_proyectada,
+            ),
         )
 
         self.seccion_gastos = SeccionTablaMensual(
             titulo="Gastos proyectados",
-            descripcion=(
-                f"Gastos de estructura de {_ANO_ACTUAL} proyectados a partir del valor "
-                f"de noviembre de {_ANO_ANTERIOR}, con inflación mensual acumulada."
-            ),
             model=TablaGastosProyeccionModel(
                 controller=controller,
                 get_items_fn=lambda emp: emp.cuentas_contables,
                 get_nombre_fn=lambda cta: cta.nombre,
-                proyeccion_fn=lambda emp, cta:
-                    controller.obtener_gasto_proyectado(emp, cta),
+                proyeccion_fn=controller.obtener_gasto_proyectado,
                 nombre_columna_0="Cuenta Contable",
-                facturacion_fn=lambda emp:
-                    controller.facturacion_anual_proyectada(emp),
-            )
-        )
-
-        # --- Resumen (resultado bruto y rentabilidad neta) ---
-        self.seccion_resumen = SeccionResumen(
-            controller,
-            series_fn=lambda emp: controller.resumen_series(emp, "proyectado"),
-            descripcion=(
-                "Estado de resultados proyectado mes a mes. "
-                "Resultado bruto = ventas − costos. "
-                "Rentabilidad neta = ventas − costos − gastos de estructura."
+                porcentaje_sobre_total=True,
             ),
         )
 
-        self.tabs.addTab(self.seccion_ventas, f"Ventas {_ANO_ACTUAL}")
-        self.tabs.addTab(self.seccion_costos, f"Costos {_ANO_ACTUAL}")
-        self.tabs.addTab(self.seccion_gastos, f"Gastos {_ANO_ACTUAL}")
-        self.tabs.addTab(self.seccion_resumen, "Resumen")
+        self.seccion_resumen = SeccionResumen(
+            controller,
+            series_fn=lambda emp: controller.resumen_series(emp, "proyectado"),
+            descripcion=DESCRIPCION_RESUMEN,
+        )
 
-        layout.addWidget(self.tabs)
+        return [
+            ("Ventas", self.seccion_ventas),
+            ("Costos", self.seccion_costos),
+            ("Gastos", self.seccion_gastos),
+            ("Resumen", self.seccion_resumen),
+        ]
 
-    def refrescar(self, empresa):
-        self.empresa = empresa
+    def al_refrescar(self, empresa):
         self.controles.refrescar(empresa)
-        self._actualizar_etiquetas_anio(empresa)
-        self._refrescar_tablas()
 
-    def _actualizar_etiquetas_anio(self, empresa):
-        if empresa is None:
-            return
-        anio = datetime.date.today().year   # año en curso (real, del SO)
-        anterior = anio - 1
-
-        self.tabs.setTabText(0, f"Ventas {anio}")
-        self.tabs.setTabText(1, f"Costos {anio}")
-        self.tabs.setTabText(2, f"Gastos {anio}")
-
-        self.seccion_ventas.descripcion.setText(
-            f"Ventas de {anterior} ajustadas por crecimiento, inflación del rubro "
-            f"e inflación mensual de {anio}."
-        )
-        self.seccion_costos.descripcion.setText(
-            f"Costos de {anterior} ajustados por crecimiento, inflación del rubro "
-            f"e inflación mensual de {anio}."
-        )
-        self.seccion_gastos.descripcion.setText(
-            f"Gastos de estructura de {anio} proyectados a partir del valor "
-            f"de noviembre de {anterior}, con inflación mensual acumulada."
-        )
-
-    def _refrescar_tablas(self):
-        if self.empresa is None:
-            return
-        self.seccion_ventas.refrescar(self.empresa)
-        self.seccion_costos.refrescar(self.empresa)
-        self.seccion_gastos.refrescar(self.empresa)
-        self.seccion_resumen.refrescar(self.empresa)
+        anio, anterior = anio_actual(), anio_pasado()
+        self.seccion_ventas.set_descripcion(_ajustadas_por("Ventas", anterior, anio))
+        self.seccion_costos.set_descripcion(_ajustadas_por("Costos", anterior, anio))
+        self.seccion_gastos.set_descripcion(
+            f"Gastos de estructura de {anio} proyectados a partir del valor de "
+            f"noviembre de {anterior}, con inflación mensual acumulada.")

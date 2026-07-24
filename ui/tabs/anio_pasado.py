@@ -1,0 +1,166 @@
+"""
+`TabAnioPasado`: las tablas del año pasado (ventas, costos y gastos).
+
+`TabCargaDatos` y `TabVentasPasadas` construian estas tres mismas tablas con los
+mismos modelos, los mismos lambdas contra el controlador y el mismo CRUD, cada
+una por su cuenta. Ahora se arman aca y cada tab agrega lo suyo: la de Carga
+suma el panel de parametros, la de Ventas suma el Resumen del año.
+"""
+
+from backend.componenteCosto import ComponenteCosto
+from helpers.calendario import anio_pasado
+from ui.tablas.costos import TablaCostosModel
+from ui.tablas.mensual import TablaMensualModel
+from ui.tabs.tab_economica import TabEconomica
+from ui.widgets.acciones_items import AccionesDeItems
+from ui.widgets.seccion_tabla import SeccionTablaMensual
+
+AYUDA_RENOMBRAR = "💡 Doble clic en el nombre para renombrarlo."
+
+AYUDA_COSTOS = (
+    "💡 Doble clic en el nombre para renombrar. Podés cargar los costos mes a mes "
+    "o como % de la venta. Con los botones de abajo agregás componentes de costo "
+    "que no son unidades de negocio."
+)
+
+AYUDA_GASTOS = (
+    "💡 Doble clic en el nombre de una cuenta para renombrarla. La columna "
+    "«Prom./mes» es el total anual dividido en 12."
+)
+
+
+class TabAnioPasado(TabEconomica):
+    """Base de las pantallas que editan los datos del año pasado."""
+
+    #: Si las tablas muestran la columna «% Fact.» (sobre la facturacion pasada).
+    MUESTRA_PORCENTAJE_FACTURACION = True
+
+    def __init__(self, controller):
+        self.acciones = None
+        super().__init__(controller)
+
+    def anio_de_las_pestanias(self):
+        return anio_pasado()
+
+    # ------------------------------- secciones -------------------------------
+
+    def crear_secciones(self):
+        self.acciones = AccionesDeItems(self)
+        self.seccion_ventas = self._crear_seccion_ventas()
+        self.seccion_costos = self._crear_seccion_costos()
+        self.seccion_gastos = self._crear_seccion_gastos()
+        return [
+            ("📊  Ventas", self.seccion_ventas),
+            ("💵  Costos", self.seccion_costos),
+            ("🏢  Gastos estructura", self.seccion_gastos),
+        ]
+
+    def _facturacion(self):
+        if not self.MUESTRA_PORCENTAJE_FACTURACION:
+            return None
+        return lambda empresa: self.controller.facturacion_anual_pasada(empresa)
+
+    def _crear_seccion_ventas(self):
+        controller = self.controller
+        return SeccionTablaMensual(
+            titulo="Ventas del Año Pasado",
+            descripcion=AYUDA_RENOMBRAR,
+            model=TablaMensualModel(
+                get_items_fn=lambda emp: emp.unidades,
+                get_nombre_fn=lambda uni: uni.nombre,
+                get_valores_fn=lambda uni: uni.ventas_pasadas,
+                set_valor_fn=lambda emp, item, mes, val:
+                    controller.actualizar_valor_generico(emp, item, "ventas_pasadas", mes, val),
+                set_nombre_fn=lambda emp, item, nombre:
+                    controller.renombrar_item(item.id, nombre, emp, emp.unidades),
+                nombre_columna_0="Unidad",
+                facturacion_fn=self._facturacion(),
+            ),
+            acciones=self.acciones.barra(
+                "Crear Unidad", "Eliminar Unidad",
+                self._crear_unidad, self._eliminar_unidad),
+        )
+
+    def _crear_seccion_costos(self):
+        controller = self.controller
+        return SeccionTablaMensual(
+            titulo="Costos Operativos",
+            descripcion=AYUDA_COSTOS,
+            model=TablaCostosModel(
+                get_items_fn=lambda emp: emp.items_costo(),
+                get_nombre_fn=lambda it: it.nombre,
+                get_valores_fn=lambda it: it.obtener_costos(),
+                set_valor_fn=lambda emp, it, mes, val:
+                    controller.actualizar_valor_generico(emp, it, "costos", mes, val),
+                set_modo_fn=lambda emp, it, modo:
+                    controller.actualizar_modo_costos(emp, it, modo),
+                set_porcentaje_fn=lambda emp, it, pct:
+                    controller.actualizar_porcentaje_costo(emp, it, pct),
+                set_nombre_fn=lambda emp, it, nombre:
+                    controller.renombrar_item(it.id, nombre, emp, emp.items_costo()),
+                nombre_columna_0="Unidad / Componente",
+                facturacion_fn=self._facturacion(),
+            ),
+            acciones=self.acciones.barra(
+                "Crear componente", "Eliminar componente",
+                self._crear_componente, self._eliminar_componente),
+        )
+
+    def _crear_seccion_gastos(self):
+        controller = self.controller
+        return SeccionTablaMensual(
+            titulo="Gastos de la Estructura",
+            descripcion=AYUDA_GASTOS,
+            model=TablaMensualModel(
+                get_items_fn=lambda emp: emp.cuentas_contables,
+                get_nombre_fn=lambda cta: cta.nombre,
+                get_valores_fn=lambda cta: cta.gastos_mes_a_mes,
+                set_valor_fn=lambda emp, item, mes, val:
+                    controller.actualizar_valor_generico(emp, item, "gastos_mes_a_mes", mes, val),
+                set_nombre_fn=lambda emp, item, nombre:
+                    controller.renombrar_item(item.id, nombre, emp, emp.cuentas_contables),
+                nombre_columna_0="Cuenta Contable",
+                mostrar_promedio=True,
+                porcentaje_sobre_total=True,
+            ),
+            acciones=self.acciones.barra(
+                "Crear Cuenta", "Eliminar Cuenta",
+                self._crear_cuenta, self._eliminar_cuenta),
+        )
+
+    # -------------------------------- titulos --------------------------------
+
+    def al_refrescar(self, empresa):
+        anio = anio_pasado()
+        self.seccion_ventas.set_titulo(f"Ventas del Año Pasado ({anio})")
+        self.seccion_costos.set_titulo(f"Costos Operativos ({anio})")
+        self.seccion_gastos.set_titulo(f"Gastos de la Estructura ({anio})")
+
+    # ---------------------------------- CRUD ----------------------------------
+
+    def _crear_unidad(self):
+        self.acciones.crear("Nueva unidad", lambda id_emp, nombre:
+                            self.controller.crear_unidad(id_emp, nombre, [], [], []))
+
+    def _eliminar_unidad(self):
+        self.acciones.eliminar_seleccionado(self.seccion_ventas, "unidades", "unidad")
+
+    def _crear_cuenta(self):
+        self.acciones.crear("Nueva cuenta contable", lambda id_emp, nombre:
+                            self.controller.crear_cuenta_contable(id_emp, nombre, []))
+
+    def _eliminar_cuenta(self):
+        self.acciones.eliminar_seleccionado(self.seccion_gastos, "cuentas_contables", "cuenta")
+
+    def _crear_componente(self):
+        self.acciones.crear("Nuevo componente de costo",
+                            self.controller.crear_componente_costo)
+
+    def _eliminar_componente(self):
+        self.acciones.eliminar_seleccionado(
+            self.seccion_costos, "componentes_costo", "componente",
+            tipo_esperado=ComponenteCosto,
+            mensaje_tipo_incorrecto=(
+                "Seleccioná un COMPONENTE de costo de la tabla.\n"
+                "Las unidades de negocio se eliminan desde la pestaña de Ventas."),
+        )

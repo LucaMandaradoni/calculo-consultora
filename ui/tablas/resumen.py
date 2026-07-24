@@ -1,9 +1,8 @@
 from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex
-from PySide6.QtGui import QColor, QBrush, QFont
 
-from ui.helpers.tema import tema
+from helpers.calendario import MESES_DEL_ANIO, MESES_NOMBRES
+from ui.helpers.celdas import DERECHA, IZQUIERDA, fondo_apagado, fuente_negrita, pincel
 from ui.helpers.formato import formatear_monto
-from helpers.helper import*
 
 class TablaResumenModel(QAbstractTableModel):
     """
@@ -38,7 +37,7 @@ class TablaResumenModel(QAbstractTableModel):
         self.controller = controller
         self.series_fn = series_fn
         self.empresa = None
-        self._series = {"ventas": [0.0] * 12, "costos": [0.0] * 12, "gastos": [0.0] * 12}
+        self._series = self._series_vacias()
 
     def actualizar_datos(self, empresa):
         self.beginResetModel()
@@ -46,10 +45,14 @@ class TablaResumenModel(QAbstractTableModel):
         if empresa is not None:
             self._series = self.series_fn(empresa)
         else:
-            self._series = {"ventas": [0.0] * 12, "costos": [0.0] * 12, "gastos": [0.0] * 12}
+            self._series = self._series_vacias()
         self.endResetModel()
 
     # --- cálculo de cada fila por mes ---
+
+    @staticmethod
+    def _series_vacias():
+        return {clave: [0.0] * MESES_DEL_ANIO for clave in ("ventas", "costos", "gastos")}
 
     def _valores_fila(self, clave):
         v = self._series["ventas"]
@@ -62,10 +65,10 @@ class TablaResumenModel(QAbstractTableModel):
         if clave == "gastos":
             return g
         if clave == "bruto":
-            return [v[m] - c[m] for m in range(12)]
+            return [v[m] - c[m] for m in range(MESES_DEL_ANIO)]
         if clave == "neta":
-            return [v[m] - c[m] - g[m] for m in range(12)]
-        return [0.0] * 12
+            return [v[m] - c[m] - g[m] for m in range(MESES_DEL_ANIO)]
+        return [0.0] * MESES_DEL_ANIO
 
     def rowCount(self, parent=QModelIndex()):
         return len(self.FILAS)
@@ -90,29 +93,23 @@ class TablaResumenModel(QAbstractTableModel):
             return formatear_monto(valores[col - 1])
 
         if role == Qt.TextAlignmentRole:
-            if col == self.COL_CONCEPTO:
-                return Qt.AlignLeft | Qt.AlignVCenter
-            return Qt.AlignRight | Qt.AlignVCenter
+            return IZQUIERDA if col == self.COL_CONCEPTO else DERECHA
 
         if role == Qt.FontRole and es_resultado:
-            font = QFont()
-            font.setBold(True)
-            return font
+            return fuente_negrita()
 
         if role == Qt.BackgroundRole and es_resultado:
-            return QBrush(QColor(tema.c["superficie_alt"]))
+            return fondo_apagado()
 
         if role == Qt.ForegroundRole:
             if clave == "bruto":
-                return QBrush(QColor(tema.c["primario"]))
+                return pincel("primario")
             if clave == "neta":
-                # verde si el mes/total da positivo, rojo si da negativo
-                valor = sum(valores) if col == self.COL_TOTAL else (
-                    valores[col - 1] if col >= 1 else 0
-                )
                 if col == self.COL_CONCEPTO:
-                    return QBrush(QColor(tema.c["primario"]))
-                return QBrush(QColor(tema.c["exito"] if valor >= 0 else tema.c["peligro"]))
+                    return pincel("primario")
+                # verde si el mes (o el total) da positivo, rojo si da negativo
+                valor = sum(valores) if col == self.COL_TOTAL else valores[col - 1]
+                return pincel("exito" if valor >= 0 else "peligro")
 
         return None
 

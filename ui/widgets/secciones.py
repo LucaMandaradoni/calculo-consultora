@@ -1,16 +1,14 @@
-import datetime
-
-from PySide6.QtCore import Qt, QSize
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QWidget, QHBoxLayout, QVBoxLayout, QGridLayout,
     QLabel, QDoubleSpinBox, QPushButton, QMessageBox, QFrame, QButtonGroup,
 )
 
+from helpers.calendario import anio_actual, anio_pasado
 from ui.helpers.tema import tema
 
 
-def _anio_actual():
-    return datetime.date.today().year
+
 
 MAX_VALOR = 99999999999999.0
 
@@ -311,7 +309,7 @@ class SeccionParametrosEmpresa(QFrame):
             self.controller.actualizar_gasto_mensual_manual(self.empresa, valor)
 
     def _actualizar_hint_gasto(self):
-        anterior = _anio_actual() - 1
+        anterior = anio_pasado()
         modo = getattr(self.empresa, "modo_gasto_mensual", "auto") if self.empresa else "auto"
         if modo == "manual":
             texto = "✎ Modo manual: escribí el gasto mensual que quieras usar en la proyección."
@@ -345,7 +343,7 @@ class SeccionParametrosEmpresa(QFrame):
         )
 
     def mostrar_info_gasto_mensual(self):
-        anterior = _anio_actual() - 1
+        anterior = anio_pasado()
         QMessageBox.information(
             self.window(), "Gasto mensual",
             "Podés elegir cómo se define:\n\n"
@@ -353,24 +351,3 @@ class SeccionParametrosEmpresa(QFrame):
             f"de noviembre de {anterior}. Si cambiás esos gastos, se actualiza solo.\n\n"
             "•  MANUAL: escribís vos el valor que quieras usar en la proyección."
         )
-
-
-class SeccionAccionesUnidades(QWidget):
-    def __init__(self):
-        super().__init__()
-
-        layout = QHBoxLayout(self)
-
-        self.btn_crear_unidad = QPushButton("+ Crear Unidad")
-        self.btn_eliminar_unidad = QPushButton("- Eliminar Unidad")
-
-        self.btn_crear_cuenta_contable = QPushButton("+ Crear Cuenta contable")
-        self.btn_eliminar_cuenta_contable = QPushButton("- Eliminar Cuenta contable")
-
-        layout.addWidget(self.btn_crear_unidad)
-        layout.addWidget(self.btn_eliminar_unidad)
-
-        layout.addWidget(self.btn_crear_cuenta_contable)
-        layout.addWidget(self.btn_eliminar_cuenta_contable)
-
-        layout.addStretch()

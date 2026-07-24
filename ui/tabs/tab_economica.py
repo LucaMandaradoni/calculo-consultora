@@ -1,0 +1,102 @@
+"""
+`TabEconomica`: el esqueleto compartido por las cuatro pantallas que muestran
+Ventas / Costos / Gastos / Resumen.
+
+`TabProyeccion`, `TabPresupuestoEconomicoReal`, `TabVentasPasadas` y
+`TabHistorial` armaban exactamente la misma estructura y repetian el mismo
+`refrescar()` (cuatro llamadas seguidas a `seccion_X.refrescar`) y el mismo
+`_actualizar_etiquetas_anio()` (tres `setTabText`). Ahora eso vive aca una vez y
+cada tab solo declara sus secciones.
+"""
+
+from PySide6.QtWidgets import QTabWidget, QVBoxLayout, QWidget
+
+from helpers.calendario import anio_actual
+
+
+class TabEconomica(QWidget):
+    """
+    Arma las sub-pestañas y coordina el refresco. Las subclases implementan
+    `crear_secciones()` devolviendo una lista de (titulo_de_pestaña, seccion).
+    """
+
+    #: Se antepone al año en el titulo de cada pestaña ("📊  Ventas 2025").
+    ICONOS = {}
+
+    def __init__(self, controller):
+        super().__init__()
+        self.controller = controller
+        self.empresa = None
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(12)
+
+        for widget in self.widgets_encima_de_las_tabs():
+            layout.addWidget(widget)
+
+        self.tabs = QTabWidget()
+        self.tabs.setDocumentMode(True)
+
+        self._secciones = self.crear_secciones()
+        for titulo, seccion in self._secciones:
+            self.tabs.addTab(seccion, titulo)
+
+        layout.addWidget(self.tabs)
+
+    # -------------------------- puntos de extension --------------------------
+
+    def crear_secciones(self):
+        """Lista de (titulo, widget). Cada widget debe responder `refrescar(empresa)`."""
+        raise NotImplementedError
+
+    def widgets_encima_de_las_tabs(self):
+        """Paneles opcionales (banner de avisos, controles de inflacion, ...)."""
+        return []
+
+    def anio_de_las_pestanias(self):
+        """Año que se muestra en el titulo de las pestañas. None = sin año."""
+        return None
+
+    def al_refrescar(self, empresa):
+        """Gancho para lo propio de cada tab (avisos, descripciones, ...)."""
+
+    # ------------------------------- secciones -------------------------------
+
+    @property
+    def secciones(self):
+        return [seccion for _titulo, seccion in self._secciones]
+
+    def refrescar(self, empresa):
+        self.empresa = empresa
+        if empresa is None:
+            return
+        self._actualizar_titulos()
+        self.al_refrescar(empresa)
+        self.refrescar_secciones()
+
+    def refrescar_secciones(self):
+        if self.empresa is None:
+            return
+        for seccion in self.secciones:
+            seccion.refrescar(self.empresa)
+
+    def _actualizar_titulos(self):
+        """Mantiene el año de los titulos al dia con el reloj del sistema."""
+        anio = self.anio_de_las_pestanias()
+        if anio is None:
+            return
+        for indice, (titulo, _seccion) in enumerate(self._secciones):
+            self.tabs.setTabText(indice, self._titulo_con_anio(titulo, anio))
+
+    @staticmethod
+    def _titulo_con_anio(titulo, anio):
+        # El Resumen no lleva año: no es de un año puntual sino del conjunto.
+        if titulo.strip().endswith("Resumen"):
+            return titulo
+        return f"{titulo} {anio}"
+
+
+def anio_en_curso():
+    """Año que representan los datos "reales" (el año en curso segun el SO)."""
+    return anio_actual()

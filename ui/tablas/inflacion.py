@@ -1,8 +1,7 @@
-from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex
-from PySide6.QtGui import QFont, QColor, QBrush
-from ui.helpers.estilos import *
-
 from PySide6.QtCore import Qt, QAbstractTableModel
+
+from ui.helpers.celdas import DERECHA
+from ui.helpers.formato import formatear_porcentaje, formatear_precio, parsear_numero
 
 
 class TablaElementosRubroModel(QAbstractTableModel):
@@ -70,16 +69,16 @@ class TablaElementosRubroModel(QAbstractTableModel):
                 return item.nombre
 
             if col == self.COL_INCIDENCIA:
-                return f"{item.incidencia:.2f}%"
+                return formatear_porcentaje(item.incidencia, decimales=2)
 
             if col == self.COL_COSTO_ENE:
-                return f"${item.precio_enero:,.2f}"
+                return formatear_precio(item.precio_enero)
 
             if col == self.COL_COSTO_DIC:
-                return f"${item.precio_diciembre:,.2f}"
+                return formatear_precio(item.precio_diciembre)
 
             if col == self.COL_RESULTADO:
-                return f"{item.calcular_porcentaje_inflacion():.2f}%"
+                return formatear_porcentaje(item.calcular_porcentaje_inflacion(), decimales=2)
 
         if role == Qt.EditRole:
 
@@ -95,9 +94,8 @@ class TablaElementosRubroModel(QAbstractTableModel):
             if col == self.COL_COSTO_DIC:
                 return item.precio_diciembre
 
-        if role == Qt.TextAlignmentRole:
-            if col > 0:
-                return Qt.AlignRight | Qt.AlignVCenter
+        if role == Qt.TextAlignmentRole and col > 0:
+            return DERECHA
 
         return None
 
@@ -118,9 +116,8 @@ class TablaElementosRubroModel(QAbstractTableModel):
         if col not in self.CAMPOS_BACKEND:
             return False
 
-        try:
-            valor = float(str(value).replace(",", ".").replace("$", "").replace("%", "").strip())
-        except ValueError:
+        valor = parsear_numero(str(value).replace("%", ""))
+        if valor is None:
             return False
 
         campo = self.CAMPOS_BACKEND[col]

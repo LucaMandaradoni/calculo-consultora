@@ -1,9 +1,38 @@
 from PySide6.QtWidgets import (
     QStyledItemDelegate,
-    QComboBox
+    QComboBox,
+    QDoubleSpinBox,
 )
 
 from PySide6.QtCore import Qt
+
+
+class PorcentajeCostoDelegate(QStyledItemDelegate):
+    """
+    Editor de la columna «% Costo»: un QDoubleSpinBox que acepta decimales, para
+    poder cargar porcentajes menores a 1% (ej. 0,35%). El editor por defecto de Qt
+    para un entero es un spinbox de enteros y no dejaba escribir decimales.
+    """
+
+    def createEditor(self, parent, option, index):
+        spin = QDoubleSpinBox(parent)
+        spin.setDecimals(2)
+        spin.setRange(0.0, 100000.0)
+        spin.setSingleStep(0.5)
+        spin.setSuffix(" %")
+        spin.setButtonSymbols(QDoubleSpinBox.NoButtons)
+        return spin
+
+    def setEditorData(self, editor, index):
+        valor = index.model().data(index, Qt.EditRole)
+        try:
+            editor.setValue(float(valor))
+        except (TypeError, ValueError):
+            editor.setValue(0.0)
+
+    def setModelData(self, editor, model, index):
+        editor.interpretText()
+        model.setData(index, editor.value(), Qt.EditRole)
 
 
 class ModoCostoDelegate(QStyledItemDelegate):

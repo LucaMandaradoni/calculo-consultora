@@ -1,0 +1,300 @@
+"""
+Panel de inflacion mes a mes: trece tarjetas (Dic del año anterior + Ene..Dic).
+
+`SeccionControlesProyeccion` y `SeccionInflacionReal` compartian ~130 lineas
+identicas: el armado de las trece tarjetas, `_refrescar_barras()` palabra por
+palabra, `_poblar_meses()` casi igual y el mismo QSS de `#PanelControles`.
+
+Lo unico que las diferencia es de donde leen los valores, con que color los
+pintan y a que metodo del controlador escriben. Eso es lo que declaran las
+subclases; el resto lo pone esta clase.
+"""
+
+from PySide6.QtCore import Qt, QRectF
+from PySide6.QtGui import QColor, QPainter
+from PySide6.QtWidgets import (
+    QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget,
+)
+
+from helpers.calendario import MESES_DEL_ANIO, anio_pasado, etiqueta_mes
+from ui.helpers.tema import tema
+
+#: Trece casilleros: diciembre del año anterior + los doce meses del año.
+CASILLEROS = MESES_DEL_ANIO + 1
+#: El casillero 0 es diciembre del año pasado, la semilla con que arranca enero.
+CASILLERO_DIC_ANTERIOR = 0
+
+
+class _BarraMini(QWidget):
+    """Barra horizontal chica: visualiza el valor de un mes respecto del maximo."""
+
+    def __init__(self):
+        super().__init__()
+        self._ratio = 0.0
+        self._color = "#6d5df6"
+        self._track = "#e8eaf3"
+        self.setFixedHeight(6)
+        self.setMinimumWidth(20)
+
+    def set_ratio(self, ratio):
+        self._ratio = max(0.0, min(1.0, ratio))
+        self.update()
+
+    def set_colores(self, color, track):
+        self._color, self._track = color, track
+        self.update()
+
+    def paintEvent(self, _evento):
+        pintor = QPainter(self)
+        pintor.setRenderHint(QPainter.Antialiasing, True)
+        pintor.setPen(Qt.NoPen)
+        ancho, alto = self.width(), self.height()
+        radio = alto / 2
+        pintor.setBrush(QColor(self._track))
+        pintor.drawRoundedRect(QRectF(0, 0, ancho, alto), radio, radio)
+        if self._ratio > 0:
+            pintor.setBrush(QColor(self._color))
+            pintor.drawRoundedRect(
+                QRectF(0, 0, max(alto, ancho * self._ratio), alto), radio, radio)
+        pintor.end()
+
+
+class TarjetaMes(QFrame):
+    """Tarjeta de un mes: nombre + % editable + mini-barra visual."""
+
+    def __init__(self, on_editar):
+        super().__init__()
+        self.setObjectName("TarjetaMes")
+        # Rol de color del valor dentro de la paleta. En Presupuesto Real se usa
+        # "texto_ter" (proyectado, gris) o "peligro" (real cargado, rojo).
+        self._rol_color = "primario"
+        self._on_editar = on_editar
+        self._editado = False   # True solo si el usuario cambio el valor a mano
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(8, 7, 8, 8)
+        lay.setSpacing(4)
+
+        self.lbl_mes = QLabel()
+        self.lbl_mes.setAlignment(Qt.AlignLeft)
+
+        self.spin = QDoubleSpinBox()
+        self.spin.setRange(-100.0, 10000.0)
+        self.spin.setDecimals(2)
+        self.spin.setSuffix("%")
+        self.spin.setButtonSymbols(QDoubleSpinBox.NoButtons)
+        self.spin.setAlignment(Qt.AlignLeft)
+        # valueChanged solo se dispara por interaccion del usuario (set_valor
+        # bloquea las señales): asi distinguimos una edicion real de un foco.
+        self.spin.valueChanged.connect(self._marcar_editado)
+        self.spin.editingFinished.connect(self._al_terminar)
+
+        self.barra = _BarraMini()
+
+        lay.addWidget(self.lbl_mes)
+        lay.addWidget(self.spin)
+        lay.addWidget(self.barra)
+
+    def set_mes(self, texto):
+        self.lbl_mes.setText(texto)
+
+    def set_valor(self, valor):
+        self.spin.blockSignals(True)
+        self.spin.setValue(valor)
+        self.spin.blockSignals(False)
+        self._editado = False
+
+    def valor(self):
+        return self.spin.value()
+
+    def _marcar_editado(self, *_):
+        self._editado = True
+
+    def _al_terminar(self):
+        # Solo avisa si el usuario cambio el valor (no en cada cambio de foco).
+        if self._editado:
+            self._editado = False
+            self._on_editar(self.spin.value())
+
+    def set_ratio(self, ratio):
+        self.barra.set_ratio(ratio)
+
+    def set_rol_color(self, rol):
+        """Cambia el color del valor (rol de la paleta) y re-aplica el estilo."""
+        if rol == self._rol_color:
+            return          # mismo color: no hace falta rehacer el QSS
+        self._rol_color = rol
+        self.aplicar_tema()
+
+    def aplicar_tema(self):
+        c = tema.c
+        color = c.get(self._rol_color, c["primario"])
+        self.setStyleSheet(f"""
+            #TarjetaMes {{ background: {c['superficie_alt']}; border: 1px solid {c['borde']};
+                border-radius: 10px; }}
+        """)
+        self.lbl_mes.setStyleSheet(
+            f"color: {c['texto_sec']}; font-size: 10px; font-weight: 700; "
+            f"letter-spacing: 0.5px; background: transparent; border: none;")
+        self.spin.setStyleSheet(
+            f"QDoubleSpinBox {{ border: none; background: transparent; color: {color}; "
+            f"font-size: 14px; font-weight: 700; padding: 0; }}")
+        self.barra.set_colores(color, c["borde"])
+
+
+class PanelInflacionMensual(QFrame):
+    """
+    Base de los paneles de inflacion. Las subclases implementan:
+
+        valores_de(empresa)     -> los 13 numeros a mostrar
+        guardar_mes(idx, valor) -> como se persiste la edicion de un casillero
+
+    y opcionalmente `rol_color_de(indice)` y `widgets_del_encabezado()`.
+    """
+
+    ICONO = "📈"
+
+    def __init__(self, controller, on_cambio=None):
+        super().__init__()
+        self.controller = controller
+        self.on_cambio = on_cambio
+        self.empresa = None
+        self.setObjectName("PanelControles")
+
+        self.root = QVBoxLayout(self)
+        self.root.setContentsMargins(*self.MARGENES)
+        self.root.setSpacing(self.ESPACIADO)
+
+        self.root.addLayout(self._crear_encabezado())
+
+        self.lbl_infl = QLabel()
+        self.lbl_infl.setWordWrap(True)
+
+        self.tarjetas = [
+            TarjetaMes(on_editar=lambda valor, idx=i: self._editar_mes(idx, valor))
+            for i in range(CASILLEROS)
+        ]
+        self._armar_cuerpo()
+
+        tema.cambiado.connect(self._aplicar_tema)
+        self._aplicar_tema()
+
+    MARGENES = (18, 14, 18, 16)
+    ESPACIADO = 10
+
+    # ------------------------------- estructura -------------------------------
+
+    def _crear_encabezado(self):
+        fila = QHBoxLayout()
+        fila.setSpacing(9)
+        self.lbl_icono_titulo = QLabel(self.ICONO)
+        self.lbl_titulo = QLabel()
+        fila.addWidget(self.lbl_icono_titulo)
+        fila.addWidget(self.lbl_titulo)
+        for widget in self.widgets_del_encabezado():
+            fila.addWidget(widget)
+        fila.addStretch()
+        return fila
+
+    def widgets_del_encabezado(self):
+        return []
+
+    def contenedor_de_tarjetas(self):
+        contenedor = QWidget()
+        fila = QHBoxLayout(contenedor)
+        fila.setContentsMargins(0, 2, 0, 0)
+        fila.setSpacing(6)
+        for tarjeta in self.tarjetas:
+            fila.addWidget(tarjeta, stretch=1)
+        return contenedor
+
+    def _armar_cuerpo(self):
+        """Disposicion por defecto: la leyenda y debajo la fila de tarjetas."""
+        self.root.addWidget(self.lbl_infl)
+        self.root.addWidget(self.contenedor_de_tarjetas())
+
+    # ---------------------------------- tema ----------------------------------
+
+    def _aplicar_tema(self):
+        c = tema.c
+        self.setStyleSheet(f"""
+            #PanelControles {{
+                background: {c['superficie']};
+                border: 1px solid {c['borde']};
+                border-radius: 12px;
+            }}
+        """)
+        self.lbl_icono_titulo.setStyleSheet("font-size: 17px; background: transparent;")
+        self.lbl_titulo.setStyleSheet(
+            f"font-size: 16px; font-weight: 700; color: {c['texto']};")
+        self.lbl_infl.setStyleSheet(
+            f"color: {c['texto_sec']}; font-size: 12px; font-weight: 600;")
+        for tarjeta in self.tarjetas:
+            tarjeta.aplicar_tema()
+        self.aplicar_tema_propio()
+
+    def aplicar_tema_propio(self):
+        """Gancho para los widgets extra de cada subclase."""
+
+    # -------------------------- puntos de extension --------------------------
+
+    def titulo(self):
+        raise NotImplementedError
+
+    def leyenda(self):
+        raise NotImplementedError
+
+    def valores_de(self, empresa):
+        """Los 13 valores (en %) que muestran las tarjetas."""
+        raise NotImplementedError
+
+    def guardar_mes(self, indice, valor):
+        """Persiste la edicion del casillero `indice` (0 = diciembre anterior)."""
+        raise NotImplementedError
+
+    def rol_color_de(self, indice):
+        """Color de cada valor. Por defecto, el primario de la paleta."""
+        return "primario"
+
+    def al_editar_mes(self):
+        """Gancho posterior a una edicion (antes de avisar hacia afuera)."""
+
+    # --------------------------------- datos ---------------------------------
+
+    def refrescar(self, empresa):
+        self.empresa = empresa
+        if empresa is None:
+            return
+        self.lbl_titulo.setText(self.titulo())
+        self.lbl_infl.setText(self.leyenda())
+        self.poblar_meses(empresa)
+
+    def poblar_meses(self, empresa):
+        etiquetas = [f"DIC {anio_pasado()}"] + [
+            etiqueta_mes(mes) for mes in range(MESES_DEL_ANIO)]
+        valores = self.valores_de(empresa)
+
+        for indice, tarjeta in enumerate(self.tarjetas):
+            tarjeta.set_mes(etiquetas[indice])
+            tarjeta.set_valor(valores[indice])
+            tarjeta.set_rol_color(self.rol_color_de(indice))
+        self._refrescar_barras()
+
+    def _refrescar_barras(self):
+        """Cada barra se dibuja proporcional al mes de mayor inflacion."""
+        valores = [tarjeta.valor() for tarjeta in self.tarjetas]
+        maximo = max([abs(valor) for valor in valores] + [0.0001])
+        for tarjeta, valor in zip(self.tarjetas, valores):
+            tarjeta.set_ratio(abs(valor) / maximo if maximo else 0.0)
+
+    def _editar_mes(self, indice, valor):
+        if self.empresa is None:
+            return
+        self.guardar_mes(indice, valor)
+        self.al_editar_mes()
+        self._refrescar_barras()
+        self.notificar_cambio()
+
+    def notificar_cambio(self):
+        if self.on_cambio:
+            self.on_cambio()
