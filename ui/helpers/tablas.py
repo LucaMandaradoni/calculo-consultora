@@ -1,6 +1,6 @@
 """Ajuste de anchos de columnas para tablas legibles y proporcionadas."""
 
-from PySide6.QtCore import QEvent, QObject
+from PySide6.QtCore import QEvent, QObject, QTimer
 from PySide6.QtWidgets import QHeaderView
 
 
@@ -36,11 +36,13 @@ class AjustadorDeAnchos(QObject):
     """
     Re-ajusta los anchos cuando la tabla cambia de tamaño o se recargan datos.
 
-    Medir el contenido es de lo más caro de la app (`resizeColumnsToContents()`
-    recorre CADA celda), así que se probó agrupar los pedidos con un timer para
-    hacer una sola medición por tanda. No dio diferencia medible una vez que los
-    valores de las filas quedaron memoizados, así que se dejó el ajuste directo:
-    misma velocidad y sin el desfasaje de un ciclo en el ancho de las columnas.
+    Medir el contenido es de lo más caro de la app: `resizeColumnsToContents()`
+    recorre CADA celda. Durante un paso de zoom la tabla se redimensiona varias
+    veces (alto de fila, alto fijo, overlay, y cada resizeSection dispara otro
+    resize), y sin coalescer eso se medía ~10 veces. Ahora los pedidos se agrupan
+    en UNA sola medición diferida, y los resizes que produce la propia medición
+    se ignoran (guarda de reentrada). El desfasaje de un ciclo en el ancho de las
+    columnas no se nota; el alto de la tabla se fija aparte y no depende de esto.
     """
 
     def __init__(self, tabla, padding=16, min_col=46):
@@ -48,6 +50,8 @@ class AjustadorDeAnchos(QObject):
         self.tabla = tabla
         self.padding = padding
         self.min_col = min_col
+        self._pendiente = False
+        self._midiendo = False
         tabla.viewport().installEventFilter(self)
 
     def eventFilter(self, obj, event):
@@ -56,8 +60,21 @@ class AjustadorDeAnchos(QObject):
         return False
 
     def programar(self):
-        """Re-mide el contenido y reparte el ancho sobrante."""
-        ajustar_anchos_proporcionales(self.tabla, self.padding, self.min_col)
+        """Pide una medición. Varios pedidos seguidos se resuelven en una sola."""
+        if self._midiendo or self._pendiente:
+            return
+        self._pendiente = True
+        QTimer.singleShot(0, self._medir_ahora)
+
+    def _medir_ahora(self):
+        self._pendiente = False
+        self._midiendo = True   # ignorar los resizes que dispare la medición
+        try:
+            ajustar_anchos_proporcionales(self.tabla, self.padding, self.min_col)
+        except RuntimeError:
+            pass                # la tabla pudo haberse destruido entre medio
+        finally:
+            self._midiendo = False
 
 
 def hacer_tabla_proporcional(tabla, padding=16, min_col=46):

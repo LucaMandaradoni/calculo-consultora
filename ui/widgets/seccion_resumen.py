@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (
 )
 
 from ui.tablas.resumen import TablaResumenModel
+from ui.helpers.estilos import estilos_zoom_contenido
 from ui.helpers.tema import tema
 from ui.helpers.tablas import hacer_tabla_proporcional
 from ui.widgets.columna_congelada import congelar_primera_columna
@@ -18,6 +19,7 @@ class SeccionResumen(QWidget):
 
     def __init__(self, controller, series_fn, descripcion=""):
         super().__init__()
+        self._zoom_aplicado = None   # escala con la que se estiló por última vez
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(10)
@@ -52,11 +54,22 @@ class SeccionResumen(QWidget):
 
     def _aplicar_zoom(self):
         """La llama la ventana al cambiar el zoom (sólo en la página visible)."""
+        self._zoom_aplicado = escala.factor
+        # Overlay de fuentes acotado a esta sección (no a toda la página): ver la
+        # nota en SeccionTablaMensual._aplicar_zoom.
+        self.setStyleSheet(estilos_zoom_contenido())
         self.tabla.verticalHeader().setDefaultSectionSize(escala.px(38))
         self.tabla.horizontalHeader().setMinimumSectionSize(escala.px(46))
         self._aplicar_tema_desc()
         self._ajustador.programar()
         self._ajustar_altura()
+
+    def showEvent(self, evento):
+        # Al mostrarse (cambio de sub-pestaña), se pone al día con el zoom si quedó
+        # viejo: el re-estilado del zoom saltea las sub-pestañas ocultas.
+        super().showEvent(evento)
+        if self._zoom_aplicado != escala.factor:
+            self._aplicar_zoom()
 
     def refrescar(self, empresa):
         self.model.actualizar_datos(empresa)

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from ui.helpers.escala import escala
+from ui.helpers.estilos import estilos_zoom_contenido
 from ui.helpers.tablas import hacer_tabla_proporcional
 from ui.helpers.tema import tema
 from ui.tablas.columnas import ColumnaModoCosto, ColumnaPorcentajeCosto
@@ -41,6 +42,7 @@ class SeccionTablaMensual(QWidget):
     def __init__(self, titulo, model, descripcion=None, acciones=None):
         super().__init__()
         self.model = model
+        self._zoom_aplicado = None   # escala con la que se estiló por última vez
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
@@ -132,6 +134,11 @@ class SeccionTablaMensual(QWidget):
 
     def _aplicar_zoom(self):
         """Escala el alto de fila y el ancho mínimo de columna con el zoom."""
+        self._zoom_aplicado = escala.factor
+        # El overlay (fuentes de tabla/encabezado) se aplica ACÁ, a la sección, y
+        # no a toda la página: re-pulir las 4 sub-pestañas costaba ~190 ms; sólo la
+        # visible ~50. Cada sección se estila sola cuando se muestra (showEvent).
+        self.setStyleSheet(estilos_zoom_contenido())
         self.tabla.verticalHeader().setDefaultSectionSize(escala.px(ALTO_DE_FILA))
         self.tabla.horizontalHeader().setMinimumSectionSize(escala.px(ANCHO_MINIMO_COLUMNA))
         self._aplicar_tema()          # los títulos también escalan
@@ -140,6 +147,14 @@ class SeccionTablaMensual(QWidget):
         # La columna congelada se resincroniza DESPUÉS de fijar el alto de fila
         # nuevo, para que sus filas queden alineadas con las del original.
         self._congelador.sincronizar()
+
+    def showEvent(self, evento):
+        # Si el zoom cambió mientras esta sección estaba en una sub-pestaña oculta,
+        # el re-estilado del zoom la salteó (para no medir tablas que no se ven).
+        # Al mostrarse, se pone al día con la escala actual.
+        super().showEvent(evento)
+        if self._zoom_aplicado != escala.factor:
+            self._aplicar_zoom()
 
     # -------------------------------- contenido -------------------------------
 

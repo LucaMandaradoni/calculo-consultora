@@ -297,8 +297,10 @@ class PanelInflacionMensual(QFrame):
         tamaño de su contenido, sin hueco a bajo zoom ni recorte a alto zoom.
         """
         self.setFixedHeight(SIN_TOPE_DE_ALTO)   # soltar el alto fijo anterior
-        for hijo in self.findChildren(QWidget):
-            hijo.updateGeometry()
+        # Sólo la leyenda tiene alto dependiente de la fuente (word-wrap); su
+        # `updateGeometry` invalida la cadena de sizeHints hasta el panel. No hace
+        # falta recorrer los ~40 widgets del panel (era caro en cada paso de zoom).
+        self.lbl_infl.updateGeometry()
         self.layout().invalidate()
         self.layout().activate()
         self.setFixedHeight(self.sizeHint().height())

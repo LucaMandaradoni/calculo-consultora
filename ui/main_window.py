@@ -688,12 +688,24 @@ class MainWindow(QMainWindow):
         if idx not in self._paginas_zoom_desactualizadas:
             return
         pagina = getattr(self, NAV[idx][2])
-        # Overlay chico (sólo tamaños) sobre la página: escala tablas y pestañas
-        # sin re-aplicar el stylesheet global de toda la app.
-        pagina.setStyleSheet(estilos_zoom_contenido())
-        # Los widgets con estilo propio (paneles, títulos, tablas mensuales) no los
-        # alcanza el overlay: se les pide re-aplicar su estilo a la escala nueva.
+        overlay = estilos_zoom_contenido()
+        # El overlay (fuentes de tabla + pestañas) NO se aplica a toda la página:
+        # re-pulir las sub-pestañas ocultas costaba ~190 ms por paso. Cada sección
+        # se aplica el overlay a sí misma (en su _aplicar_zoom), así que acá sólo
+        # queda escalar la BARRA de sub-pestañas. Las páginas sin sub-tabs (Inflación
+        # del Rubro) sí reciben el overlay entero (son livianas).
+        subtabs = getattr(pagina, "tabs", None) or getattr(pagina, "tabs_tablas", None)
+        if subtabs is not None:
+            subtabs.tabBar().setStyleSheet(overlay)
+        else:
+            pagina.setStyleSheet(overlay)
+        # Los widgets con estilo propio (paneles, títulos, tablas) se re-estilan a
+        # la escala nueva. SÓLO los VISIBLES: medir el ancho de tablas de sub-pestañas
+        # ocultas es lo más caro y no se ve; cada sección oculta se pone al día sola
+        # al mostrarse (ver su showEvent).
         for widget in pagina.findChildren(QWidget):
+            if not widget.isVisible():
+                continue
             reestilar = getattr(widget, "_aplicar_zoom", None) or getattr(widget, "_aplicar_tema", None)
             if reestilar is not None:
                 reestilar()
