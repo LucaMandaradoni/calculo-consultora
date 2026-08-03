@@ -7,7 +7,7 @@
             "rent_neta_deseada_mensual": 350000.0,
             "inflaciones_mensuales": [
                 2.0,
-                1.0,
+                3.0,
                 4.0,
                 5.0,
                 6.0,
@@ -178,13 +178,13 @@
                     "id": 74,
                     "nombre": "ANTICIPOS FC",
                     "costos": [
-                        10000.0,
+                        100000.0,
                         20000.0,
-                        300.0,
-                        0.0,
-                        0.0,
-                        0.0,
-                        0.0,
+                        3000.0,
+                        32.0,
+                        123.0,
+                        2000.0,
+                        2000.0,
                         0.0,
                         0.0,
                         0.0,
@@ -192,7 +192,7 @@
                         0.0
                     ],
                     "modo_costos": "porcentaje",
-                    "porcentaje_costo": 0,
+                    "porcentaje_costo": 3.0,
                     "costos_reales": [
                         0.0,
                         0.0,
@@ -209,7 +209,7 @@
                     ],
                     "modo_costos_reales": "manual",
                     "porcentaje_costos_reales": 0,
-                    "crecimiento": 0.0,
+                    "crecimiento": 10.0,
                     "ventas_pasadas": [
                         11981338.0,
                         4865819.53,

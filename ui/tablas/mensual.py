@@ -246,8 +246,15 @@ class TablaMensualModel(QAbstractTableModel):
         if self.es_fila_total(index.row()):
             return False
 
+        item = self.items[index.row()]
         columna = self._columnas[index.column()]
-        if not columna.fijar(self, self.items[index.row()], value):
+        # Sólo se escribe en celdas editables. Al tipear, `flags()` ya bloquea las
+        # de sólo lectura, pero pegar (Ctrl+V) y borrar (Supr) llaman a setData
+        # directo salteándose ese filtro: sin esta guarda, pegar sobre una tabla
+        # de proyección (set_valor=None) reventaba con TypeError.
+        if not columna.es_editable(self, item):
+            return False
+        if not columna.fijar(self, item, value):
             return False
 
         # Lo editado cambia la fila, los totales y los porcentajes: a recalcular.

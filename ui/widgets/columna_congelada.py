@@ -50,12 +50,19 @@ class _CongeladorColumna(QObject):
         f.setFrameShape(QTableView.NoFrame)
 
         # Que la columna congelada resalte la celda actual igual que el original:
-        # se le copia el delegate por defecto (el que dibuja el recuadro) y, si la
-        # columna 0 tiene uno propio, también.
-        f.setItemDelegate(t.itemDelegate())
-        delegado = t.itemDelegateForColumn(0)
-        if delegado is not None:
-            f.setItemDelegateForColumn(0, delegado)
+        # usa el MISMO tipo de delegate por defecto (el que dibuja el recuadro), pero
+        # una INSTANCIA propia. Compartir la instancia con el original conectaba las
+        # señales commitData/closeEditor del delegate a AMBAS vistas: al commitear un
+        # editor de la principal, la congelada —que no es su dueña— recibía la señal
+        # y Qt escupía «commitData called with an editor that does not belong to this
+        # view». El delegate se guía por `option.widget`, así que una instancia propia
+        # dibuja el recuadro igual sin recibir los commits ajenos.
+        defecto = t.itemDelegate()
+        if defecto is not None:
+            f.setItemDelegate(type(defecto)(f))
+        propio_col0 = t.itemDelegateForColumn(0)
+        if propio_col0 is not None:
+            f.setItemDelegateForColumn(0, type(propio_col0)(f))
 
         self._ocultar_columnas()
         t.viewport().stackUnder(f)
