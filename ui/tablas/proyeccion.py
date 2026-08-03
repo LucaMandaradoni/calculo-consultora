@@ -4,6 +4,7 @@ from PySide6.QtCore import Qt
 
 from backend.serie_mensual import SerieMensual
 from ui.tablas.columnas import ColumnaCrecimiento
+from ui.tablas.costos import TablaCostosModel
 from ui.tablas.mensual import TablaMensualModel
 
 
@@ -69,3 +70,23 @@ class TablaGastosProyeccionModel(TablaMensualModel):
         if self.empresa is None:
             return SerieMensual.cero()
         return SerieMensual.desde(self.proyeccion_fn(self.empresa, item))
+
+
+class TablaCostosProyeccionModel(TablaCostosModel):
+    """
+    Costos PROYECTADOS con las columnas Modo + % Costo (iguales que las demás
+    tablas de costos), pero SÓLO LECTURA: los meses muestran la proyección y no
+    se edita nada. El modo y el porcentaje se leen del costo base del año pasado
+    —determinan cómo se proyecta cada fila (ver `Empresa.proyectar_costos`)— y se
+    muestran como texto porque el modelo no recibe `set_modo_fn`/`set_porcentaje_fn`.
+    """
+
+    def calcular_valores(self, item):
+        if self.empresa is None:
+            return SerieMensual.cero()
+        return SerieMensual.desde(self.proyeccion_fn(self.empresa, item))
+
+    def estilo_de(self, item):
+        # Todo es proyección de sólo lectura: las celdas se ven igual, sin el gris
+        # de "derivado" que llevan las celdas en % de las tablas editables.
+        return self._estilo

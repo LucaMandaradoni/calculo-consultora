@@ -172,9 +172,11 @@ class SeccionTablaMensual(QWidget):
     def refrescar(self, empresa):
         self.model.actualizar_datos(empresa)
 
-        # El selector de modo se muestra siempre desplegado (sin doble clic).
+        # El selector de modo se muestra siempre desplegado (sin doble clic), pero
+        # SÓLO si la tabla es editable: en la de costos proyectados (sólo lectura)
+        # el modo se ve como texto, no como combo.
         col_modo = self.model.indice_de(ColumnaModoCosto)
-        if col_modo is not None:
+        if col_modo is not None and getattr(self.model, "set_modo_fn", None) is not None:
             for fila in range(len(self.model.items)):
                 self.tabla.openPersistentEditor(self.model.index(fila, col_modo))
 

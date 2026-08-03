@@ -211,7 +211,9 @@ class ColumnaModoCosto(Columna):
         return tabla.get_modo(item)
 
     def es_editable(self, tabla, item):
-        return True
+        # Sólo editable si la tabla sabe guardar el cambio; si no (p. ej. la tabla
+        # de costos proyectados, de sólo lectura) el modo se muestra como texto.
+        return tabla.set_modo_fn is not None
 
     def fijar(self, tabla, item, valor):
         if tabla.set_modo_fn:
@@ -246,7 +248,7 @@ class ColumnaPorcentajeCosto(Columna):
         return None
 
     def es_editable(self, tabla, item):
-        return self._es_porcentual(tabla, item)
+        return self._es_porcentual(tabla, item) and tabla.set_porcentaje_fn is not None
 
     def es_seleccionable(self, tabla, item):
         # Sin modo porcentual la celda no aplica: ni se edita ni se selecciona.

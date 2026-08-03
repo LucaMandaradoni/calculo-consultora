@@ -268,7 +268,23 @@ class Empresa(ItemIdentificable):
     def proyectar_ventas(self, unidad, escenario=None):
         return self.proyectar_serie(unidad.ventas_pasadas, unidad.crecimiento, escenario)
 
+    def total_ventas_proyectadas(self, escenario=None):
+        """Suma mes a mes de las ventas proyectadas de todas las unidades."""
+        return SerieMensual.sumatoria(self.unidades, lambda u: self.proyectar_ventas(u, escenario))
+
     def proyectar_costos(self, item, escenario=None):
+        """
+        Costo proyectado de un item, según el modo de su costo del año pasado:
+
+        - «% sobre ventas»: el costo del mes es ese % de la VENTA TOTAL proyectada
+          de ese mes. La venta proyectada ya trae la inflación y el crecimiento,
+          así que el costo NO se vuelve a inflar.
+        - «mes a mes»: el costo del año pasado se proyecta igual que una venta
+          (inflación mensual + del rubro + crecimiento de la unidad).
+        """
+        if item.costo_base.es_porcentual():
+            proyectadas = self.total_ventas_proyectadas(escenario)
+            return proyectadas.porcentaje_de(item.porcentaje_costo).redondeada(2)
         return self.proyectar_serie(
             item.obtener_costos(), getattr(item, "crecimiento", 0), escenario)
 

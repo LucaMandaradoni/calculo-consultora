@@ -19,7 +19,7 @@
                 2.0,
                 2.0
             ],
-            "inflacion_dic_anterior": 1.9,
+            "inflacion_dic_anterior": 1.0,
             "inflaciones_mensuales_reales": [
                 2.0,
                 3.0,
@@ -36,7 +36,7 @@
             ],
             "inflacion_dic_anterior_real": 1.9,
             "modo_inflacion_rubro": "manual",
-            "inflacion_rubro_manual": 85.44,
+            "inflacion_rubro_manual": 30.0,
             "cotizacion_dolar": 1507.0,
             "moneda_ganancia": "USD",
             "modo_gasto_mensual": "auto",
@@ -62,7 +62,7 @@
                         0.0
                     ],
                     "modo_costos": "porcentaje",
-                    "porcentaje_costo": 35.0,
+                    "porcentaje_costo": 32.0,
                     "costos_reales": [
                         0.0,
                         0.0,
@@ -178,9 +178,9 @@
                     "id": 74,
                     "nombre": "ANTICIPOS FC",
                     "costos": [
-                        0.0,
-                        0.0,
-                        0.0,
+                        10000.0,
+                        20000.0,
+                        300.0,
                         0.0,
                         0.0,
                         0.0,
@@ -191,7 +191,7 @@
                         0.0,
                         0.0
                     ],
-                    "modo_costos": "manual",
+                    "modo_costos": "porcentaje",
                     "porcentaje_costo": 0,
                     "costos_reales": [
                         0.0,
@@ -209,7 +209,7 @@
                     ],
                     "modo_costos_reales": "manual",
                     "porcentaje_costos_reales": 0,
-                    "crecimiento": 3.0,
+                    "crecimiento": 0.0,
                     "ventas_pasadas": [
                         11981338.0,
                         4865819.53,

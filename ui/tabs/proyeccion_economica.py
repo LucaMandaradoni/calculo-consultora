@@ -1,7 +1,9 @@
 """Tab «Proyección Económica»: el plan del año que viene."""
 
 from helpers.calendario import anio_actual, anio_pasado
-from ui.tablas.proyeccion import TablaGastosProyeccionModel, TablaProyeccionModel
+from ui.tablas.proyeccion import (
+    TablaCostosProyeccionModel, TablaGastosProyeccionModel, TablaProyeccionModel,
+)
 from ui.tabs.tab_economica import TabEconomica
 from ui.widgets.controles_proyeccion import SeccionControlesProyeccion
 from ui.widgets.seccion_resumen import SeccionResumen
@@ -52,15 +54,12 @@ class TabProyeccion(TabEconomica):
 
         self.seccion_costos = SeccionTablaMensual(
             titulo="Costos proyectados",
-            model=TablaProyeccionModel(
-                controller=controller,
+            model=TablaCostosProyeccionModel(
                 get_items_fn=lambda emp: emp.items_costo(),
                 get_nombre_fn=lambda it: it.nombre,
-                crecimiento_fn=lambda it: getattr(it, "crecimiento", 0),
-                set_crecimiento_fn=controller.actualizar_crecimiento_unidad,
+                get_valores_fn=None,          # los meses salen de la proyección
+                set_valor_fn=None,            # sólo lectura
                 proyeccion_fn=controller.obtener_costo_proyectado,
-                # El crecimiento del costo lo manda la unidad: no se edita aca.
-                crecimiento_editable=False,
                 nombre_columna_0="Unidad / Componente",
                 facturacion_fn=controller.facturacion_anual_proyectada,
             ),
@@ -96,7 +95,10 @@ class TabProyeccion(TabEconomica):
 
         anio, anterior = anio_actual(), anio_pasado()
         self.seccion_ventas.set_descripcion(_ajustadas_por("Ventas", anterior, anio))
-        self.seccion_costos.set_descripcion(_ajustadas_por("Costos", anterior, anio))
+        self.seccion_costos.set_descripcion(
+            f"Según el modo del costo de {anterior}: «Mes a mes» proyecta el costo "
+            f"de {anterior} por crecimiento e inflación (igual que la venta); "
+            f"«% sobre ventas» aplica ese % a la venta total proyectada del mes.")
         self.seccion_gastos.set_descripcion(
             f"Gastos de estructura de {anio} proyectados a partir del valor de "
             f"noviembre de {anterior}, con inflación mensual acumulada.")
