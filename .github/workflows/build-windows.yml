@@ -22,11 +22,17 @@ jobs:
       - name: Instalar PyInstaller
         run: pip install pyinstaller
 
-      - name: Compilar aplicación
-        run: pyinstaller --onedir --windowed main.py
+      - name: Instalar Inno Setup
+        run: choco install innosetup -y
 
-      - name: Guardar ejecutable
+      - name: Crear instalador
+        run: iscc installer.iss
+
+      - name: Compilar aplicación
+        run: pyinstaller --onedir --windowed --name ConsultoraA main.py
+      
+      - name: Guardar instalador
         uses: actions/upload-artifact@v4
         with:
-          name: ConsultoraPro
-          path: dist/
+          name: ConsultoraPro_Setup
+          path: installer_output/ConsultoraPro_Setup.exe
