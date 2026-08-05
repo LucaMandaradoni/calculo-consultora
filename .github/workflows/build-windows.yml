@@ -31,6 +31,9 @@ jobs:
       - name: Compilar aplicación
         run: pyinstaller --onedir --windowed --name ConsultoraA main.py
       
+      - name: Ver contenido de dist
+        run: dir dist /s
+      
       - name: Guardar instalador
         uses: actions/upload-artifact@v4
         with:
