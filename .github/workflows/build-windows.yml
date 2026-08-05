@@ -26,7 +26,7 @@ jobs:
         run: pyinstaller --onedir --windowed --name ConsultoraPro main.py
 
       - name: Ver contenido de dist
-        run: dir dist /s
+        run: Get-ChildItem dist -Recurse
 
       - name: Instalar Inno Setup
         run: choco install innosetup -y
