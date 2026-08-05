@@ -1,19 +1,19 @@
 [Setup]
-AppName=Consultora A.
+AppName=Consultora Pro
 AppVersion=1.0
-DefaultDirName={autopf}\Consultora A
-DefaultGroupName=Consultora A
+DefaultDirName={autopf}\Consultora Pro
+DefaultGroupName=Consultora Pro
 OutputDir=installer_output
-OutputBaseFilename=Consultora_A_Setup
+OutputBaseFilename=ConsultoraPro_Setup
 Compression=lzma
 SolidCompression=yes
 
 [Files]
-Source: "dist\main\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\ConsultoraPro\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Consultora A."; Filename: "{app}\main.exe"
-Name: "{commondesktop}\Consultora A."; Filename: "{app}\main.exe"
+Name: "{group}\Consultora Pro"; Filename: "{app}\ConsultoraPro.exe"
+Name: "{autodesktop}\Consultora Pro"; Filename: "{app}\ConsultoraPro.exe"
 
 [Run]
-Filename: "{app}\main.exe"; Description: "Abrir Consultora A."; Flags: nowait postinstall skipifsilent
+Filename: "{app}\ConsultoraPro.exe"; Description: "Abrir Consultora Pro"; Flags: nowait postinstall skipifsilent
