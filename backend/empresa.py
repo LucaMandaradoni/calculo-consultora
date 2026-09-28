@@ -221,11 +221,12 @@ class Empresa(ItemIdentificable):
     def inflaciones_mensuales_reales_efectivas(self):
         """Valor (en %) de cada mes: el real si esta cargado, si no el proyectado."""
         reales = self.inflaciones_mensuales_reales or [None] * MESES_DEL_ANIO
-        proyectadas = self.inflaciones_mensuales or [0.0] * MESES_DEL_ANIO
+        proyectadas = [0.0] * MESES_DEL_ANIO
         efectivas = []
         for mes in range(MESES_DEL_ANIO):
             real = reales[mes] if mes < len(reales) else None
-            proyectada = proyectadas[mes] if mes < len(proyectadas) else 0.0
+            ##proyectada = proyectadas[mes] if mes < len(proyectadas) else 0.0
+            proyectada = proyectadas[mes]
             efectivas.append(real if real is not None else proyectada)
         return efectivas
 
