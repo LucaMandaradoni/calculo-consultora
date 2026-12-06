@@ -15,6 +15,7 @@ from ui.tabs.presupuesto_real import TabPresupuestoEconomicoReal
 from ui.tabs.graficos import TabGraficos
 from ui.tabs.inflacion_rubro import TabInflacionRubro
 from ui.tabs.historial import TabHistorial
+from ui.tabs.escenarios import TabEscenarios
 from ui.helpers.avisos import listar_meses
 from helpers.calendario import anio_actual, anio_pasado
 from ui.helpers.tema import tema
@@ -35,6 +36,7 @@ NAV = [
     ("📥", "Carga de Datos",       "tab_carga"),
     ("📊", f"Ventas {anio_pasado()}", "tab_ventas_pasadas"),
     ("📈", "Proyección Económica", "tab_proyecciones"),
+    ("🧪", "Escenarios",           "tab_escenarios"),
     ("🧾", "Presupuesto Real",     "tab_presupuesto_real"),
     ("📉", "Desvíos",              "tab_graficos"),
     ("💸", "Inflación del Rubro",  "tab_inflacion"),
@@ -466,6 +468,7 @@ class MainWindow(QMainWindow):
         self.tab_carga = TabCargaDatos(self.controller)
         self.tab_ventas_pasadas = TabVentasPasadas(self.controller)
         self.tab_proyecciones = TabProyeccion(self.controller)
+        self.tab_escenarios = TabEscenarios(self.controller)
         self.tab_presupuesto_real = TabPresupuestoEconomicoReal(self.controller)
         self.tab_graficos = TabGraficos(self.controller)
         self.tab_inflacion = TabInflacionRubro(self.controller)
@@ -639,7 +642,8 @@ class MainWindow(QMainWindow):
             "1) Elegí o creá una empresa arriba a la izquierda.\n"
             "2) Cargá los datos del año pasado (ventas, costos, gastos) en «Carga de Datos».\n"
             "3) Definí los parámetros (ganancia deseada, markup, dólar).\n"
-            "4) Mirá la proyección y compará contra los datos reales en «Presupuesto Real».\n\n"
+            "4) Mirá la proyección y compará contra los datos reales en «Presupuesto Real».\n"
+            "5) En «Escenarios» probá cambios (ej. gastos −10 % desde abril) sin tocar los datos.\n\n"
             "Tip: podés cambiar entre modo claro y oscuro con el interruptor de abajo."
         )
 
@@ -668,7 +672,8 @@ class MainWindow(QMainWindow):
             btn.aplicar_estado()
 
         # Las KPI cards no se muestran en la tab de Inflación (poco espacio, dato no relevante)
-        self.kpi_container.setVisible(NAV[idx][2] != "tab_inflacion")
+        # (ni en Escenarios, que trae sus propias tarjetas de resultados).
+        self.kpi_container.setVisible(NAV[idx][2] not in ("tab_inflacion", "tab_escenarios"))
 
         self._refrescar_pagina(idx)
         self._reestilar_zoom_si_hace_falta(idx)

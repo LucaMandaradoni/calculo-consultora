@@ -1,37 +1,44 @@
 import json
 import os
-import sys
+import shutil
+import time
 from backend.empresa import Empresa
+from helpers.rutas import ruta_dato
 
-# Path absoluto basado en la ubicación de este script
-
-# SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-# path_json = os.path.join(SCRIPT_DIR, "..", "config", "empresas.json")
-
-
-if getattr(sys, 'frozen', False):
-    BASE_DIR = os.path.dirname(sys.executable)
-else:
-    BASE_DIR = os.path.dirname(
-        os.path.dirname(os.path.abspath(__file__))
-    )
-
-path_json = os.path.join(BASE_DIR, "config", "empresas.json")
+# Los datos viven en la carpeta del usuario (ver helpers/rutas.py): la carpeta
+# del programa no se puede escribir cuando esta instalado en Archivos de programa.
+path_json = ruta_dato("empresas.json")
 
 
 
 def guardar_json(data):
     # Aseguramos que exista la carpeta destino (p. ej. en una instalación nueva en Windows)
     os.makedirs(os.path.dirname(path_json), exist_ok=True)
-    with open(path_json, "w", encoding="utf-8") as f:
+    # Se escribe a un temporal y se reemplaza: si la app se corta a mitad de
+    # camino, el archivo anterior queda entero.
+    temporal = path_json + ".tmp"
+    with open(temporal, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=4)
+    os.replace(temporal, path_json)
 
 def leer_json():
     try:
         with open(path_json, "r", encoding="utf-8") as f:
             return json.load(f)
-    except:
+    except FileNotFoundError:
         return {"empresas": []}
+    except (OSError, ValueError):
+        # Archivo ilegible: se guarda una copia antes de arrancar vacio, porque
+        # el proximo guardado lo pisaria y se perderian los datos.
+        _respaldar_archivo_danado()
+        return {"empresas": []}
+
+
+def _respaldar_archivo_danado():
+    try:
+        shutil.copy2(path_json, f"{path_json}.danado-{time.strftime('%Y%m%d-%H%M%S')}")
+    except OSError:
+        pass
     
 
 class RepoEmpresa:

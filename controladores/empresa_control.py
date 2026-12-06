@@ -4,6 +4,7 @@ from PySide6.QtCore import QObject, Signal
 
 from backend.categoria import TODAS, categoria_economica
 from backend.empresa import Empresa
+from backend import escenario_simulado as simulacion
 from backend.serie_mensual import SerieMensual
 from helpers.calendario import (
     MESES_DEL_ANIO, anio_actual, indices_meses_finalizados,
@@ -495,3 +496,72 @@ class EmpresaController(QObject):
             if snapshot.get("anio") == anio:
                 return Empresa(snapshot)
         return None
+
+    # ------------------------------ escenarios ------------------------------
+    # Los escenarios solo guardan ajustes: no cambian la proyeccion ni las otras
+    # pantallas, asi que alcanza con persistir (sin avisar a toda la UI).
+
+    def obtener_escenarios(self, empresa):
+        return list(empresa.escenarios) if empresa is not None else []
+
+    def crear_escenario(self, empresa, nombre, copiar_de=None):
+        ajustes = []
+        if copiar_de is not None:
+            ajustes = [simulacion.Ajuste.desde_dict(a.to_dict()) for a in copiar_de.ajustes]
+        nuevo = empresa.agregar_escenario((nombre or "").strip() or "Escenario", ajustes)
+        self.gestor.guardar_estado()
+        return nuevo
+
+    def renombrar_escenario(self, escenario, nombre):
+        if not (nombre or "").strip():
+            return False
+        escenario.cambiarse_nombre(nombre.strip())
+        self.gestor.guardar_estado()
+        return True
+
+    def eliminar_escenario(self, empresa, escenario):
+        eliminado = empresa.eliminar_de_coleccion("escenarios", escenario.id)
+        if eliminado:
+            self.gestor.guardar_estado()
+        return eliminado
+
+    def agregar_ajuste(self, escenario, que, valor, desde_mes, hasta_mes, item=None):
+        ajuste = escenario.agregar_ajuste(
+            simulacion.Ajuste(que, valor, desde_mes, hasta_mes, item))
+        self.gestor.guardar_estado()
+        return ajuste
+
+    def quitar_ajuste(self, escenario, indice):
+        quitado = escenario.quitar_ajuste(indice)
+        if quitado:
+            self.gestor.guardar_estado()
+        return quitado
+
+    def opciones_de_items(self, empresa, que):
+        """[(texto, referencia)] de los items a los que se puede apuntar un ajuste."""
+        if empresa is None or que == simulacion.INFLACION:
+            return []
+        ref = simulacion.referencia
+        if que == simulacion.VENTAS:
+            return [(u.nombre, ref(simulacion.TIPO_UNIDAD, u.id)) for u in empresa.unidades]
+        if que == simulacion.COSTOS:
+            return ([(u.nombre, ref(simulacion.TIPO_UNIDAD, u.id)) for u in empresa.unidades]
+                    + [(c.nombre, ref(simulacion.TIPO_COMPONENTE, c.id))
+                       for c in empresa.componentes_costo])
+        return [(c.nombre, ref(simulacion.TIPO_CUENTA, c.id)) for c in empresa.cuentas_contables]
+
+    def describir_ajuste(self, empresa, ajuste):
+        nombre = None
+        if ajuste.item is not None:
+            for texto, ref in self.opciones_de_items(empresa, ajuste.que):
+                if ref == ajuste.item:
+                    nombre = texto
+                    break
+        return ajuste.describir(nombre)
+
+    def comparar_escenario(self, empresa, escenario):
+        """Estado de resultados de la base y del escenario, para mostrarlos lado a lado."""
+        base = simulacion.estado_de_resultados(simulacion.calcular_resultados(empresa))
+        con_escenario = simulacion.estado_de_resultados(
+            simulacion.calcular_resultados(empresa, escenario))
+        return {"base": base, "escenario": con_escenario}
