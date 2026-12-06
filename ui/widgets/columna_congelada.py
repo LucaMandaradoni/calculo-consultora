@@ -156,7 +156,11 @@ class _CongeladorColumna(QObject):
         f.horizontalHeader().setFixedHeight(t.horizontalHeader().height())
         modelo = t.model()
         for fila in range(modelo.rowCount() if modelo else 0):
-            f.setRowHeight(fila, t.rowHeight(fila))
+            # Las filas ocultas del original (la TOTAL, que va en un pie aparte)
+            # también se ocultan acá, para que los nombres no se desfasen.
+            f.setRowHidden(fila, t.isRowHidden(fila))
+            if not t.isRowHidden(fila):
+                f.setRowHeight(fila, t.rowHeight(fila))
 
     def _actualizar_geometria(self):
         t, f = self.tabla, self.frozen
@@ -171,10 +175,10 @@ class _CongeladorColumna(QObject):
         # hay más filas que espacio, la vista scrollea). Así NO se dibuja un
         # rectángulo vacío por debajo de la última fila (que además empujaba el
         # scroll horizontal hacia abajo).
-        header_h = t.horizontalHeader().height()
+        header_h = t.horizontalHeader().height() if t.horizontalHeader().isVisible() else 0
         modelo = t.model()
         n = modelo.rowCount() if modelo else 0
-        alto_filas = sum(t.rowHeight(r) for r in range(n))
+        alto_filas = sum(t.rowHeight(r) for r in range(n) if not t.isRowHidden(r))
         alto_datos = header_h + alto_filas
         alto_max = t.viewport().height() + header_h
         alto = min(alto_datos, alto_max)

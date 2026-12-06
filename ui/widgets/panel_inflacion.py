@@ -13,7 +13,8 @@ subclases; el resto lo pone esta clase.
 from PySide6.QtCore import Qt, QRectF
 from PySide6.QtGui import QColor, QFont, QPainter
 from PySide6.QtWidgets import (
-    QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget,
+    QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout,
+    QWidget,
 )
 
 from helpers.calendario import MESES_DEL_ANIO, anio_pasado, etiqueta_mes
@@ -211,7 +212,22 @@ class PanelInflacionMensual(QFrame):
         for widget in self.widgets_del_encabezado():
             fila.addWidget(widget)
         fila.addStretch()
+        # El detalle mes a mes (13 tarjetas) va plegado: en una notebook se comía
+        # 160-210 px de alto en cada pantalla. En la línea del título queda un
+        # resumen y el botón para desplegarlo.
+        self.lbl_resumen = QLabel()
+        self.btn_meses = QPushButton()
+        self.btn_meses.setCheckable(True)
+        self.btn_meses.setCursor(Qt.PointingHandCursor)
+        self.btn_meses.toggled.connect(self._plegar_desplegar)
+        fila.addWidget(self.lbl_resumen)
+        fila.addWidget(self.btn_meses)
         return fila
+
+    def _plegar_desplegar(self, desplegado):
+        self.cuerpo.setVisible(desplegado)
+        self.btn_meses.setText("Ocultar meses ▴" if desplegado else "Editar meses ▾")
+        self._ajustar_alto_panel()
 
     def widgets_del_encabezado(self):
         return []
@@ -251,9 +267,16 @@ class PanelInflacionMensual(QFrame):
         self._scroll_tarjetas.setFixedHeight(alto)
 
     def _armar_cuerpo(self):
-        """Disposicion por defecto: la leyenda y debajo la fila de tarjetas."""
-        self.root.addWidget(self.lbl_infl)
-        self.root.addWidget(self.contenedor_de_tarjetas())
+        """La leyenda y debajo la fila de tarjetas, en un cuerpo plegable."""
+        self.cuerpo = QWidget()
+        lay = QVBoxLayout(self.cuerpo)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(6)
+        lay.addWidget(self.lbl_infl)
+        lay.addWidget(self.contenedor_de_tarjetas())
+        self.root.addWidget(self.cuerpo)
+        # Recién con el cuerpo dentro del layout se lo puede ocultar.
+        self._plegar_desplegar(False)
 
     # ---------------------------------- tema ----------------------------------
 
@@ -269,6 +292,14 @@ class PanelInflacionMensual(QFrame):
         self.lbl_icono_titulo.setStyleSheet(f"font-size: {escala.px(17)}px; background: transparent;")
         self.lbl_titulo.setStyleSheet(
             f"font-size: {escala.px(16)}px; font-weight: 700; color: {c['texto']};")
+        self.lbl_resumen.setStyleSheet(f"color: {c['texto_sec']}; font-size: {escala.px(12)}px;")
+        self.btn_meses.setStyleSheet(f"""
+            QPushButton {{ background: {c['superficie_alt']}; color: {c['primario']};
+                border: 1px solid {c['borde']}; border-radius: 8px;
+                padding: {escala.px(4)}px {escala.px(10)}px; font-weight: 600;
+                font-size: {escala.px(12)}px; }}
+            QPushButton:hover, QPushButton:focus {{ border-color: {c['primario']}; }}
+        """)
         # La leyenda tiene word-wrap: su alto depende de la fuente. Si se cambiara
         # por QSS, el `font()` del widget NO se actualiza y Qt calcularía el alto
         # con la fuente vieja (dejaba el panel enorme con hueco a bajo zoom). Por
@@ -331,6 +362,13 @@ class PanelInflacionMensual(QFrame):
     def al_editar_mes(self):
         """Gancho posterior a una edicion (antes de avisar hacia afuera)."""
 
+    def texto_resumen(self, valores):
+        """Lo que se lee en la línea del título con el detalle plegado."""
+        meses = valores[1:]
+        if not meses:
+            return ""
+        return (f"Mensual: de {_pct(min(meses))} a {_pct(max(meses))}")
+
     # --------------------------------- datos ---------------------------------
 
     def refrescar(self, empresa):
@@ -358,6 +396,7 @@ class PanelInflacionMensual(QFrame):
         maximo = max([abs(valor) for valor in valores] + [0.0001])
         for tarjeta, valor in zip(self.tarjetas, valores):
             tarjeta.set_ratio(abs(valor) / maximo if maximo else 0.0)
+        self.lbl_resumen.setText(self.texto_resumen(valores))
 
     def _editar_mes(self, indice, valor):
         if self.empresa is None:
@@ -370,3 +409,7 @@ class PanelInflacionMensual(QFrame):
     def notificar_cambio(self):
         if self.on_cambio:
             self.on_cambio()
+
+
+def _pct(valor):
+    return f"{valor:.2f} %".replace(".", ",")

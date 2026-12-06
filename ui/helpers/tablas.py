@@ -4,7 +4,13 @@ from PySide6.QtCore import QEvent, QObject, QTimer
 from PySide6.QtWidgets import QHeaderView
 
 
-def ajustar_anchos_proporcionales(tabla, padding=16, min_col=46):
+#: Ancho máximo de la primera columna (nombres): un nombre largo se corta con
+#: «…» (el nombre completo queda en el tooltip) en vez de robarles lugar a los
+#: doce meses.
+MAX_COLUMNA_NOMBRE = 190
+
+
+def ajustar_anchos_proporcionales(tabla, padding=10, min_col=46):
     """
     Da a cada columna el ancho de su contenido (encabezado o celda más larga, lo
     que sea mayor) más un pequeño margen, de modo que NADA se corte. Si después de
@@ -20,15 +26,25 @@ def ajustar_anchos_proporcionales(tabla, padding=16, min_col=46):
     header.setSectionResizeMode(QHeaderView.Interactive)
     tabla.resizeColumnsToContents()
 
-    anchos = [max(header.sectionSize(i) + padding, min_col) for i in range(n)]
+    visibles = [i for i in range(n) if not tabla.isColumnHidden(i)]
+    anchos = {i: header.sectionSize(i) for i in visibles}
+    # Vistas que comparten las columnas (el pie con la fila TOTAL): sus celdas
+    # también tienen que entrar sin cortarse.
+    for vista in getattr(tabla, "vistas_que_comparten_columnas", ()):
+        for i in visibles:
+            anchos[i] = max(anchos[i], vista.sizeHintForColumn(i))
+    anchos = {i: max(a + padding, min_col) for i, a in anchos.items()}
+    if 0 in anchos:
+        anchos[0] = min(anchos[0], MAX_COLUMNA_NOMBRE)
     disponible = tabla.viewport().width()
-    total = sum(anchos)
+    total = sum(anchos.values())
 
-    if total < disponible:
-        extra = (disponible - total) // n
-        anchos = [a + extra for a in anchos]
+    # Las columnas ocultas (meses fuera del semestre elegido) no reciben espacio.
+    if visibles and total < disponible:
+        extra = (disponible - total) // len(visibles)
+        anchos = {i: a + extra for i, a in anchos.items()}
 
-    for i, ancho in enumerate(anchos):
+    for i, ancho in anchos.items():
         header.resizeSection(i, ancho)
 
 
@@ -45,7 +61,7 @@ class AjustadorDeAnchos(QObject):
     columnas no se nota; el alto de la tabla se fija aparte y no depende de esto.
     """
 
-    def __init__(self, tabla, padding=16, min_col=46):
+    def __init__(self, tabla, padding=10, min_col=46):
         super().__init__(tabla)
         self.tabla = tabla
         self.padding = padding
@@ -77,7 +93,7 @@ class AjustadorDeAnchos(QObject):
             self._midiendo = False
 
 
-def hacer_tabla_proporcional(tabla, padding=16, min_col=46):
+def hacer_tabla_proporcional(tabla, padding=10, min_col=46):
     """
     Configura la tabla para que sus columnas sean legibles (al ancho de su
     contenido) y proporcionadas (el espacio sobrante se reparte parejo), y para

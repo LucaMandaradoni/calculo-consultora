@@ -11,7 +11,7 @@ if RAIZ_PROYECTO not in sys.path:
 
 
 from PySide6.QtWidgets import QApplication
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QLocale
 
 # Escalado High-DPI: respetar EXACTAMENTE la escala de Windows (125%, 150%, etc.)
 # en vez de redondearla. Debe fijarse ANTES de crear el QApplication.
@@ -29,6 +29,8 @@ from ui.helpers.estilos import estilos_globales
 
 def main():
     app = QApplication(sys.argv)
+    # Números en formato argentino (1.234,56) en todos los campos editables.
+    QLocale.setDefault(QLocale(QLocale.Spanish, QLocale.Argentina))
 
     # Hoja de estilo global reactiva: se re-aplica cada vez que cambia el tema.
     def aplicar_estilos_globales():

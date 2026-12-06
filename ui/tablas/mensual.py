@@ -86,6 +86,10 @@ class TablaMensualModel(QAbstractTableModel):
             opcionales.append(ColumnaPromedioMensual())
         return opcionales
 
+    def mes_de_columna(self, indice):
+        """Mes (0..11) de la columna, o None si no es una columna de mes."""
+        return getattr(self._columnas[indice], "mes", None)
+
     def indice_de(self, tipo_de_columna):
         """Posicion de una columna por su tipo (para asignarle un delegate)."""
         for indice, columna in enumerate(self._columnas):
@@ -222,6 +226,10 @@ class TablaMensualModel(QAbstractTableModel):
     def _data_fila_item(self, columna, item, role):
         if role == Qt.DisplayRole:
             return columna.texto(self, item)
+        if role == Qt.ToolTipRole and isinstance(columna, ColumnaNombre):
+            # La columna de nombres tiene un ancho máximo: si un nombre largo se
+            # corta con «…», el tooltip lo muestra completo.
+            return columna.texto(self, item)
         if role == Qt.EditRole:
             return columna.valor_edicion(self, item)
         if role == Qt.TextAlignmentRole:
@@ -270,3 +278,4 @@ class TablaMensualModel(QAbstractTableModel):
         self.dataChanged.emit(
             self.index(fila_total, 0), self.index(fila_total, self.columnCount() - 1))
         return True
+

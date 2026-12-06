@@ -34,9 +34,9 @@ class SeccionControlesProyeccion(PanelInflacionMensual):
         para no gastar alto de pantalla."""
         self.lbl_rubro = QLabel("Inflación del rubro:")
         self.combo_modo = QComboBox()
-        self.combo_modo.addItem("Calcular desde la pestaña «Inflación del Rubro»", MODO_CALCULADA)
-        self.combo_modo.addItem("Ingresar un valor manual", MODO_MANUAL)
-        self.combo_modo.setFixedWidth(330)
+        self.combo_modo.addItem("Calculada (pestaña Inflación del Rubro)", MODO_CALCULADA)
+        self.combo_modo.addItem("Valor manual", MODO_MANUAL)
+        self.combo_modo.setFixedWidth(280)
         self.combo_modo.currentIndexChanged.connect(self._cambio_modo)
 
         self.spin_manual = QDoubleSpinBox()
@@ -49,61 +49,12 @@ class SeccionControlesProyeccion(PanelInflacionMensual):
         self.lbl_calculada = QLabel("0.00 %")
         return [self.lbl_rubro, self.combo_modo, self.spin_manual, self.lbl_calculada]
 
-    def _armar_cuerpo(self):
-        """A la izquierda las tarjetas; a la derecha la tarjeta «¿Sabías que?»."""
-        cuerpo = QHBoxLayout()
-        cuerpo.setSpacing(16)
-
-        izquierda = QVBoxLayout()
-        izquierda.setSpacing(6)
-        izquierda.addWidget(self.lbl_infl)
-        izquierda.addWidget(self.contenedor_de_tarjetas())
-        # La tarjeta «¿Sabías que?» es más alta a zoom alto y estira esta columna:
-        # el stretch manda el espacio sobrante ABAJO, así la leyenda y las tarjetas
-        # quedan arriba (alineadas con el tope de la tarjeta) y no separadas por un hueco.
-        izquierda.addStretch()
-
-        cuerpo.addLayout(izquierda, stretch=1)
-        cuerpo.addWidget(self._crear_sabias_que(), alignment=Qt.AlignTop)
-        self.root.addLayout(cuerpo)
-
-    def _crear_sabias_que(self):
-        self.card_sabias = QFrame()
-        self.card_sabias.setObjectName("CardSabias")
-        self.card_sabias.setFixedWidth(250)
-        lay = QVBoxLayout(self.card_sabias)
-        lay.setContentsMargins(16, 14, 16, 14)
-        lay.setSpacing(8)
-
-        fila = QHBoxLayout()
-        fila.setSpacing(7)
-        self.sabias_icono = QLabel("💡")
-        self.sabias_titulo = QLabel("¿Sabías que?")
-        fila.addWidget(self.sabias_icono)
-        fila.addWidget(self.sabias_titulo)
-        fila.addStretch()
-        lay.addLayout(fila)
-
-        self.sabias_texto = QLabel()
-        self.sabias_texto.setWordWrap(True)
-        lay.addWidget(self.sabias_texto)
-        return self.card_sabias
-
     def aplicar_tema_propio(self):
         c = tema.c
         self.lbl_rubro.setStyleSheet(f"font-weight: 600; color: {c['texto']};")
         self.lbl_calculada.setStyleSheet(
             f"color: {c['primario']}; font-weight: 700; font-size: {escala.px(14)}px; "
             f"background: {c['primario_suave']}; border-radius: 7px; padding: 4px 10px;")
-        self.card_sabias.setStyleSheet(f"""
-            #CardSabias {{ background: {c['superficie_alt']}; border: 1px solid {c['borde']};
-                border-radius: 12px; }}
-        """)
-        self.sabias_icono.setStyleSheet(f"font-size: {escala.px(15)}px; background: transparent;")
-        self.sabias_titulo.setStyleSheet(
-            f"color: {c['texto']}; font-weight: 700; font-size: {escala.px(13)}px; background: transparent;")
-        self.sabias_texto.setStyleSheet(
-            f"color: {c['texto_sec']}; font-size: {escala.px(12)}px; background: transparent;")
 
     # ---------------------------------- datos ----------------------------------
 
@@ -161,10 +112,6 @@ class SeccionControlesProyeccion(PanelInflacionMensual):
             efectiva = self.controller.obtener_inflacion_rubro_calculada(self.empresa)
             self.lbl_calculada.setText(formatear_porcentaje(efectiva, decimales=2).replace("%", " %"))
 
-        self.sabias_texto.setText(
-            f"La inflación del rubro estimada para {anio_actual()} es de "
-            f"{efectiva:.2f} %.\n\nRevisá periódicamente este valor para mantener "
-            "tus proyecciones actualizadas.")
 
     def _cambio_modo(self):
         if self.empresa is None:
@@ -235,3 +182,9 @@ class SeccionInflacionReal(PanelInflacionMensual):
     def al_editar_mes(self):
         # Repinta: un mes recien borrado tiene que volver a gris.
         self.poblar_meses(self.empresa)
+
+    def texto_resumen(self, valores):
+        cargados = sum(1 for es_real in getattr(self, "_es_real", [])[1:] if es_real)
+        if not cargados:
+            return "Sin inflación real cargada (se usa la proyectada)"
+        return f"Inflación real cargada en {cargados} de 12 meses"

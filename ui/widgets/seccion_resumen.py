@@ -1,6 +1,6 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QLabel, QTableView, QHeaderView, QAbstractItemView
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QTableView, QAbstractItemView
 )
 
 from ui.tablas.resumen import TablaResumenModel
@@ -9,6 +9,9 @@ from ui.helpers.tema import tema
 from ui.helpers.tablas import hacer_tabla_proporcional
 from ui.widgets.columna_congelada import congelar_primera_columna
 from ui.helpers.escala import escala
+from ui.widgets.boton_ayuda import BotonAyuda
+from ui.helpers.periodo import aplicar_periodo, periodo
+from ui.widgets.selector_periodo import SelectorPeriodo
 
 
 class SeccionResumen(QWidget):
@@ -24,13 +27,19 @@ class SeccionResumen(QWidget):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(10)
 
-        self._lbl_desc = None
-        if descripcion:
-            self._lbl_desc = QLabel(descripcion)
-            self._lbl_desc.setWordWrap(True)
-            layout.addWidget(self._lbl_desc)
-            tema.cambiado.connect(self._aplicar_tema_desc)
-            self._aplicar_tema_desc()
+        # Encabezado en una línea: título y «?» con la explicación.
+        self._lbl_titulo = QLabel("Estado de resultados")
+        self._ayuda = BotonAyuda(descripcion)
+        cabecera = QHBoxLayout()
+        cabecera.setSpacing(8)
+        cabecera.addWidget(self._lbl_titulo)
+        cabecera.addWidget(self._ayuda)
+        cabecera.addStretch(1)
+        self.selector_periodo = SelectorPeriodo()
+        cabecera.addWidget(self.selector_periodo)
+        layout.addLayout(cabecera)
+        tema.cambiado.connect(self._aplicar_tema_desc)
+        self._aplicar_tema_desc()
 
         self.model = TablaResumenModel(controller, series_fn)
         self.tabla = QTableView()
@@ -46,11 +55,15 @@ class SeccionResumen(QWidget):
         self.tabla.setShowGrid(True)
         layout.addWidget(self.tabla)
         congelar_primera_columna(self.tabla)
+        periodo.cambiado.connect(self._aplicar_periodo)
+        self._aplicar_periodo()
         layout.addStretch()
 
     def _aplicar_tema_desc(self):
-        if self._lbl_desc is not None:
-            self._lbl_desc.setStyleSheet(f"color: {tema.c['texto_sec']}; font-size: {escala.px(13)}px;")
+        c = tema.c
+        self._lbl_titulo.setStyleSheet(
+            f"font-size: {escala.px(16)}px; font-weight: 700; color: {c['texto']};")
+        self._ayuda.aplicar_tema()
 
     def _aplicar_zoom(self):
         """La llama la ventana al cambiar el zoom (sólo en la página visible)."""
@@ -63,6 +76,7 @@ class SeccionResumen(QWidget):
         self._aplicar_tema_desc()
         self._ajustador.programar()
         self._ajustar_altura()
+        self.selector_periodo.aplicar_tema()
 
     def showEvent(self, evento):
         # Al mostrarse (cambio de sub-pestaña), se pone al día con el zoom si quedó
@@ -71,8 +85,13 @@ class SeccionResumen(QWidget):
         if self._zoom_aplicado != escala.factor:
             self._aplicar_zoom()
 
+    def _aplicar_periodo(self):
+        aplicar_periodo(self.model, (self.tabla,))
+        self._ajustador.programar()
+
     def refrescar(self, empresa):
         self.model.actualizar_datos(empresa)
+        aplicar_periodo(self.model, (self.tabla,))
         self._ajustador.programar()
         self._ajustar_altura()
 

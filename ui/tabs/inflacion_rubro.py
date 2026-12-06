@@ -47,11 +47,11 @@ class _ResumenModel(QAbstractTableModel):
             if col == 0:
                 return rubro.nombre
             if col == 1:
-                return f"{rubro.incidencia:.2f} %"
+                return f"{rubro.incidencia:.2f} %".replace(".", ",")
             if col == 2:
-                return f"{rubro.inflacion_del_rubro():.2f} %"
+                return f"{rubro.inflacion_del_rubro():.2f} %".replace(".", ",")
             if col == 3:
-                return f"{rubro.aporte_ponderado():.2f} %"
+                return f"{rubro.aporte_ponderado():.2f} %".replace(".", ",")
 
         if role == Qt.TextAlignmentRole:
             if col == 0:
@@ -143,7 +143,7 @@ class PanelResumenInflacion(QFrame):
         self.tabla.setFixedHeight(min(altura, 230))
         self.model.actualizar(rubros)
         total = sum(r.aporte_ponderado() for r in rubros)
-        self.lbl_total_valor.setText(f"{total:.2f} %")
+        self.lbl_total_valor.setText(f"{total:.2f} %".replace(".", ","))
 
 
 class TabInflacionRubro(QWidget):

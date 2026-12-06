@@ -12,8 +12,9 @@ from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
     QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
     QFormLayout, QFrame, QHBoxLayout, QHeaderView, QInputDialog, QLabel,
-    QListWidget, QListWidgetItem, QMessageBox, QPushButton, QSizePolicy,
-    QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+    QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QScrollArea,
+    QSizePolicy, QTabWidget, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout,
+    QWidget,
 )
 
 from backend import escenario_simulado as simulacion
@@ -24,7 +25,10 @@ from ui.helpers.estilos import (
     estilo_combo, estilo_input,
 )
 from ui.helpers.formato import formatear_monto
+from ui.helpers.periodo import periodo
 from ui.helpers.tema import tema
+from ui.widgets.boton_ayuda import BotonAyuda
+from ui.widgets.selector_periodo import SelectorPeriodo
 
 SUBTITULO = (
     "Probá cambios sin tocar los datos cargados. Un escenario guarda sólo los "
@@ -35,13 +39,13 @@ SUBTITULO = (
 
 SIN_ESCENARIOS = (
     "Todavía no hay escenarios.\n\n"
-    "Creá uno con «➕ Nuevo» para probar, por ejemplo, qué pasa si bajan los "
-    "gastos de estructura o si suben las ventas."
+    "Creá uno con «➕ Nuevo» (Ctrl+Shift+N) para probar, por ejemplo, qué pasa "
+    "si bajan los gastos de estructura o si suben las ventas."
 )
 
 SIN_AJUSTES = (
     "Este escenario todavía no tiene ajustes, así que da igual que la base.\n"
-    "Agregá uno con «➕ Agregar ajuste»."
+    "Agregá uno con «➕ Agregar ajuste» (Ctrl+N)."
 )
 
 # (etiqueta, clave en el estado de resultados, es_resultado, mas_es_mejor)
@@ -266,15 +270,11 @@ class TabEscenarios(QWidget):
         self.empresa = None
 
         raiz = QVBoxLayout(self)
-        raiz.setContentsMargins(12, 12, 12, 12)
-        raiz.setSpacing(12)
+        raiz.setContentsMargins(4, 4, 4, 4)
+        raiz.setSpacing(8)
 
-        self.titulo = QLabel("Escenarios")
-        self.subtitulo = QLabel(SUBTITULO)
-        self.subtitulo.setWordWrap(True)
-        raiz.addWidget(self.titulo)
-        raiz.addWidget(self.subtitulo)
-
+        # El título de la página ya está en la barra de arriba; la explicación
+        # (antes un párrafo de dos líneas) va en el «?» junto a «Mis escenarios».
         cuerpo = QHBoxLayout()
         cuerpo.setSpacing(16)
         cuerpo.addWidget(self._crear_panel_lista())
@@ -285,18 +285,58 @@ class TabEscenarios(QWidget):
         escala.cambiado.connect(self._aplicar_tema)
         self._aplicar_tema()
 
+    # ------------------------------------------------------------- atajos
+
+    def atajo_nuevo_ajuste(self):
+        """Ctrl+N: agrega un ajuste al escenario elegido (o crea el primero)."""
+        if self._escenario_actual() is None:
+            self._nuevo()
+        else:
+            self._agregar_ajuste()
+
+    def atajo_nuevo_escenario(self):
+        """Ctrl+Shift+N."""
+        self._nuevo()
+
     # ------------------------------------------------------------- armado
 
     def _crear_panel_lista(self):
         self.panel_lista = QFrame()
         self.panel_lista.setObjectName("PanelEscenarios")
-        self.panel_lista.setFixedWidth(270)
+        self.panel_lista.setFixedWidth(240)
         lay = QVBoxLayout(self.panel_lista)
-        lay.setContentsMargins(14, 14, 14, 14)
-        lay.setSpacing(10)
+        lay.setContentsMargins(12, 12, 12, 12)
+        lay.setSpacing(8)
 
+        cab = QHBoxLayout()
+        cab.setSpacing(6)
         self.lbl_lista = QLabel("Mis escenarios")
-        lay.addWidget(self.lbl_lista)
+        self.ayuda = BotonAyuda(SUBTITULO)
+        cab.addWidget(self.lbl_lista)
+        cab.addWidget(self.ayuda)
+        cab.addStretch()
+        lay.addLayout(cab)
+
+        # Los botones van ARRIBA de la lista: en una notebook, abajo quedaban
+        # fuera de la pantalla. Nuevo a la vista; el resto en el menú «⋯».
+        acciones = QHBoxLayout()
+        acciones.setSpacing(6)
+        self.btn_nuevo = QPushButton("➕  Nuevo")
+        self.btn_nuevo.setToolTip("Nuevo escenario (Ctrl+Shift+N)")
+        self.btn_nuevo.clicked.connect(self._nuevo)
+        self.btn_mas = QToolButton()
+        self.btn_mas.setText("⋯")
+        self.btn_mas.setToolTip("Duplicar, renombrar o eliminar el escenario")
+        self.btn_mas.setPopupMode(QToolButton.InstantPopup)
+        self.menu_mas = QMenu(self.btn_mas)
+        self.acc_duplicar = self.menu_mas.addAction("⧉  Duplicar", self._duplicar)
+        self.acc_renombrar = self.menu_mas.addAction("✏️  Renombrar", self._renombrar)
+        self.menu_mas.addSeparator()
+        self.acc_eliminar = self.menu_mas.addAction("🗑  Eliminar", self._eliminar)
+        self.btn_mas.setMenu(self.menu_mas)
+        acciones.addWidget(self.btn_nuevo, stretch=1)
+        acciones.addWidget(self.btn_mas)
+        lay.addLayout(acciones)
 
         self.lista = QListWidget()
         self.lista.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -304,22 +344,7 @@ class TabEscenarios(QWidget):
         self.lista.itemDoubleClicked.connect(lambda _item: self._renombrar())
         lay.addWidget(self.lista, stretch=1)
 
-        self.btn_nuevo = QPushButton("➕  Nuevo")
-        self.btn_duplicar = QPushButton("⧉  Duplicar")
-        self.btn_renombrar = QPushButton("✏️  Renombrar")
-        self.btn_eliminar = QPushButton("🗑  Eliminar")
-        self.btn_nuevo.clicked.connect(self._nuevo)
-        self.btn_duplicar.clicked.connect(self._duplicar)
-        self.btn_renombrar.clicked.connect(self._renombrar)
-        self.btn_eliminar.clicked.connect(self._eliminar)
-        lay.addWidget(self.btn_nuevo)
-        fila = QHBoxLayout()
-        fila.setSpacing(6)
-        fila.addWidget(self.btn_duplicar)
-        fila.addWidget(self.btn_renombrar)
-        lay.addLayout(fila)
-        lay.addWidget(self.btn_eliminar)
-        for b in (self.btn_nuevo, self.btn_duplicar, self.btn_renombrar, self.btn_eliminar):
+        for b in (self.btn_nuevo, self.btn_mas):
             b.setCursor(Qt.PointingHandCursor)
         return self.panel_lista
 
@@ -356,9 +381,23 @@ class TabEscenarios(QWidget):
         self.lbl_sin_ajustes = QLabel(SIN_AJUSTES)
         self.lbl_sin_ajustes.setWordWrap(True)
         pa.addWidget(self.lbl_sin_ajustes)
-        self.caja_ajustes = QVBoxLayout()
+        # Con muchos ajustes, la lista scrollea por dentro (tope de ~3 filas) en
+        # vez de empujar los resultados fuera de la pantalla.
+        caja = QWidget()
+        self.caja_ajustes = QVBoxLayout(caja)
+        self.caja_ajustes.setContentsMargins(0, 0, 0, 0)
         self.caja_ajustes.setSpacing(6)
-        pa.addLayout(self.caja_ajustes)
+        self.caja_ajustes.addStretch(0)
+        self.scroll_ajustes = QScrollArea()
+        self.scroll_ajustes.setWidget(caja)
+        self.scroll_ajustes.setWidgetResizable(True)
+        self.scroll_ajustes.setFrameShape(QScrollArea.NoFrame)
+        self.scroll_ajustes.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.scroll_ajustes.viewport().setAutoFillBackground(False)
+        self.scroll_ajustes.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }"
+            "QScrollArea > QWidget > QWidget { background: transparent; }")
+        pa.addWidget(self.scroll_ajustes)
         cont.addWidget(self.panel_ajustes)
 
         # --- tarjetas ---
@@ -373,31 +412,42 @@ class TabEscenarios(QWidget):
             fila_tarjetas.addWidget(card)
         cont.addLayout(fila_tarjetas)
 
-        # --- comparación anual ---
-        self.lbl_tabla = QLabel("Comparación anual contra la base")
-        cont.addWidget(self.lbl_tabla)
+        # --- comparación anual y mes a mes, como sub-pestañas (antes apiladas:
+        # la de mes a mes quedaba fuera de la pantalla) ---
+        self.tabs = QTabWidget()
+        self.tabs.setDocumentMode(True)
+        self.lbl_tabla = QLabel()      # (se conserva para el estilo de títulos)
+        self.lbl_mensual = QLabel()
         self.tabla = self._tabla_solo_lectura(
             len(FILAS_COMPARACION) + 1,
             ["Base", "Escenario", "Diferencia", "Variación"])
         self.tabla.setVerticalHeaderLabels(
             [f[0] for f in FILAS_COMPARACION] + ["Margen neto"])
         self.tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        cont.addWidget(self.tabla)
+        self.tabs.addTab(self.tabla, "Comparación anual")
 
-        # --- renta neta mes a mes ---
-        self.lbl_mensual = QLabel("Renta neta mes a mes")
-        cont.addWidget(self.lbl_mensual)
         self.tabla_mensual = self._tabla_solo_lectura(
             3, [etiqueta_mes(m) for m in range(MESES_DEL_ANIO)])
         self.tabla_mensual.setVerticalHeaderLabels(["Base", "Escenario", "Diferencia"])
         # Los montos no se cortan: si no entran, la tabla scrollea de costado.
-        self.tabla_mensual.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        self.tabla_mensual.horizontalHeader().setStretchLastSection(True)
-        cont.addWidget(self.tabla_mensual)
+        self.tabla_mensual.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.tabla_mensual.horizontalHeader().setMinimumSectionSize(escala.px(96))
+        self.tabs.addTab(self.tabla_mensual, "Renta neta mes a mes")
+        # Mismo selector de semestre que las otras tablas: con montos completos
+        # los doce meses no entran a lo ancho en una notebook.
+        self.selector_periodo = SelectorPeriodo()
+        self.tabs.setCornerWidget(self.selector_periodo, Qt.TopRightCorner)
+        periodo.cambiado.connect(self._aplicar_periodo)
+        self._aplicar_periodo()
+        cont.addWidget(self.tabs)
 
         lay.addWidget(self.contenido)
         lay.addStretch()
         return detalle
+
+    def _aplicar_periodo(self):
+        for mes in range(MESES_DEL_ANIO):
+            self.tabla_mensual.setColumnHidden(mes, not periodo.muestra(mes))
 
     @staticmethod
     def _tabla_solo_lectura(filas, columnas):
@@ -423,9 +473,7 @@ class TabEscenarios(QWidget):
 
     def _aplicar_tema(self):
         c = tema.c
-        self.titulo.setStyleSheet(
-            f"font-size: {escala.px(20)}px; font-weight: 800; color: {c['texto']};")
-        self.subtitulo.setStyleSheet(f"color: {c['texto_sec']}; font-size: {escala.px(13)}px;")
+        self.ayuda.aplicar_tema()
         panel = (f"background: {c['superficie']}; border: 1px solid {c['borde']}; "
                  f"border-radius: 14px;")
         self.panel_lista.setStyleSheet(f"#PanelEscenarios {{ {panel} }}")
@@ -443,9 +491,12 @@ class TabEscenarios(QWidget):
         """)
         self.btn_nuevo.setStyleSheet(estilo_boton_primario())
         self.btn_agregar.setStyleSheet(estilo_boton_primario())
-        for b in (self.btn_duplicar, self.btn_renombrar):
-            b.setStyleSheet(estilo_boton_secundario())
-        self.btn_eliminar.setStyleSheet(estilo_boton_peligro())
+        self.btn_mas.setStyleSheet(
+            f"QToolButton {{ background: {c['superficie_alt']}; color: {c['texto']}; "
+            f"border: 1px solid {c['borde']}; border-radius: 10px; font-size: {escala.px(16)}px; "
+            f"font-weight: 800; padding: 4px 10px; }}"
+            f"QToolButton::menu-indicator {{ image: none; width: 0; }}"
+            f"QToolButton:focus, QToolButton:hover {{ border-color: {c['primario']}; }}")
         self.lbl_vacio.setStyleSheet(f"color: {c['texto_sec']}; font-size: {escala.px(14)}px;")
         self.lbl_sin_ajustes.setStyleSheet(
             f"color: {c['texto_sec']}; font-size: {escala.px(13)}px;")
@@ -488,13 +539,12 @@ class TabEscenarios(QWidget):
         hay = self._escenario_actual() is not None
         self.lbl_vacio.setVisible(not hay)
         self.contenido.setVisible(hay)
-        for b in (self.btn_duplicar, self.btn_renombrar, self.btn_eliminar):
-            b.setEnabled(hay)
+        self.btn_mas.setEnabled(hay)
         self._pintar_ajustes()
         self._pintar_resultados()
 
     def _pintar_ajustes(self):
-        while self.caja_ajustes.count():
+        while self.caja_ajustes.count() > 1:          # el último es el stretch
             widget = self.caja_ajustes.takeAt(0).widget()
             if widget is not None:
                 widget.deleteLater()
@@ -526,7 +576,14 @@ class TabEscenarios(QWidget):
             quitar.clicked.connect(lambda _c=False, i=indice: self._quitar_ajuste(i))
             fl.addWidget(texto, stretch=1)
             fl.addWidget(quitar)
-            self.caja_ajustes.addWidget(fila)
+            self.caja_ajustes.insertWidget(self.caja_ajustes.count() - 1, fila)
+        self._ajustar_alto_ajustes(len(escenario.ajustes))
+
+    def _ajustar_alto_ajustes(self, cantidad):
+        alto_fila = escala.px(35)
+        visibles = max(0, min(cantidad, 3))
+        self.scroll_ajustes.setFixedHeight(visibles * (alto_fila + 6))
+        self.scroll_ajustes.setVisible(cantidad > 0)
 
     def _pintar_resultados(self):
         escenario = self._escenario_actual()

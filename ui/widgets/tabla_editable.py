@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QTableView
+from PySide6.QtWidgets import QAbstractItemDelegate, QTableView
 from PySide6.QtGui import QKeySequence
 from PySide6.QtCore import Qt
 
@@ -8,6 +8,26 @@ from ui.helpers.formato import parsear_numero
 
 
 class TablaEditable(QTableView):
+
+    # =====================================================
+    # ENTER BAJA A LA FILA SIGUIENTE (como en Excel)
+    # =====================================================
+
+    def closeEditor(self, editor, hint):
+        super().closeEditor(editor, hint)
+        # Enter confirma con `SubmitModelCache`; Tab ya pasa solo a la celda de
+        # al lado. Así se carga una columna entera sin tocar el mouse.
+        if hint != QAbstractItemDelegate.SubmitModelCache:
+            return
+        actual = self.currentIndex()
+        if not actual.isValid():
+            return
+        fila = actual.row() + 1
+        while fila < self.model().rowCount() and self.isRowHidden(fila):
+            fila += 1
+        siguiente = self.model().index(fila, actual.column())
+        if siguiente.isValid():
+            self.setCurrentIndex(siguiente)
 
     # =====================================================
     # TECLADO

@@ -40,28 +40,31 @@ class TabHistorial(TabEconomica):
         self._aplicar_tema()
 
     def widgets_encima_de_las_tabs(self):
-        self.titulo = QLabel("Historial de años cerrados")
+        # Título y selector de año en UNA línea.
+        self.titulo = QLabel("Años cerrados")
 
-        self.lbl_anio = QLabel("Año cerrado:")
+        self.lbl_anio = QLabel("Año:")
         self.combo_anios = QComboBox()
         self.combo_anios.setFixedWidth(160)
         selector = QWidget()
         fila = QHBoxLayout(selector)
         fila.setContentsMargins(0, 0, 0, 0)
         fila.setSpacing(8)
+        fila.addWidget(self.titulo)
+        fila.addSpacing(16)
         fila.addWidget(self.lbl_anio)
         fila.addWidget(self.combo_anios)
         fila.addStretch()
 
         self.lbl_vacio = QLabel(SIN_HISTORIAL)
-        self.lbl_vacio.setAlignment(Qt.AlignCenter)
+        self.lbl_vacio.setAlignment(Qt.AlignHCenter | Qt.AlignTop)
         self.lbl_vacio.setWordWrap(True)
 
-        return [self.titulo, selector, self.lbl_vacio]
+        return [selector, self.lbl_vacio]
 
     def _aplicar_tema(self):
         c = tema.c
-        self.titulo.setStyleSheet(f"font-size: {escala.px(20)}px; font-weight: 800; color: {c['texto']};")
+        self.titulo.setStyleSheet(f"font-size: {escala.px(16)}px; font-weight: 700; color: {c['texto']};")
         self.lbl_anio.setStyleSheet(f"font-weight: 600; color: {c['texto']};")
         self.lbl_vacio.setStyleSheet(f"color: {c['texto_sec']}; font-size: {escala.px(14)}px;")
 
@@ -120,6 +123,8 @@ class TabHistorial(TabEconomica):
 
         hay_historial = bool(anios)
         self.lbl_vacio.setVisible(not hay_historial)
+        self.lbl_anio.setVisible(hay_historial)
+        self.combo_anios.setVisible(hay_historial)
         self.tabs.setVisible(hay_historial)
         if hay_historial:
             self._mostrar_anio(self.combo_anios.currentData())
