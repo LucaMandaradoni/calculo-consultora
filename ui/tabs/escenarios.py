@@ -8,7 +8,7 @@ gastos y la renta neta comparados contra la proyección de siempre.
 """
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QBrush, QColor
+from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics
 from PySide6.QtWidgets import (
     QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
     QFormLayout, QFrame, QHBoxLayout, QHeaderView, QInputDialog, QLabel,
@@ -26,6 +26,7 @@ from ui.helpers.estilos import (
 )
 from ui.helpers.formato import formatear_monto
 from ui.helpers.periodo import periodo
+from ui.helpers.tablas import hacer_tabla_proporcional
 from ui.helpers.tema import tema
 from ui.widgets.boton_ayuda import BotonAyuda
 from ui.widgets.selector_periodo import SelectorPeriodo
@@ -252,11 +253,35 @@ class TarjetaResultado(QFrame):
         self.lbl_titulo.setStyleSheet(
             f"color: {c['texto_sec']}; font-size: {escala.px(11)}px; font-weight: 700; "
             f"letter-spacing: 0.5px;")
+        valor_px = self._tamanio_que_entra(self.lbl_valor.text(), escala.px(22), 800)
+        delta_px = self._tamanio_que_entra(self.lbl_delta.text(), escala.px(13), 700)
         self.lbl_valor.setStyleSheet(
-            f"color: {c['texto']}; font-size: {escala.px(22)}px; font-weight: 800;")
+            f"color: {c['texto']}; font-size: {valor_px}px; font-weight: 800;")
         self.lbl_base.setStyleSheet(f"color: {c['texto_sec']}; font-size: {escala.px(12)}px;")
         self.lbl_delta.setStyleSheet(
-            f"color: {c[self._color_delta]}; font-size: {escala.px(13)}px; font-weight: 700;")
+            f"color: {c[self._color_delta]}; font-size: {delta_px}px; font-weight: 700;")
+
+    def _tamanio_que_entra(self, texto, tamanio, peso):
+        """
+        Con zoom alto, un monto de diez cifras no entra en la tarjeta y se cortaba.
+        Se achica la letra (hasta un mínimo) para que el número se lea entero.
+        """
+        disponible = self.width() - 32
+        if disponible <= 0 or not texto:
+            return tamanio
+        fuente = QFont(self.font())
+        fuente.setWeight(QFont.Weight(peso))
+        while tamanio > 11:
+            fuente.setPixelSize(tamanio)
+            if QFontMetrics(fuente).horizontalAdvance(texto) <= disponible:
+                break
+            tamanio -= 1
+        return tamanio
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        if evento.oldSize().width() != evento.size().width():
+            self.aplicar_tema()
 
 
 # ---------------------------------------------------------------- tab
@@ -423,15 +448,18 @@ class TabEscenarios(QWidget):
             ["Base", "Escenario", "Diferencia", "Variación"])
         self.tabla.setVerticalHeaderLabels(
             [f[0] for f in FILAS_COMPARACION] + ["Margen neto"])
-        self.tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.tabs.addTab(self.tabla, "Comparación anual")
 
         self.tabla_mensual = self._tabla_solo_lectura(
             3, [etiqueta_mes(m) for m in range(MESES_DEL_ANIO)])
         self.tabla_mensual.setVerticalHeaderLabels(["Base", "Escenario", "Diferencia"])
         # Los montos no se cortan: si no entran, la tabla scrollea de costado.
-        self.tabla_mensual.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        self.tabla_mensual.horizontalHeader().setMinimumSectionSize(escala.px(96))
+        # Anchos como en el resto de las tablas: cada columna mide lo que su
+        # número más largo (nunca se corta con «…») y el lugar que sobra se
+        # reparte parejo. Antes se estiraban a la fuerza al ancho disponible y,
+        # con zoom alto, los montos no entraban y se veían puntos suspensivos.
+        self._ajustadores = [hacer_tabla_proporcional(t)
+                             for t in (self.tabla, self.tabla_mensual)]
         self.tabs.addTab(self.tabla_mensual, "Renta neta mes a mes")
         # Mismo selector de semestre que las otras tablas: con montos completos
         # los doce meses no entran a lo ancho en una notebook.
@@ -448,6 +476,11 @@ class TabEscenarios(QWidget):
     def _aplicar_periodo(self):
         for mes in range(MESES_DEL_ANIO):
             self.tabla_mensual.setColumnHidden(mes, not periodo.muestra(mes))
+        self._reajustar_anchos()
+
+    def _reajustar_anchos(self):
+        for ajustador in getattr(self, "_ajustadores", ()):
+            ajustador.programar()
 
     @staticmethod
     def _tabla_solo_lectura(filas, columnas):
@@ -510,6 +543,7 @@ class TabEscenarios(QWidget):
             f"QHeaderView::section:vertical {{ padding: 0 {escala.px(10)}px; }}")
         for tabla in (self.tabla, self.tabla_mensual):
             tabla.setStyleSheet(estilo_tablas)
+            tabla.horizontalHeader().setMinimumSectionSize(escala.px(46))
             self._ajustar_alto(tabla)
         self._pintar_ajustes()
         self._pintar_resultados()
@@ -649,6 +683,7 @@ class TabEscenarios(QWidget):
             self._celda(self.tabla_mensual, 0, mes, _monto(b))
             self._celda(self.tabla_mensual, 1, mes, _monto(e), negrita=True)
             self._celda(self.tabla_mensual, 2, mes, _diferencia(dif), color=color)
+        self._reajustar_anchos()
 
     @staticmethod
     def _pct(valor):
