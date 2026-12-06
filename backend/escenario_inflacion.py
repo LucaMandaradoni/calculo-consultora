@@ -55,6 +55,21 @@ class EscenarioInflacion:
                    empresa.dic_anterior_real_efectivo(),
                    nombre="real")
 
+    def con_puntos_extra(self, puntos):
+        """
+        Escenario nuevo con `puntos` (12 valores, en puntos porcentuales: 2 = 2 %)
+        sumados a la inflacion de cada mes. Lo usan los escenarios de simulacion.
+
+        Se suma sobre la fraccion ya normalizada, y no sobre el numero cargado,
+        para no depender de la ambiguedad de `a_fraccion` (0,5 % vs 50 %).
+        """
+        nuevo = EscenarioInflacion([], self._dic_anterior, nombre=f"{self.nombre}+ajuste")
+        puntos = SerieMensual.desde(puntos)
+        nuevo._mensuales = SerieMensual([
+            self._mensuales[mes] + puntos[mes] / 100 for mes in range(len(puntos))
+        ])
+        return nuevo
+
     # ------------------------------------------------------------ consultas
 
     def mensuales(self):

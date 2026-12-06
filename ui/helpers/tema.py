@@ -12,7 +12,6 @@ cambia entre claro y oscuro.
 """
 
 import os
-import sys
 import json
 
 from PySide6.QtCore import QObject, Signal
@@ -20,12 +19,10 @@ from PySide6.QtCore import QObject, Signal
 
 # --------------------------------------------------------------- persistencia
 
-if getattr(sys, "frozen", False):
-    _BASE_DIR = os.path.dirname(sys.executable)
-else:
-    _BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from helpers.rutas import ruta_dato
 
-_PATH_PREFS = os.path.join(_BASE_DIR, "config", "preferencias.json")
+# En la carpeta del usuario, igual que las empresas (ver helpers/rutas.py).
+_PATH_PREFS = ruta_dato("preferencias.json")
 
 
 def _leer_prefs():

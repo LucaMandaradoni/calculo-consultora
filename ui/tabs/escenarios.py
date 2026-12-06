@@ -1,0 +1,651 @@
+"""
+Tab «Escenarios»: simular «¿qué pasa si...?» sin tocar los datos de la empresa.
+
+Cada escenario guarda sólo AJUSTES sobre la proyección base («Gastos de
+estructura −10 % desde abril», «Ventas +5 % todo el año», ...). La pantalla
+muestra, para el escenario elegido, cómo cambian las ventas, los costos, los
+gastos y la renta neta comparados contra la proyección de siempre.
+"""
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QBrush, QColor
+from PySide6.QtWidgets import (
+    QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
+    QFormLayout, QFrame, QHBoxLayout, QHeaderView, QInputDialog, QLabel,
+    QListWidget, QListWidgetItem, QMessageBox, QPushButton, QSizePolicy,
+    QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+)
+
+from backend import escenario_simulado as simulacion
+from helpers.calendario import MESES_DEL_ANIO, etiqueta_mes
+from ui.helpers.escala import escala
+from ui.helpers.estilos import (
+    estilo_boton_peligro, estilo_boton_primario, estilo_boton_secundario,
+    estilo_combo, estilo_input,
+)
+from ui.helpers.formato import formatear_monto
+from ui.helpers.tema import tema
+
+SUBTITULO = (
+    "Probá cambios sin tocar los datos cargados. Un escenario guarda sólo los "
+    "ajustes (por ejemplo «gastos −10 % desde abril») y se compara contra la "
+    "proyección de siempre. Si corregís los datos de la empresa, los escenarios "
+    "se recalculan solos."
+)
+
+SIN_ESCENARIOS = (
+    "Todavía no hay escenarios.\n\n"
+    "Creá uno con «➕ Nuevo» para probar, por ejemplo, qué pasa si bajan los "
+    "gastos de estructura o si suben las ventas."
+)
+
+SIN_AJUSTES = (
+    "Este escenario todavía no tiene ajustes, así que da igual que la base.\n"
+    "Agregá uno con «➕ Agregar ajuste»."
+)
+
+# (etiqueta, clave en el estado de resultados, es_resultado, mas_es_mejor)
+FILAS_COMPARACION = [
+    ("Ventas", "ventas", False, True),
+    ("Costos", "costos", False, False),
+    ("Resultado bruto", "bruto", True, True),
+    ("Gastos de estructura", "gastos", False, False),
+    ("Renta neta", "neta", True, True),
+]
+
+
+def _monto(valor):
+    texto = formatear_monto(abs(valor))
+    return f"−${texto}" if valor < 0 else f"${texto}"
+
+
+def _diferencia(valor):
+    if abs(valor) < 0.5:
+        return "$0"
+    signo = "+" if valor > 0 else "−"
+    return f"{signo}${formatear_monto(abs(valor))}"
+
+
+def _variacion(base, nuevo):
+    if not base:
+        return "—"
+    pct = (nuevo - base) / abs(base) * 100
+    if abs(pct) < 0.05:
+        return "0,0 %"
+    return f"{pct:+.1f} %".replace(".", ",").replace("-", "−")
+
+
+# ---------------------------------------------------------------- diálogo
+
+
+class DialogoAjuste(QDialog):
+    """Formulario simple para armar un ajuste, con la frase final de vista previa."""
+
+    def __init__(self, controller, empresa, parent=None):
+        super().__init__(parent)
+        self.controller = controller
+        self.empresa = empresa
+        self.setWindowTitle("Agregar ajuste")
+        self.setMinimumWidth(460)
+
+        lay = QVBoxLayout(self)
+        lay.setSpacing(14)
+
+        form = QFormLayout()
+        form.setSpacing(10)
+        form.setLabelAlignment(Qt.AlignRight)
+
+        self.combo_que = QComboBox()
+        for clave, texto in simulacion.QUE_AJUSTA.items():
+            self.combo_que.addItem(texto, clave)
+        form.addRow("¿Qué querés cambiar?", self.combo_que)
+
+        self.lbl_item = QLabel("¿De qué?")
+        self.combo_item = QComboBox()
+        form.addRow(self.lbl_item, self.combo_item)
+
+        self.spin_valor = QDoubleSpinBox()
+        self.spin_valor.setDecimals(1)
+        self.spin_valor.setRange(-100.0, 1000.0)
+        self.spin_valor.setSingleStep(1.0)
+        self.spin_valor.setValue(-10.0)
+        self.lbl_valor = QLabel("Cambio")
+        form.addRow(self.lbl_valor, self.spin_valor)
+
+        self.combo_desde = QComboBox()
+        self.combo_hasta = QComboBox()
+        for mes, nombre in enumerate(simulacion.MESES_LARGOS):
+            self.combo_desde.addItem(nombre.capitalize(), mes)
+            self.combo_hasta.addItem(nombre.capitalize(), mes)
+        self.combo_hasta.setCurrentIndex(MESES_DEL_ANIO - 1)
+        form.addRow("Desde", self.combo_desde)
+        form.addRow("Hasta", self.combo_hasta)
+        lay.addLayout(form)
+
+        self.lbl_ayuda = QLabel()
+        self.lbl_ayuda.setWordWrap(True)
+        lay.addWidget(self.lbl_ayuda)
+
+        self.lbl_preview = QLabel()
+        self.lbl_preview.setWordWrap(True)
+        lay.addWidget(self.lbl_preview)
+
+        botones = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        botones.button(QDialogButtonBox.Ok).setText("Agregar")
+        botones.button(QDialogButtonBox.Cancel).setText("Cancelar")
+        botones.accepted.connect(self.accept)
+        botones.rejected.connect(self.reject)
+        lay.addWidget(botones)
+
+        self.combo_que.currentIndexChanged.connect(self._cambio_que)
+        for senal in (self.combo_item.currentIndexChanged, self.spin_valor.valueChanged,
+                      self.combo_desde.currentIndexChanged, self.combo_hasta.currentIndexChanged):
+            senal.connect(self._actualizar_preview)
+
+        c = tema.c
+        self.setStyleSheet(estilo_input() + estilo_combo())
+        self.lbl_ayuda.setStyleSheet(f"color: {c['texto_sec']}; font-size: 12px;")
+        self.lbl_preview.setStyleSheet(
+            f"background: {c['primario_suave']}; color: {c['texto']}; border-radius: 9px; "
+            f"padding: 10px 12px; font-size: 14px; font-weight: 600;")
+        self._cambio_que()
+
+    def _cambio_que(self):
+        que = self.combo_que.currentData()
+        es_inflacion = que == simulacion.INFLACION
+        self.combo_item.blockSignals(True)
+        self.combo_item.clear()
+        self.combo_item.addItem("Todos", None)
+        for texto, ref in self.controller.opciones_de_items(self.empresa, que):
+            self.combo_item.addItem(texto, ref)
+        self.combo_item.blockSignals(False)
+        self.lbl_item.setVisible(not es_inflacion)
+        self.combo_item.setVisible(not es_inflacion)
+
+        if es_inflacion:
+            self.lbl_valor.setText("Puntos por mes")
+            self.spin_valor.setSuffix(" puntos")
+            self.spin_valor.setRange(-50.0, 100.0)
+            self.lbl_ayuda.setText(
+                "Se suman a la inflación mensual proyectada (3 % + 2 puntos = 5 %). "
+                "Usá un número negativo para simular menos inflación.")
+        else:
+            self.lbl_valor.setText("Cambio")
+            self.spin_valor.setSuffix(" %")
+            self.spin_valor.setRange(-100.0, 1000.0)
+            self.lbl_ayuda.setText(
+                "Negativo para bajar (−10 % = recorte del 10 %), positivo para subir.")
+        self._actualizar_preview()
+
+    def _meses(self):
+        desde = self.combo_desde.currentData()
+        hasta = self.combo_hasta.currentData()
+        return desde, max(desde, hasta)
+
+    def _actualizar_preview(self):
+        ajuste = self.ajuste()
+        nombre = self.combo_item.currentText() if ajuste.item is not None else None
+        self.lbl_preview.setText(f"➜  {ajuste.describir(nombre)}")
+
+    def ajuste(self):
+        desde, hasta = self._meses()
+        return simulacion.Ajuste(
+            self.combo_que.currentData(), self.spin_valor.value(),
+            desde, hasta, self.combo_item.currentData())
+
+
+# ---------------------------------------------------------------- tarjetas
+
+
+class TarjetaResultado(QFrame):
+    """Base → escenario de un número clave, con la diferencia en color."""
+
+    def __init__(self, titulo):
+        super().__init__()
+        self.setObjectName("TarjetaEscenario")
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 12, 16, 12)
+        lay.setSpacing(3)
+        self.lbl_titulo = QLabel(titulo.upper())
+        self.lbl_valor = QLabel("—")
+        self.lbl_base = QLabel("")
+        self.lbl_delta = QLabel("")
+        for lbl in (self.lbl_titulo, self.lbl_valor, self.lbl_base, self.lbl_delta):
+            lbl.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+            lay.addWidget(lbl)
+        self._color_delta = "texto_sec"
+
+    def set_datos(self, valor, base, delta, positivo):
+        self.lbl_valor.setText(valor)
+        self.lbl_base.setText(f"Base: {base}")
+        self.lbl_delta.setText(delta)
+        if positivo is None:
+            self._color_delta = "texto_sec"
+        else:
+            self._color_delta = "exito" if positivo else "peligro"
+        self.aplicar_tema()
+
+    def aplicar_tema(self):
+        c = tema.c
+        self.setStyleSheet(
+            f"#TarjetaEscenario {{ background: {c['superficie']}; border: 1px solid {c['borde']}; "
+            f"border-radius: 14px; }}")
+        self.lbl_titulo.setStyleSheet(
+            f"color: {c['texto_sec']}; font-size: {escala.px(11)}px; font-weight: 700; "
+            f"letter-spacing: 0.5px;")
+        self.lbl_valor.setStyleSheet(
+            f"color: {c['texto']}; font-size: {escala.px(22)}px; font-weight: 800;")
+        self.lbl_base.setStyleSheet(f"color: {c['texto_sec']}; font-size: {escala.px(12)}px;")
+        self.lbl_delta.setStyleSheet(
+            f"color: {c[self._color_delta]}; font-size: {escala.px(13)}px; font-weight: 700;")
+
+
+# ---------------------------------------------------------------- tab
+
+
+class TabEscenarios(QWidget):
+
+    def __init__(self, controller):
+        super().__init__()
+        self.controller = controller
+        self.empresa = None
+
+        raiz = QVBoxLayout(self)
+        raiz.setContentsMargins(12, 12, 12, 12)
+        raiz.setSpacing(12)
+
+        self.titulo = QLabel("Escenarios")
+        self.subtitulo = QLabel(SUBTITULO)
+        self.subtitulo.setWordWrap(True)
+        raiz.addWidget(self.titulo)
+        raiz.addWidget(self.subtitulo)
+
+        cuerpo = QHBoxLayout()
+        cuerpo.setSpacing(16)
+        cuerpo.addWidget(self._crear_panel_lista())
+        cuerpo.addWidget(self._crear_panel_detalle(), stretch=1)
+        raiz.addLayout(cuerpo, stretch=1)
+
+        tema.cambiado.connect(self._aplicar_tema)
+        escala.cambiado.connect(self._aplicar_tema)
+        self._aplicar_tema()
+
+    # ------------------------------------------------------------- armado
+
+    def _crear_panel_lista(self):
+        self.panel_lista = QFrame()
+        self.panel_lista.setObjectName("PanelEscenarios")
+        self.panel_lista.setFixedWidth(270)
+        lay = QVBoxLayout(self.panel_lista)
+        lay.setContentsMargins(14, 14, 14, 14)
+        lay.setSpacing(10)
+
+        self.lbl_lista = QLabel("Mis escenarios")
+        lay.addWidget(self.lbl_lista)
+
+        self.lista = QListWidget()
+        self.lista.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.lista.currentRowChanged.connect(self._mostrar_escenario_actual)
+        self.lista.itemDoubleClicked.connect(lambda _item: self._renombrar())
+        lay.addWidget(self.lista, stretch=1)
+
+        self.btn_nuevo = QPushButton("➕  Nuevo")
+        self.btn_duplicar = QPushButton("⧉  Duplicar")
+        self.btn_renombrar = QPushButton("✏️  Renombrar")
+        self.btn_eliminar = QPushButton("🗑  Eliminar")
+        self.btn_nuevo.clicked.connect(self._nuevo)
+        self.btn_duplicar.clicked.connect(self._duplicar)
+        self.btn_renombrar.clicked.connect(self._renombrar)
+        self.btn_eliminar.clicked.connect(self._eliminar)
+        lay.addWidget(self.btn_nuevo)
+        fila = QHBoxLayout()
+        fila.setSpacing(6)
+        fila.addWidget(self.btn_duplicar)
+        fila.addWidget(self.btn_renombrar)
+        lay.addLayout(fila)
+        lay.addWidget(self.btn_eliminar)
+        for b in (self.btn_nuevo, self.btn_duplicar, self.btn_renombrar, self.btn_eliminar):
+            b.setCursor(Qt.PointingHandCursor)
+        return self.panel_lista
+
+    def _crear_panel_detalle(self):
+        detalle = QWidget()
+        lay = QVBoxLayout(detalle)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(12)
+
+        self.lbl_vacio = QLabel(SIN_ESCENARIOS)
+        self.lbl_vacio.setAlignment(Qt.AlignCenter)
+        self.lbl_vacio.setWordWrap(True)
+        lay.addWidget(self.lbl_vacio)
+
+        self.contenido = QWidget()
+        cont = QVBoxLayout(self.contenido)
+        cont.setContentsMargins(0, 0, 0, 0)
+        cont.setSpacing(12)
+
+        # --- ajustes ---
+        self.panel_ajustes = QFrame()
+        self.panel_ajustes.setObjectName("PanelAjustes")
+        pa = QVBoxLayout(self.panel_ajustes)
+        pa.setContentsMargins(14, 12, 14, 12)
+        pa.setSpacing(8)
+        cab = QHBoxLayout()
+        self.lbl_ajustes = QLabel("Ajustes")
+        self.btn_agregar = QPushButton("➕  Agregar ajuste")
+        self.btn_agregar.setCursor(Qt.PointingHandCursor)
+        self.btn_agregar.clicked.connect(self._agregar_ajuste)
+        cab.addWidget(self.lbl_ajustes, stretch=1)
+        cab.addWidget(self.btn_agregar)
+        pa.addLayout(cab)
+        self.lbl_sin_ajustes = QLabel(SIN_AJUSTES)
+        self.lbl_sin_ajustes.setWordWrap(True)
+        pa.addWidget(self.lbl_sin_ajustes)
+        self.caja_ajustes = QVBoxLayout()
+        self.caja_ajustes.setSpacing(6)
+        pa.addLayout(self.caja_ajustes)
+        cont.addWidget(self.panel_ajustes)
+
+        # --- tarjetas ---
+        fila_tarjetas = QHBoxLayout()
+        fila_tarjetas.setSpacing(12)
+        self.card_neta = TarjetaResultado("Renta neta anual")
+        self.card_margen = TarjetaResultado("Margen neto")
+        self.card_ventas = TarjetaResultado("Ventas anuales")
+        self.card_gastos = TarjetaResultado("Costos + gastos")
+        self.tarjetas = (self.card_neta, self.card_margen, self.card_ventas, self.card_gastos)
+        for card in self.tarjetas:
+            fila_tarjetas.addWidget(card)
+        cont.addLayout(fila_tarjetas)
+
+        # --- comparación anual ---
+        self.lbl_tabla = QLabel("Comparación anual contra la base")
+        cont.addWidget(self.lbl_tabla)
+        self.tabla = self._tabla_solo_lectura(
+            len(FILAS_COMPARACION) + 1,
+            ["Base", "Escenario", "Diferencia", "Variación"])
+        self.tabla.setVerticalHeaderLabels(
+            [f[0] for f in FILAS_COMPARACION] + ["Margen neto"])
+        self.tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        cont.addWidget(self.tabla)
+
+        # --- renta neta mes a mes ---
+        self.lbl_mensual = QLabel("Renta neta mes a mes")
+        cont.addWidget(self.lbl_mensual)
+        self.tabla_mensual = self._tabla_solo_lectura(
+            3, [etiqueta_mes(m) for m in range(MESES_DEL_ANIO)])
+        self.tabla_mensual.setVerticalHeaderLabels(["Base", "Escenario", "Diferencia"])
+        # Los montos no se cortan: si no entran, la tabla scrollea de costado.
+        self.tabla_mensual.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.tabla_mensual.horizontalHeader().setStretchLastSection(True)
+        cont.addWidget(self.tabla_mensual)
+
+        lay.addWidget(self.contenido)
+        lay.addStretch()
+        return detalle
+
+    @staticmethod
+    def _tabla_solo_lectura(filas, columnas):
+        tabla = QTableWidget(filas, len(columnas))
+        tabla.setHorizontalHeaderLabels(columnas)
+        tabla.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        tabla.setSelectionMode(QAbstractItemView.NoSelection)
+        tabla.setFocusPolicy(Qt.NoFocus)
+        tabla.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        tabla.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        tabla.verticalHeader().setSectionResizeMode(QHeaderView.Fixed)
+        return tabla
+
+    def _ajustar_alto(self, tabla):
+        alto_fila = escala.px(34)
+        tabla.verticalHeader().setDefaultSectionSize(alto_fila)
+        # Se reserva lugar para la barra de scroll horizontal (tabla mensual).
+        barra = tabla.horizontalScrollBar().sizeHint().height()
+        alto = tabla.horizontalHeader().height() + alto_fila * tabla.rowCount() + barra + 4
+        tabla.setFixedHeight(alto)
+
+    # ------------------------------------------------------------- tema
+
+    def _aplicar_tema(self):
+        c = tema.c
+        self.titulo.setStyleSheet(
+            f"font-size: {escala.px(20)}px; font-weight: 800; color: {c['texto']};")
+        self.subtitulo.setStyleSheet(f"color: {c['texto_sec']}; font-size: {escala.px(13)}px;")
+        panel = (f"background: {c['superficie']}; border: 1px solid {c['borde']}; "
+                 f"border-radius: 14px;")
+        self.panel_lista.setStyleSheet(f"#PanelEscenarios {{ {panel} }}")
+        self.panel_ajustes.setStyleSheet(f"#PanelAjustes {{ {panel} }}")
+        subtitulo = f"color: {c['texto']}; font-size: {escala.px(15)}px; font-weight: 700;"
+        for lbl in (self.lbl_lista, self.lbl_ajustes, self.lbl_tabla, self.lbl_mensual):
+            lbl.setStyleSheet(subtitulo)
+        self.lista.setStyleSheet(f"""
+            QListWidget {{ background: {c['superficie_alt']}; border: 1px solid {c['borde']};
+                border-radius: 10px; color: {c['texto']}; font-size: {escala.px(14)}px;
+                padding: 4px; outline: none; }}
+            QListWidget::item {{ padding: 8px 8px; border-radius: 8px; }}
+            QListWidget::item:selected {{ background: {c['primario']}; color: {c['sobre_primario']}; }}
+            QListWidget::item:hover:!selected {{ background: {c['hover']}; }}
+        """)
+        self.btn_nuevo.setStyleSheet(estilo_boton_primario())
+        self.btn_agregar.setStyleSheet(estilo_boton_primario())
+        for b in (self.btn_duplicar, self.btn_renombrar):
+            b.setStyleSheet(estilo_boton_secundario())
+        self.btn_eliminar.setStyleSheet(estilo_boton_peligro())
+        self.lbl_vacio.setStyleSheet(f"color: {c['texto_sec']}; font-size: {escala.px(14)}px;")
+        self.lbl_sin_ajustes.setStyleSheet(
+            f"color: {c['texto_sec']}; font-size: {escala.px(13)}px;")
+        for card in self.tarjetas:
+            card.aplicar_tema()
+        for tabla in (self.tabla, self.tabla_mensual):
+            self._ajustar_alto(tabla)
+        self._pintar_ajustes()
+        self._pintar_resultados()
+
+    # ------------------------------------------------------------- datos
+
+    def refrescar(self, empresa):
+        cambio_de_empresa = empresa is not self.empresa
+        self.empresa = empresa
+        elegido = None if cambio_de_empresa else self._escenario_actual()
+        self._repoblar_lista(elegido)
+
+    def _repoblar_lista(self, elegido=None):
+        escenarios = self.controller.obtener_escenarios(self.empresa)
+        self.lista.blockSignals(True)
+        self.lista.clear()
+        fila_elegida = 0
+        for i, esc in enumerate(escenarios):
+            item = QListWidgetItem(esc.nombre)
+            item.setData(Qt.UserRole, esc)
+            self.lista.addItem(item)
+            if esc is elegido:
+                fila_elegida = i
+        if escenarios:
+            self.lista.setCurrentRow(fila_elegida)
+        self.lista.blockSignals(False)
+        self._mostrar_escenario_actual()
+
+    def _escenario_actual(self):
+        item = self.lista.currentItem()
+        return item.data(Qt.UserRole) if item is not None else None
+
+    def _mostrar_escenario_actual(self, *_):
+        hay = self._escenario_actual() is not None
+        self.lbl_vacio.setVisible(not hay)
+        self.contenido.setVisible(hay)
+        for b in (self.btn_duplicar, self.btn_renombrar, self.btn_eliminar):
+            b.setEnabled(hay)
+        self._pintar_ajustes()
+        self._pintar_resultados()
+
+    def _pintar_ajustes(self):
+        while self.caja_ajustes.count():
+            widget = self.caja_ajustes.takeAt(0).widget()
+            if widget is not None:
+                widget.deleteLater()
+        escenario = self._escenario_actual()
+        if escenario is None:
+            return
+        self.lbl_ajustes.setText(f"Ajustes de «{escenario.nombre}»")
+        self.lbl_sin_ajustes.setVisible(not escenario.ajustes)
+        c = tema.c
+        for indice, ajuste in enumerate(escenario.ajustes):
+            fila = QFrame()
+            fila.setObjectName("FilaAjuste")
+            fila.setStyleSheet(
+                f"#FilaAjuste {{ background: {c['superficie_alt']}; border-radius: 9px; }}")
+            fl = QHBoxLayout(fila)
+            fl.setContentsMargins(12, 6, 6, 6)
+            texto = QLabel(f"•  {self.controller.describir_ajuste(self.empresa, ajuste)}")
+            texto.setWordWrap(True)
+            texto.setStyleSheet(
+                f"color: {c['texto']}; font-size: {escala.px(14)}px; background: transparent;")
+            quitar = QPushButton("Quitar")
+            quitar.setToolTip("Quitar este ajuste del escenario")
+            quitar.setCursor(Qt.PointingHandCursor)
+            quitar.setStyleSheet(
+                f"QPushButton {{ border: 1px solid {c['borde']}; border-radius: 8px; "
+                f"color: {c['texto_sec']}; background: {c['superficie']}; padding: 4px 10px; "
+                f"font-size: {escala.px(12)}px; font-weight: 600; }}"
+                f"QPushButton:hover {{ background: {c['peligro_suave']}; color: {c['peligro']}; }}")
+            quitar.clicked.connect(lambda _c=False, i=indice: self._quitar_ajuste(i))
+            fl.addWidget(texto, stretch=1)
+            fl.addWidget(quitar)
+            self.caja_ajustes.addWidget(fila)
+
+    def _pintar_resultados(self):
+        escenario = self._escenario_actual()
+        if escenario is None or self.empresa is None:
+            return
+        comp = self.controller.comparar_escenario(self.empresa, escenario)
+        base, esc = comp["base"], comp["escenario"]
+
+        def tarjeta(card, clave, mas_es_mejor=True, base_v=None, esc_v=None):
+            b = base[clave] if base_v is None else base_v
+            e = esc[clave] if esc_v is None else esc_v
+            dif = e - b
+            positivo = None if abs(dif) < 0.5 else ((dif > 0) == mas_es_mejor)
+            card.set_datos(_monto(e), _monto(b),
+                           f"{_diferencia(dif)}  ({_variacion(b, e)})", positivo)
+
+        tarjeta(self.card_neta, "neta")
+        tarjeta(self.card_ventas, "ventas")
+        tarjeta(self.card_gastos, None, mas_es_mejor=False,
+                base_v=base["costos"] + base["gastos"], esc_v=esc["costos"] + esc["gastos"])
+        dif_margen = esc["margen_neto"] - base["margen_neto"]
+        self.card_margen.set_datos(
+            self._pct(esc["margen_neto"]), self._pct(base["margen_neto"]),
+            f"{dif_margen:+.1f} puntos".replace(".", ",").replace("-", "−"),
+            None if abs(dif_margen) < 0.05 else dif_margen > 0)
+
+        c = tema.c
+        for fila, (_etq, clave, es_resultado, mas_es_mejor) in enumerate(FILAS_COMPARACION):
+            b, e = base[clave], esc[clave]
+            dif = e - b
+            color = None
+            if abs(dif) >= 0.5:
+                color = c["exito"] if (dif > 0) == mas_es_mejor else c["peligro"]
+            self._celda(self.tabla, fila, 0, _monto(b), negrita=es_resultado)
+            self._celda(self.tabla, fila, 1, _monto(e), negrita=es_resultado)
+            self._celda(self.tabla, fila, 2, _diferencia(dif), color=color, negrita=True)
+            self._celda(self.tabla, fila, 3, _variacion(b, e), color=color)
+        fila = len(FILAS_COMPARACION)
+        color = None
+        if abs(dif_margen) >= 0.05:
+            color = c["exito"] if dif_margen > 0 else c["peligro"]
+        self._celda(self.tabla, fila, 0, self._pct(base["margen_neto"]), negrita=True)
+        self._celda(self.tabla, fila, 1, self._pct(esc["margen_neto"]), negrita=True)
+        self._celda(self.tabla, fila, 2,
+                    f"{dif_margen:+.1f} pts".replace(".", ",").replace("-", "−"),
+                    color=color, negrita=True)
+        self._celda(self.tabla, fila, 3, "")
+
+        for mes in range(MESES_DEL_ANIO):
+            b, e = base["neta_mensual"][mes], esc["neta_mensual"][mes]
+            dif = e - b
+            color = None if abs(dif) < 0.5 else (c["exito"] if dif > 0 else c["peligro"])
+            self._celda(self.tabla_mensual, 0, mes, _monto(b))
+            self._celda(self.tabla_mensual, 1, mes, _monto(e), negrita=True)
+            self._celda(self.tabla_mensual, 2, mes, _diferencia(dif), color=color)
+
+    @staticmethod
+    def _pct(valor):
+        return f"{valor:.1f} %".replace(".", ",").replace("-", "−")
+
+    @staticmethod
+    def _celda(tabla, fila, col, texto, color=None, negrita=False):
+        item = QTableWidgetItem(texto)
+        item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        if color is not None:
+            item.setForeground(QBrush(QColor(color)))
+        if negrita:
+            fuente = item.font()
+            fuente.setBold(True)
+            item.setFont(fuente)
+        tabla.setItem(fila, col, item)
+
+    # ------------------------------------------------------------- acciones
+
+    def _pedir_nombre(self, titulo, sugerido=""):
+        nombre, ok = QInputDialog.getText(self, titulo, "Nombre del escenario:", text=sugerido)
+        if not ok or not nombre.strip():
+            return None
+        return nombre.strip()
+
+    def _nuevo(self):
+        if self.empresa is None:
+            return
+        nombre = self._pedir_nombre("Nuevo escenario", "Recorte de gastos")
+        if nombre is None:
+            return
+        nuevo = self.controller.crear_escenario(self.empresa, nombre)
+        self._repoblar_lista(nuevo)
+
+    def _duplicar(self):
+        actual = self._escenario_actual()
+        if actual is None:
+            return
+        nombre = self._pedir_nombre("Duplicar escenario", f"{actual.nombre} (copia)")
+        if nombre is None:
+            return
+        nuevo = self.controller.crear_escenario(self.empresa, nombre, copiar_de=actual)
+        self._repoblar_lista(nuevo)
+
+    def _renombrar(self):
+        actual = self._escenario_actual()
+        if actual is None:
+            return
+        nombre = self._pedir_nombre("Renombrar escenario", actual.nombre)
+        if nombre and self.controller.renombrar_escenario(actual, nombre):
+            self._repoblar_lista(actual)
+
+    def _eliminar(self):
+        actual = self._escenario_actual()
+        if actual is None:
+            return
+        resp = QMessageBox.question(
+            self, "Eliminar escenario",
+            f"¿Eliminar el escenario «{actual.nombre}»?\n\n"
+            "Los datos de la empresa no cambian: sólo se borra esta simulación.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if resp == QMessageBox.Yes:
+            self.controller.eliminar_escenario(self.empresa, actual)
+            self._repoblar_lista()
+
+    def _agregar_ajuste(self):
+        actual = self._escenario_actual()
+        if actual is None:
+            return
+        dialogo = DialogoAjuste(self.controller, self.empresa, self)
+        if dialogo.exec() != QDialog.Accepted:
+            return
+        ajuste = dialogo.ajuste()
+        self.controller.agregar_ajuste(
+            actual, ajuste.que, ajuste.valor, ajuste.desde_mes, ajuste.hasta_mes, ajuste.item)
+        self._mostrar_escenario_actual()
+
+    def _quitar_ajuste(self, indice):
+        actual = self._escenario_actual()
+        if actual is not None and self.controller.quitar_ajuste(actual, indice):
+            self._mostrar_escenario_actual()

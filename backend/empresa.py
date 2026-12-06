@@ -2,6 +2,7 @@ from backend.coleccion import buscar_por_id, quitar_por_id, siguiente_id
 from backend.componenteCosto import ComponenteCosto
 from backend.cuentaContable import CuentaContable
 from backend.escenario_inflacion import EscenarioInflacion, a_fraccion
+from backend.escenario_simulado import EscenarioSimulado
 from backend.item_empresa import ItemIdentificable
 from backend.rubro import Rubro
 from backend.serie_mensual import SerieMensual
@@ -70,6 +71,8 @@ class Empresa(ItemIdentificable):
         self.componentes_costo = [ComponenteCosto(c) for c in data.get("componentes_costo", [])]
         for componente in self.componentes_costo:
             componente._empresa = self
+        # Escenarios de simulacion: solo guardan ajustes sobre la proyeccion base.
+        self.escenarios = [EscenarioSimulado(e) for e in data.get("escenarios", [])]
 
         self.calcular_proyeccion()
 
@@ -95,6 +98,7 @@ class Empresa(ItemIdentificable):
             "rubros": [r.to_dict() for r in self.rubros],
             "cuentas_contables": [c.to_dict() for c in self.cuentas_contables],
             "componentes_costo": [c.to_dict() for c in self.componentes_costo],
+            "escenarios": [e.to_dict() for e in self.escenarios],
         })
         return datos
 
@@ -162,6 +166,15 @@ class Empresa(ItemIdentificable):
         })
         self.rubros.append(nuevo_rubro)
         return nuevo_rubro
+
+    def agregar_escenario(self, nombre, ajustes=None):
+        nuevo = EscenarioSimulado({
+            "nombre": nombre,
+            "id": self.generar_id(self.escenarios),
+            "ajustes": [a.to_dict() for a in (ajustes or [])],
+        })
+        self.escenarios.append(nuevo)
+        return nuevo
 
     # ----------------------------- colecciones -----------------------------
 
@@ -338,6 +351,9 @@ class Empresa(ItemIdentificable):
         """
         datos = self.to_dict()
         datos.pop("historial", None)
+        # Los escenarios son herramientas de trabajo, no datos del año cerrado:
+        # siguen vivos en la empresa y se aplican sobre el año nuevo.
+        datos.pop("escenarios", None)
         datos["anio"] = self.anio_base
         return datos
 

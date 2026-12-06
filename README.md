@@ -31,6 +31,7 @@ con la **misma fórmula de inflación validada al centavo contra la planilla de 
 | **Carga de Datos** | Parámetros de la empresa (markup, ganancia neta esperada en USD/ARS, cotización del dólar), ventas del año pasado, costos por unidad y gastos de estructura. Más una subpestaña para cargar los **datos reales** del año en curso. |
 | **Ventas {año anterior}** | Vista dedicada a las ventas históricas que sirven de base para la proyección. |
 | **Proyección Económica** | Proyecta ventas, costos y gastos mes a mes. Panel de control de inflación (del rubro + mensual) y subpestaña **Resumen** con el estado de resultados proyectado. |
+| **Escenarios** | Simulaciones guardadas del tipo «¿qué pasa si...?»: cada escenario guarda sólo ajustes sobre la proyección (ej. «gastos de estructura −10 % desde abril», «ventas +5 %», «inflación +2 puntos») y muestra la renta neta, el margen y el estado de resultados contra la base. |
 | **Presupuesto Real** | Superpone los datos **reales** (en rojo) sobre los **proyectados** (en gris) a medida que se cargan. |
 | **Desvíos** | Gráficos de líneas real vs. proyectado para ventas, costos y gastos, con el desvío acumulado en $ y %. |
 | **Inflación del Rubro** | Calcula la inflación ponderada del rubro a partir de sus elementos (precio enero/diciembre + incidencia). |
@@ -175,3 +176,24 @@ La UI nunca llama directo al gestor: reacciona a las **señales** del controlado
 ## Autor
 
 Luca Mandaradoni — [github.com/LucaMandaradoni](https://github.com/LucaMandaradoni)
+
+---
+
+## Dónde se guardan los datos
+
+Los datos (`empresas.json`, `preferencias.json`) se guardan en la carpeta del usuario,
+no junto al programa (Windows no deja escribir en «Archivos de programa»):
+
+- Windows: `%APPDATA%\ConsultoraPro`
+- macOS: `~/Library/Application Support/ConsultoraPro`
+- Linux: `~/.local/share/ConsultoraPro`
+
+La primera vez que se abre esta versión, si esa carpeta está vacía se copian los
+archivos de la carpeta `config/` vieja (que queda intacta como respaldo). Para usar
+otra carpeta, definí la variable de entorno `CONSULTORA_DATOS`.
+
+## Pruebas
+
+```
+python -m unittest discover -s tests -t .
+```
