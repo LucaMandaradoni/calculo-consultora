@@ -28,14 +28,14 @@ con la **misma fórmula de inflación validada al centavo contra la planilla de 
 
 | Módulo | Qué hace |
 |---|---|
-| **Carga de Datos** | Parámetros de la empresa (markup, ganancia neta esperada en USD/ARS, cotización del dólar), ventas del año pasado, costos por unidad y gastos de estructura. Más una subpestaña para cargar los **datos reales** del año en curso. |
-| **Ventas {año anterior}** | Vista dedicada a las ventas históricas que sirven de base para la proyección. |
+| **Datos {año anterior}** | Subpestañas: Parámetros de la empresa (markup, ganancia neta esperada en USD/ARS, cotización del dólar), ventas, costos y gastos de estructura del año pasado, y el Resumen de ese año. |
 | **Proyección Económica** | Proyecta ventas, costos y gastos mes a mes. Panel de control de inflación (del rubro + mensual) y subpestaña **Resumen** con el estado de resultados proyectado. |
 | **Escenarios** | Simulaciones guardadas del tipo «¿qué pasa si...?»: cada escenario guarda sólo ajustes sobre la proyección (ej. «gastos de estructura −10 % desde abril», «ventas +5 %», «inflación +2 puntos») y muestra la renta neta, el margen y el estado de resultados contra la base. |
 | **Presupuesto Real** | Superpone los datos **reales** (en rojo) sobre los **proyectados** (en gris) a medida que se cargan. |
 | **Desvíos** | Gráficos de líneas real vs. proyectado para ventas, costos y gastos, con el desvío acumulado en $ y %. |
 | **Inflación del Rubro** | Calcula la inflación ponderada del rubro a partir de sus elementos (precio enero/diciembre + incidencia). |
 | **Historial** | Archivo de solo lectura de los años ya cerrados. |
+| **Teclado** | Ctrl+1…7 páginas, Ctrl+Tab subpestañas, Ctrl+Shift+← / → semestre de las tablas, Ctrl + / − zoom, Ctrl+B barra lateral, F1 guía. En las tablas, Enter baja a la fila siguiente. |
 | **Cierre de año** | Al cambiar de año, los datos reales pasan a ser el «año pasado», se vacían los reales y se guarda una foto inmutable en el Historial. |
 
 ### Presupuesto real: lo proyectado vs. lo que pasó

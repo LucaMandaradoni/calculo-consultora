@@ -3,13 +3,12 @@ from PySide6.QtWidgets import (
     QComboBox, QLabel, QStackedWidget, QMainWindow, QButtonGroup,
     QFrame, QPushButton, QInputDialog, QMessageBox,
     QGraphicsDropShadowEffect, QSizePolicy, QScrollArea,
-    QAbstractSpinBox, QApplication, QLineEdit,
+    QAbstractSpinBox, QApplication, QLineEdit, QMenu, QToolButton,
 )
 from PySide6.QtCore import QEvent, Qt, QSize
 from PySide6.QtGui import QColor
 
-from ui.tabs.carga_datos import TabCargaDatos
-from ui.tabs.ventas_pasadas import TabVentasPasadas
+from ui.tabs.datos_anio_pasado import TabDatosAnioPasado
 from ui.tabs.proyeccion_economica import TabProyeccion
 from ui.tabs.presupuesto_real import TabPresupuestoEconomicoReal
 from ui.tabs.graficos import TabGraficos
@@ -26,15 +25,18 @@ from ui.helpers.estilos import (
 from ui.widgets.switch import Switch
 from ui.widgets.sparkline import Sparkline
 from ui.widgets.barra_zoom import BarraZoom
+from ui.widgets.pila_paginas import PilaPaginas
 from ui.helpers.formato import formatear_monto
 from ui.helpers.escala import escala
+from ui.helpers.periodo import periodo
 
 
 # Navegación: (emoji, título, atributo de la página).
-# El título de "tab_ventas_pasadas" es dinámico (se ajusta al año pasado).
+# El título de "tab_datos" es dinámico (se ajusta al año pasado). Antes había dos
+# páginas con las mismas tablas del año pasado («Carga de Datos» y «Ventas
+# {año}»); ahora es una sola.
 NAV = [
-    ("📥", "Carga de Datos",       "tab_carga"),
-    ("📊", f"Ventas {anio_pasado()}", "tab_ventas_pasadas"),
+    ("📥", f"Datos {anio_pasado()}", "tab_datos"),
     ("📈", "Proyección Económica", "tab_proyecciones"),
     ("🧪", "Escenarios",           "tab_escenarios"),
     ("🧾", "Presupuesto Real",     "tab_presupuesto_real"),
@@ -44,7 +46,17 @@ NAV = [
 ]
 
 # Leyenda de atajos que se muestra debajo de la navegación.
-LEYENDA_ATAJOS = "W / S  navegar   ·   A / D  subpestañas\nE / R  zoom"
+LEYENDA_ATAJOS = ("Ctrl 1–7  páginas   ·   Ctrl Tab  subpestañas\n"
+                  "Ctrl + / −  zoom   ·   F1  guía")
+
+#: Debajo de este ancho de ventana la barra lateral arranca colapsada (sólo
+#: íconos): en una notebook de 1366 px le devuelve ~190 px a las tablas.
+ANCHO_PARA_BARRA_COMPLETA = 1440
+ANCHO_BARRA = 258
+ANCHO_BARRA_COLAPSADA = 72
+
+#: Páginas sin la tira de indicadores (traen sus propios números o no aplican).
+PAGINAS_SIN_KPI = ("tab_inflacion", "tab_escenarios", "tab_historial")
 
 
 class NavButton(QPushButton):
@@ -76,6 +88,24 @@ class NavButton(QPushButton):
 
     def set_texto(self, titulo):
         self.lbl_texto.setText(titulo)
+        self._titulo = titulo
+        self._actualizar_tooltip()
+
+    def set_atajo(self, texto):
+        self._atajo = texto
+        self._actualizar_tooltip()
+
+    def _actualizar_tooltip(self):
+        titulo = getattr(self, "_titulo", self.lbl_texto.text())
+        atajo = getattr(self, "_atajo", "")
+        self.setToolTip(f"{titulo}  ({atajo})" if atajo else titulo)
+
+    def set_compacto(self, compacto):
+        """Barra colapsada: sólo el ícono, centrado (el título queda en el tooltip)."""
+        self.lbl_texto.setVisible(not compacto)
+        self.layout().setContentsMargins(0 if compacto else 14, 0, 0 if compacto else 10, 0)
+        self.lbl_icono.setAlignment(Qt.AlignCenter)
+        self.lbl_icono.setFixedWidth(40 if compacto else 22)
 
     def set_aviso(self, visible):
         self.lbl_aviso.setText("⚠️" if visible else "")
@@ -197,13 +227,67 @@ class KpiCard(QFrame):
         if delta_pct is not None:
             flecha = "▲" if delta_pct >= 0 else "▼"
             color = c["exito"] if delta_pct >= 0 else c["peligro"]
-            self.lbl_delta.setText(f"{flecha} {delta_pct:+.1f}% vs año anterior")
+            self.lbl_delta.setText(f"{flecha} {delta_pct:+.1f}% vs año anterior".replace(".", ","))
             self._delta_qss = f"color: {color}; font-size: 12px; font-weight: 600;"
         else:
             self.lbl_delta.setText(leyenda or "")
             self._delta_qss = f"color: {c['texto_sec']}; font-size: 12px;"
         self._pintar_delta()
         self.spark.set_valores(spark_vals)
+
+
+class TiraKpi(QFrame):
+    """
+    Los tres indicadores en UNA línea (≈30 px), para las páginas de trabajo.
+    Las tarjetas grandes (KpiCard) quedan en Proyección › Resumen.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("TiraKpi")
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(14, 5, 14, 5)
+        lay.setSpacing(22)
+        self.lbl_anual = QLabel()
+        self.lbl_mensual = QLabel()
+        self.lbl_historico = QLabel()
+        for lbl in (self.lbl_anual, self.lbl_mensual, self.lbl_historico):
+            lbl.setTextFormat(Qt.RichText)
+            lbl.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+            lay.addWidget(lbl, stretch=1)
+        self._datos = None
+        self.aplicar_tema()
+
+    def set_datos(self, anual, delta_anual, mensual, historico, anio_historico):
+        self._datos = (anual, delta_anual, mensual, historico, anio_historico)
+        self._pintar()
+
+    def aplicar_tema(self):
+        c = tema.c
+        self.setStyleSheet(f"""
+            #TiraKpi {{ background: {c['superficie']}; border: 1px solid {c['borde']};
+                border-radius: 10px; }}
+            QLabel {{ color: {c['texto_sec']}; font-size: 13px; background: transparent; }}
+        """)
+        self._pintar()
+
+    def _pintar(self):
+        if self._datos is None:
+            return
+        c = tema.c
+        anual, delta, mensual, historico, anio = self._datos
+
+        def valor(texto, color):
+            return f"<b style='color:{color}; font-size:14px'>{texto}</b>"
+
+        extra = ""
+        if delta is not None:
+            col = c["exito"] if delta >= 0 else c["peligro"]
+            flecha = "▲" if delta >= 0 else "▼"
+            extra = f" <span style='color:{col}'>{flecha} {delta:+.1f} %</span>".replace(".", ",")
+        self.lbl_anual.setText(f"🎯 Objetivo anual {valor(anual, c['primario'])}{extra}")
+        self.lbl_mensual.setText(f"📆 Mensual {valor(mensual, c['exito'])}")
+        self.lbl_historico.setText(f"💰 Facturado {anio} {valor(historico, c['texto'])}")
 
 
 class MainWindow(QMainWindow):
@@ -216,6 +300,8 @@ class MainWindow(QMainWindow):
         # Páginas que todavía no reflejan el zoom vigente (se re-estilan al abrirlas).
         self._paginas_zoom_desactualizadas = set(range(len(NAV)))
         self.setWindowTitle("Consultora")
+        self._barra_colapsada = False
+        self._barra_elegida_a_mano = False
         # Tamaño mínimo modesto: la ventana puede achicarse para caber en pantallas
         # chicas o con escalado de Windows alto. El contenido ancho scrollea solo.
         self.setMinimumSize(900, 600)
@@ -225,9 +311,9 @@ class MainWindow(QMainWindow):
         tema.cambiado.connect(self._aplicar_tema)
         self._aplicar_tema()
         self.refrescar_ui()
-        # Atajos de teclado (W/S navegan, A/D mueven subpestañas). El filtro va a
-        # nivel de aplicación para que funcionen aunque el foco esté en una tabla,
-        # pero se desactivan mientras se escribe para no pisar la escritura.
+        # Atajos de teclado. El filtro va a nivel de aplicación para que funcionen
+        # aunque el foco esté en una tabla. Los de una letra (W/S/A/D/E/R) se
+        # desactivan mientras se escribe; los de Ctrl y F1 funcionan siempre.
         QApplication.instance().installEventFilter(self)
 
     #: Atajos de navegación: la columna izquierda se recorre con W (arriba) y
@@ -236,6 +322,20 @@ class MainWindow(QMainWindow):
     _PASOS_SUBTAB = {Qt.Key_A: -1, Qt.Key_D: 1}
     #: Zoom del contenido: E acerca, R aleja.
     _TECLAS_ZOOM = {Qt.Key_E: "aumentar", Qt.Key_R: "disminuir"}
+
+    #: Atajos con Ctrl (los estándar de Windows). Ctrl+1..7 van aparte.
+    _ATAJOS_CTRL = {
+        Qt.Key_Tab: "subtab_siguiente",
+        Qt.Key_Backtab: "subtab_anterior",
+        Qt.Key_PageDown: "subtab_siguiente",
+        Qt.Key_PageUp: "subtab_anterior",
+        Qt.Key_Plus: "zoom_mas",
+        Qt.Key_Equal: "zoom_mas",
+        Qt.Key_Minus: "zoom_menos",
+        Qt.Key_0: "zoom_reset",
+        Qt.Key_B: "barra",
+        Qt.Key_N: "nuevo",
+    }
 
     def eventFilter(self, obj, event):
         """
@@ -247,13 +347,25 @@ class MainWindow(QMainWindow):
         if event.type() != QEvent.KeyPress:
             return False
         key = event.key()
+        mods = event.modifiers() & ~Qt.KeypadModifier
+
+        if mods & Qt.ControlModifier and not mods & Qt.AltModifier:
+            return self._atajo_ctrl(key, bool(mods & Qt.ShiftModifier))
+        if key == Qt.Key_F1 and not mods:
+            if QApplication.activeModalWidget() is None:
+                self._mostrar_guia()
+                return True
+            return False
+
         es_atajo = (key in self._PASOS_NAV or key in self._PASOS_SUBTAB
                     or key in self._TECLAS_ZOOM)
-        if not es_atajo or event.modifiers():
+        if not es_atajo or mods:
             return False
 
         # Con un desplegable abierto, las teclas son suyas (elegir una opción).
         if QApplication.activePopupWidget() is not None:
+            return False
+        if QApplication.activeModalWidget() is not None:
             return False
         # Mientras se escribe en un input, los atajos no deben interferir.
         # No se excluye el QComboBox cerrado a propósito: la tabla de costos tiene
@@ -268,6 +380,49 @@ class MainWindow(QMainWindow):
             self._mover_subtab(self._PASOS_SUBTAB[key])
         else:
             getattr(escala, self._TECLAS_ZOOM[key])()
+        return True
+
+    def _atajo_ctrl(self, key, shift):
+        """Ctrl+1..7, Ctrl+Tab, Ctrl+RePág/AvPág, Ctrl +/−/0, Ctrl+B, Ctrl+N."""
+        if QApplication.activePopupWidget() is not None:
+            return False
+        if QApplication.activeModalWidget() is not None:
+            return False
+        if shift and key in (Qt.Key_Left, Qt.Key_Right):
+            # Semestre de las tablas: Ene–Jun / Jul–Dic / Año.
+            if isinstance(QApplication.focusWidget(), (QLineEdit, QAbstractSpinBox)):
+                return False     # en un campo de texto, Ctrl+Shift+flecha selecciona palabras
+            periodo.mover(1 if key == Qt.Key_Right else -1)
+            return True
+        if Qt.Key_1 <= key <= Qt.Key_9 and not shift:
+            indice = key - Qt.Key_1
+            if indice < self.stack.count():
+                self._ir_a_pagina(indice)
+                return True
+            return False
+        accion = self._ATAJOS_CTRL.get(key)
+        if accion is None:
+            return False
+        if accion == "subtab_siguiente":
+            self._mover_subtab(1, circular=True)
+        elif accion == "subtab_anterior":
+            self._mover_subtab(-1, circular=True)
+        elif accion == "zoom_mas":
+            escala.aumentar()
+        elif accion == "zoom_menos":
+            escala.disminuir()
+        elif accion == "zoom_reset":
+            escala.restablecer()
+        elif accion == "barra":
+            self._toggle_barra()
+        elif accion == "nuevo":
+            # Sólo en Escenarios: Ctrl+N agrega un ajuste, Ctrl+Shift+N un escenario.
+            if self.stack.currentWidget() is not self.tab_escenarios:
+                return False
+            if shift:
+                self.tab_escenarios.atajo_nuevo_escenario()
+            else:
+                self.tab_escenarios.atajo_nuevo_ajuste()
         return True
 
     def _subtabs_actuales(self):
@@ -285,11 +440,13 @@ class MainWindow(QMainWindow):
         if 0 <= destino < self.stack.count():
             self._ir_a_pagina(destino)
 
-    def _mover_subtab(self, delta):
+    def _mover_subtab(self, delta, circular=False):
         sub = self._subtabs_actuales()
-        if sub is None:
+        if sub is None or sub.count() == 0:
             return
         nuevo = sub.currentIndex() + delta
+        if circular:
+            nuevo %= sub.count()
         if 0 <= nuevo < sub.count():
             sub.setCurrentIndex(nuevo)
 
@@ -310,7 +467,7 @@ class MainWindow(QMainWindow):
     def _crear_sidebar(self):
         self.sidebar = QFrame()
         self.sidebar.setObjectName("Sidebar")
-        self.sidebar.setFixedWidth(258)
+        self.sidebar.setFixedWidth(ANCHO_BARRA)
 
         lay = QVBoxLayout(self.sidebar)
         lay.setContentsMargins(16, 22, 16, 16)
@@ -332,6 +489,15 @@ class MainWindow(QMainWindow):
         marca_col.addWidget(self.lbl_biz)
         marca_row.addLayout(marca_col)
         marca_row.addStretch()
+        # Colapsar / expandir la barra (también Ctrl+B).
+        self.btn_colapsar = QPushButton("«")
+        self.btn_colapsar.setFixedSize(28, 28)
+        self.btn_colapsar.setCursor(Qt.PointingHandCursor)
+        self.btn_colapsar.setFocusPolicy(Qt.NoFocus)
+        self.btn_colapsar.setToolTip("Achicar la barra lateral (Ctrl+B)")
+        self.btn_colapsar.clicked.connect(self._toggle_barra)
+        marca_row.addWidget(self.btn_colapsar)
+        self.fila_marca = marca_row
         lay.addLayout(marca_row)
         lay.addSpacing(14)
 
@@ -359,6 +525,7 @@ class MainWindow(QMainWindow):
         self.nav_buttons = []
         for i, (icon_name, titulo, _attr) in enumerate(NAV):
             btn = NavButton(icon_name, titulo)
+            btn.set_atajo(f"Ctrl+{i + 1}")
             btn.clicked.connect(lambda _checked, idx=i: self._ir_a_pagina(idx))
             self.nav_group.addButton(btn, i)
             self.nav_buttons.append(btn)
@@ -374,10 +541,14 @@ class MainWindow(QMainWindow):
 
         lay.addStretch()
 
-        # Tarjeta promo
-        self.promo = self._crear_promo()
-        lay.addWidget(self.promo)
-        lay.addSpacing(10)
+        # La tarjeta «Potenciá tus resultados» ocupaba ~70 px; la guía rápida
+        # queda en este botón chico y en F1.
+        self.btn_guia = QPushButton("❔  Guía rápida (F1)")
+        self.btn_guia.setCursor(Qt.PointingHandCursor)
+        self.btn_guia.setFocusPolicy(Qt.NoFocus)
+        self.btn_guia.clicked.connect(self._mostrar_guia)
+        lay.addWidget(self.btn_guia)
+        lay.addSpacing(8)
 
         # Toggle de tema
         fila_tema = QHBoxLayout()
@@ -400,55 +571,20 @@ class MainWindow(QMainWindow):
 
         return self.sidebar
 
-    def _crear_promo(self):
-        promo = QFrame()
-        promo.setObjectName("Promo")
-        pl = QVBoxLayout(promo)
-        pl.setContentsMargins(15, 13, 15, 13)
-        pl.setSpacing(7)
-
-        top = QHBoxLayout()
-        top.setSpacing(8)
-        self.promo_icono = QLabel("🚀")
-        self.promo_icono.setStyleSheet("font-size: 16px; background: transparent;")
-        self.promo_titulo = QLabel("Potenciá tus\nresultados")
-        self.promo_titulo.setStyleSheet("color: #ffffff; font-size: 14px; font-weight: 700; background: transparent;")
-        top.addWidget(self.promo_icono, alignment=Qt.AlignTop)
-        top.addWidget(self.promo_titulo, stretch=1)
-        pl.addLayout(top)
-
-        self.promo_desc = QLabel("Proyectá con confianza y tomá mejores decisiones.")
-        self.promo_desc.setWordWrap(True)
-        self.promo_desc.setStyleSheet("color: rgba(255,255,255,0.85); font-size: 11px; background: transparent;")
-        pl.addWidget(self.promo_desc)
-
-        self.promo_btn = QPushButton("Ver guía rápida")
-        self.promo_btn.setCursor(Qt.PointingHandCursor)
-        self.promo_btn.setStyleSheet("""
-            QPushButton {
-                background: rgba(255,255,255,0.18);
-                color: #ffffff;
-                border: none;
-                border-radius: 9px;
-                padding: 8px 12px;
-                font-weight: 600;
-                font-size: 12px;
-            }
-            QPushButton:hover { background: rgba(255,255,255,0.28); }
-        """)
-        self.promo_btn.clicked.connect(self._mostrar_guia)
-        pl.addWidget(self.promo_btn)
-        return promo
-
     # ---- contenido ----
 
     def _crear_contenido(self):
         contenido = QWidget()
         lay = QVBoxLayout(contenido)
-        lay.setContentsMargins(28, 22, 28, 18)
-        lay.setSpacing(18)
+        lay.setContentsMargins(18, 10, 18, 10)
+        lay.setSpacing(8)
 
         lay.addLayout(self._crear_topbar())
+
+        # Indicadores: una tira de una línea en las páginas de trabajo, y las
+        # tarjetas grandes sólo en Proyección › Resumen (ver _actualizar_kpis_visibles).
+        self.tira_kpi = TiraKpi()
+        lay.addWidget(self.tira_kpi)
 
         self.kpi_container = QWidget()
         kpi_lay = QHBoxLayout(self.kpi_container)
@@ -457,7 +593,7 @@ class MainWindow(QMainWindow):
         self._crear_kpis(kpi_lay)
         lay.addWidget(self.kpi_container)
 
-        self.stack = QStackedWidget()
+        self.stack = PilaPaginas()
         # El ancho mínimo de una página ancha (Proyección) NO debe forzar a crecer a
         # toda la ventana: las tablas anchas ya scrollean solas. Ignorar el ancho de
         # la pila evita que abrir una pestaña estire y corte la ventana.
@@ -465,8 +601,7 @@ class MainWindow(QMainWindow):
         _pol.setHorizontalPolicy(QSizePolicy.Ignored)
         self.stack.setSizePolicy(_pol)
 
-        self.tab_carga = TabCargaDatos(self.controller)
-        self.tab_ventas_pasadas = TabVentasPasadas(self.controller)
+        self.tab_datos = TabDatosAnioPasado(self.controller)
         self.tab_proyecciones = TabProyeccion(self.controller)
         self.tab_escenarios = TabEscenarios(self.controller)
         self.tab_presupuesto_real = TabPresupuestoEconomicoReal(self.controller)
@@ -476,10 +611,13 @@ class MainWindow(QMainWindow):
 
         for _icon, _titulo, attr in NAV:
             self.stack.addWidget(getattr(self, attr))
+        self.tab_proyecciones.tabs.currentChanged.connect(self._actualizar_kpis_visibles)
 
-        # La pila va dentro de un scroll VERTICAL: si la ventana es baja (pantallas
-        # chicas o escalado de Windows alto), el contenido scrollea en vez de cortarse.
-        # El scroll horizontal queda apagado porque las tablas anchas scrollean solas.
+        # La pila va dentro de un scroll VERTICAL sólo como red de seguridad para
+        # ventanas muy bajas: a 1366x768 ninguna página lo necesita, porque las
+        # tablas toman el alto que queda y scrollean por dentro. Para que eso
+        # funcione, la pila mide SÓLO la página visible (ver PilaPaginas): un
+        # QStackedWidget toma el alto de la página más alta y hacía scrollear a todas.
         self.scroll_paginas = QScrollArea()
         self.scroll_paginas.setWidgetResizable(True)
         self.scroll_paginas.setFrameShape(QScrollArea.NoFrame)
@@ -495,44 +633,57 @@ class MainWindow(QMainWindow):
         )
         lay.addWidget(self.scroll_paginas, stretch=1)
 
-        # Barra de zoom fija al pie del contenido (no de la barra lateral).
-        self.barra_zoom = BarraZoom()
-        lay.addWidget(self.barra_zoom)
 
         self.nav_buttons[0].setChecked(True)
         return contenido
 
     def _crear_topbar(self):
+        """
+        Barra superior de una línea: nombre de la página, zoom y el menú de la
+        empresa. Reemplaza al «¡Bienvenido de vuelta!» con tres botones grandes
+        (70 px de alto). «Eliminar empresa» ya no está siempre a la vista.
+        """
         barra = QHBoxLayout()
         barra.setSpacing(10)
 
-        titulos = QVBoxLayout()
-        titulos.setSpacing(2)
-        self.lbl_bienvenida = QLabel("¡Bienvenido de vuelta!")
-        self.lbl_subtitulo = QLabel("Acá tenés el resumen de tu empresa y proyecciones.")
-        # Los títulos pueden achicarse para no forzar el ancho de la ventana.
-        for _l in (self.lbl_bienvenida, self.lbl_subtitulo):
-            _l.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        titulos.addWidget(self.lbl_bienvenida)
-        titulos.addWidget(self.lbl_subtitulo)
-        barra.addLayout(titulos, stretch=1)
-        barra.addStretch()
+        self.lbl_pagina = QLabel()
+        self.lbl_pagina.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        barra.addWidget(self.lbl_pagina, stretch=1)
 
-        self.boton_cerrar_anio = QPushButton("🔄  Cerrar año")
-        self.boton_cerrar_anio.setCursor(Qt.PointingHandCursor)
-        self.boton_cerrar_anio.setToolTip(
-            "Cierra el ejercicio: los datos reales pasan a ser el año pasado y "
-            "se archiva una copia en el Historial."
-        )
-        self.boton_crear_empresa = QPushButton("➕  Nueva empresa")
-        self.boton_eliminar_empresa = QPushButton("🗑  Eliminar empresa")
-        for b in (self.boton_crear_empresa, self.boton_eliminar_empresa):
-            b.setCursor(Qt.PointingHandCursor)
+        self.barra_zoom = BarraZoom()
+        barra.addWidget(self.barra_zoom)
 
-        barra.addWidget(self.boton_cerrar_anio)
-        barra.addWidget(self.boton_crear_empresa)
-        barra.addWidget(self.boton_eliminar_empresa)
+        self.boton_empresa = QToolButton()
+        self.boton_empresa.setPopupMode(QToolButton.InstantPopup)
+        self.boton_empresa.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        self.boton_empresa.setCursor(Qt.PointingHandCursor)
+        self.boton_empresa.setToolTip("Cambiar, crear, renombrar o cerrar el año de la empresa")
+        self.menu_empresa = QMenu(self.boton_empresa)
+        self.boton_empresa.setMenu(self.menu_empresa)
+        self.menu_empresa.aboutToShow.connect(self._armar_menu_empresa)
+        barra.addWidget(self.boton_empresa)
         return barra
+
+    def _armar_menu_empresa(self):
+        """El menú se arma al abrirlo: así siempre lista las empresas actuales."""
+        menu = self.menu_empresa
+        menu.clear()
+        actual = self.selector_empresa.currentIndex()
+        sub = menu.addMenu("🏢  Cambiar de empresa")
+        for i in range(self.selector_empresa.count()):
+            accion = sub.addAction(self.selector_empresa.itemText(i))
+            accion.setCheckable(True)
+            accion.setChecked(i == actual)
+            accion.triggered.connect(
+                lambda _c=False, idx=i: self.selector_empresa.setCurrentIndex(idx))
+        menu.addAction("➕  Nueva empresa…", self.crear_empresa_ui)
+        menu.addAction("✏️  Renombrar…", self.renombrar_empresa_ui)
+        menu.addSeparator()
+        empresa = self.selector_empresa.currentData()
+        anio = f" {empresa.anio_base}" if empresa is not None else ""
+        menu.addAction(f"🔄  Cerrar año{anio}…", self.cerrar_anio_ui)
+        menu.addSeparator()
+        menu.addAction("🗑  Eliminar empresa…", self.eliminar_empresa_ui)
 
     def _crear_kpis(self, fila):
         self.card_anual = KpiCard("Objetivo de Venta Anual", "🎯", "primario", "primario")
@@ -570,13 +721,15 @@ class MainWindow(QMainWindow):
         for btn in self.nav_buttons:
             btn.aplicar_estado(forzar=True)   # cambió el tema: repintar sí o sí
 
-        # Promo
-        self.promo.setStyleSheet(f"""
-            #Promo {{
-                border-radius: 14px;
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-                    stop:0 {c['side_promo_1']}, stop:1 {c['side_promo_2']});
-            }}
+        self.btn_guia.setStyleSheet(f"""
+            QPushButton {{ background: transparent; color: {c['side_texto']}; border: 1px solid {c['side_borde']};
+                border-radius: 10px; padding: 7px 10px; font-size: 12px; font-weight: 600; }}
+            QPushButton:hover {{ background: {c['side_hover']}; }}
+        """)
+        self.btn_colapsar.setStyleSheet(f"""
+            QPushButton {{ background: transparent; color: {c['side_texto']}; border: 1px solid {c['side_borde']};
+                border-radius: 8px; font-size: 14px; font-weight: 800; padding: 0; }}
+            QPushButton:hover {{ background: {c['side_hover']}; }}
         """)
         self.lbl_tema.setStyleSheet(f"color: {c['side_label']}; font-size: 13px; font-weight: 600; background: transparent;")
         self.lbl_tema_icono.setText("🌙" if tema.es_oscuro() else "☀️")
@@ -588,11 +741,15 @@ class MainWindow(QMainWindow):
             f"letter-spacing: 0.3px; background: transparent;")
 
         # Topbar
-        self.lbl_bienvenida.setStyleSheet(f"color: {c['texto']}; font-size: 22px; font-weight: 800;")
-        self.lbl_subtitulo.setStyleSheet(f"color: {c['texto_sec']}; font-size: 13px;")
-        self.boton_cerrar_anio.setStyleSheet(estilo_boton_secundario())
-        self.boton_crear_empresa.setStyleSheet(estilo_boton_primario())
-        self.boton_eliminar_empresa.setStyleSheet(estilo_boton_peligro())
+        self.lbl_pagina.setStyleSheet(f"color: {c['texto']}; font-size: 19px; font-weight: 800;")
+        self.boton_empresa.setStyleSheet(f"""
+            QToolButton {{ background: {c['superficie']}; color: {c['texto']};
+                border: 1px solid {c['borde']}; border-radius: 10px;
+                padding: 5px 12px; font-size: 13px; font-weight: 700; }}
+            QToolButton:hover {{ border-color: {c['primario']}; }}
+            QToolButton::menu-indicator {{ image: none; width: 0; }}
+        """)
+        self.tira_kpi.aplicar_tema()
 
         for card in (self.card_anual, self.card_mensual, self.card_historico):
             card.aplicar_tema()
@@ -639,11 +796,21 @@ class MainWindow(QMainWindow):
     def _mostrar_guia(self):
         QMessageBox.information(
             self, "Guía rápida",
-            "1) Elegí o creá una empresa arriba a la izquierda.\n"
-            "2) Cargá los datos del año pasado (ventas, costos, gastos) en «Carga de Datos».\n"
-            "3) Definí los parámetros (ganancia deseada, markup, dólar).\n"
-            "4) Mirá la proyección y compará contra los datos reales en «Presupuesto Real».\n"
-            "5) En «Escenarios» probá cambios (ej. gastos −10 % desde abril) sin tocar los datos.\n\n"
+            "1) Elegí o creá una empresa en el menú de arriba a la derecha.\n"
+            f"2) En «Datos {anio_pasado()}» cargá los parámetros (ganancia deseada, markup, "
+            "dólar) y las ventas, costos y gastos del año pasado.\n"
+            "3) Mirá la proyección y compará contra los datos reales en «Presupuesto Real».\n"
+            "4) En «Escenarios» probá cambios (ej. gastos −10 % desde abril) sin tocar los datos.\n\n"
+            "Teclado:\n"
+            "  Ctrl+1 … Ctrl+7   ir a cada página\n"
+            "  Ctrl+Tab / Ctrl+Shift+Tab   siguiente / anterior subpestaña\n"
+            "  Ctrl+Shift+← / →   ver Ene–Jun, Jul–Dic o el año completo en las tablas\n"
+            "  Flechas, Enter (baja una fila) y Tab (columna siguiente) en las tablas\n"
+            "  F2 o escribir directo para editar; Esc cancela\n"
+            "  Ctrl+N   nuevo ajuste en Escenarios (Ctrl+Shift+N: nuevo escenario)\n"
+            "  Ctrl + / Ctrl − / Ctrl 0   zoom\n"
+            "  Ctrl+B   achicar o mostrar la barra lateral\n"
+            "  También siguen andando W/S (páginas), A/D (subpestañas) y E/R (zoom).\n\n"
             "Tip: podés cambiar entre modo claro y oscuro con el interruptor de abajo."
         )
 
@@ -651,10 +818,7 @@ class MainWindow(QMainWindow):
 
     def conectar_signals(self):
         self.selector_empresa.currentIndexChanged.connect(self.refrescar_ui)
-        self.boton_crear_empresa.clicked.connect(self.crear_empresa_ui)
-        self.boton_eliminar_empresa.clicked.connect(self.eliminar_empresa_ui)
         self.boton_renombrar_empresa.clicked.connect(self.renombrar_empresa_ui)
-        self.boton_cerrar_anio.clicked.connect(self.cerrar_anio_ui)
 
         self.controller.empresa_lista_cambiada.connect(self.refrescar_ui)
         self.controller.estructura_empresa_cambiada.connect(self.refrescar_ui)
@@ -671,13 +835,57 @@ class MainWindow(QMainWindow):
         for btn in self.nav_buttons:
             btn.aplicar_estado()
 
-        # Las KPI cards no se muestran en la tab de Inflación (poco espacio, dato no relevante)
-        # (ni en Escenarios, que trae sus propias tarjetas de resultados).
-        self.kpi_container.setVisible(NAV[idx][2] not in ("tab_inflacion", "tab_escenarios"))
+        self.lbl_pagina.setText(self.nav_buttons[idx].lbl_texto.text())
+        self._actualizar_kpis_visibles()
 
         self._refrescar_pagina(idx)
         self._reestilar_zoom_si_hace_falta(idx)
         self._actualizar_badges_datos_reales()
+
+    def _actualizar_kpis_visibles(self, *_):
+        """
+        Tarjetas grandes sólo en Proyección › Resumen; en el resto de las páginas
+        de trabajo, la tira de una línea; en Inflación, Escenarios e Historial,
+        nada (no aplican o traen sus propios números).
+        """
+        attr = NAV[self.stack.currentIndex()][2]
+        en_resumen = (attr == "tab_proyecciones"
+                      and self.tab_proyecciones.tabs.currentWidget()
+                      is self.tab_proyecciones.seccion_resumen)
+        self.kpi_container.setVisible(en_resumen)
+        self.tira_kpi.setVisible(not en_resumen and attr not in PAGINAS_SIN_KPI)
+
+    # ------------------------------------------------------- barra lateral
+
+    def _toggle_barra(self):
+        self._barra_elegida_a_mano = True
+        self._colapsar_barra(not self._barra_colapsada)
+
+    def _colapsar_barra(self, colapsada):
+        self._barra_colapsada = colapsada
+        self.sidebar.setFixedWidth(ANCHO_BARRA_COLAPSADA if colapsada else ANCHO_BARRA)
+        for widget in (self.lbl_marca, self.lbl_biz, self.lbl_empresa_activa,
+                       self.selector_empresa, self.boton_renombrar_empresa,
+                       self.lbl_leyenda_atajos, self.lbl_tema, self.lbl_tema_icono,
+                       self.lbl_version, self.lbl_logo):
+            widget.setVisible(not colapsada)
+        self.btn_guia.setText("❔" if colapsada else "❔  Guía rápida (F1)")
+        self.btn_colapsar.setText("»" if colapsada else "«")
+        self.btn_colapsar.setToolTip(
+            ("Mostrar" if colapsada else "Achicar") + " la barra lateral (Ctrl+B)")
+        margen = 10 if colapsada else 16
+        self.sidebar.layout().setContentsMargins(margen, 22, margen, 16)
+        for btn in self.nav_buttons:
+            btn.set_compacto(colapsada)
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        # En pantallas angostas la barra arranca colapsada, salvo que el usuario
+        # la haya abierto o cerrado a mano (Ctrl+B o el botón «/»).
+        if not self._barra_elegida_a_mano:
+            colapsar = self.width() < ANCHO_PARA_BARRA_COMPLETA
+            if colapsar != self._barra_colapsada:
+                self._colapsar_barra(colapsar)
 
     # -------------------------------- zoom perezoso --------------------------------
     # Aplicar el zoom re-estila el subárbol de la página (fuentes de tablas y
@@ -757,6 +965,7 @@ class MainWindow(QMainWindow):
             self.selector_empresa.setItemText(
                 self.selector_empresa.currentIndex(), empresa.nombre
             )
+            self._actualizar_etiquetas_anio(empresa)
 
     def eliminar_empresa_ui(self):
         empresa = self.selector_empresa.currentData()
@@ -843,6 +1052,12 @@ class MainWindow(QMainWindow):
             self.controller.variacion_historico_vs_anterior(empresa),
             f"Total facturado {anio_pasado()}", serie_pasada,
         )
+        self.tira_kpi.set_datos(
+            f"${formatear_monto(v_anual)}",
+            self.controller.variacion_objetivo_vs_pasado(empresa),
+            f"${formatear_monto(v_mensual)}",
+            f"${formatear_monto(v_pasada)}", anio_pasado(),
+        )
 
     def actualizar_kpi_actual(self):
         empresa = self.selector_empresa.currentData()
@@ -856,8 +1071,8 @@ class MainWindow(QMainWindow):
         pendiente = self.controller.hay_datos_reales_pendientes(empresa) if empresa else False
         anterior = anio_pasado()
         for i, (_icon, titulo, attr) in enumerate(NAV):
-            if attr == "tab_ventas_pasadas":
-                self.nav_buttons[i].set_texto(f"Ventas {anterior}")
+            if attr == "tab_datos":
+                self.nav_buttons[i].set_texto(f"Datos {anterior}")
             self.nav_buttons[i].set_aviso(pendiente and attr == "tab_presupuesto_real")
 
     # --------------------------------------------------------- cierre de año
@@ -865,7 +1080,7 @@ class MainWindow(QMainWindow):
     def _actualizar_etiquetas_anio(self, empresa):
         if empresa is None:
             return
-        self.boton_cerrar_anio.setText(f"🔄  Cerrar año {empresa.anio_base}")
+        self.boton_empresa.setText(f"🏢  {empresa.nombre}  ▾")
 
     def cerrar_anio_ui(self):
         empresa = self.selector_empresa.currentData()
@@ -921,5 +1136,4 @@ class MainWindow(QMainWindow):
         # Un valor editado repercute en las otras páginas (totales, proyección,
         # desvíos): se marcan para que se recalculen cuando se las abra.
         self._marcar_paginas_desactualizadas()
-        self.tab_carga.actualizar_avisos(empresa)
         self._actualizar_badges_datos_reales()

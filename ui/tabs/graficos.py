@@ -8,7 +8,10 @@ from PySide6.QtWidgets import (
 )
 
 from ui.widgets.banner_aviso import BannerAviso
-from ui.helpers.avisos import texto_aviso_datos_reales_detallado
+from ui.widgets.boton_ayuda import BotonAyuda
+from ui.helpers.avisos import (
+    texto_aviso_datos_reales_corto, texto_aviso_datos_reales_detallado,
+)
 from ui.helpers.tema import tema
 from ui.helpers.formato import formatear_monto
 from helpers.calendario import MESES_DEL_ANIO, MESES_NOMBRES, anio_actual
@@ -112,10 +115,8 @@ class _GraficoComparativo(QWidget):
             )
             color = c["exito"] if favorable else c["peligro"]
             signo = "+" if datos["desvio_abs"] >= 0 else "−"
-            valor = (
-                f"{signo}{formatear_monto(abs(datos['desvio_abs']))}"
-                f"   ({datos['desvio_pct']:+.1f}%)"
-            )
+            pct = f"{datos['desvio_pct']:+.1f}%".replace(".", ",")
+            valor = f"{signo}{formatear_monto(abs(datos['desvio_abs']))}   ({pct})"
         else:
             color = c["texto_sec"]
             valor = "Sin datos reales aún"
@@ -260,16 +261,20 @@ class TabGraficos(QWidget):
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(12)
 
-        self.encabezado = QLabel("Realidad vs. Proyección")
-        layout.addWidget(self.encabezado)
-
-        self.subtitulo = QLabel(
+        # El nombre de la página ya está en la barra de arriba: acá queda una sola
+        # línea con el subtítulo y la explicación de las líneas en un «?».
+        self.encabezado = QLabel("Realidad vs. proyección")
+        self.ayuda = BotonAyuda(
             "La línea sólida (roja) es el dato real cargado; la punteada (gris) es la "
             "proyección; la línea de puntos (ámbar) es tu objetivo de venta mensual. "
             "El espacio entre real y proyección es el desvío."
         )
-        self.subtitulo.setWordWrap(True)
-        layout.addWidget(self.subtitulo)
+        fila = QHBoxLayout()
+        fila.setSpacing(8)
+        fila.addWidget(self.encabezado)
+        fila.addWidget(self.ayuda)
+        fila.addStretch()
+        layout.addLayout(fila)
 
         tema.cambiado.connect(self._aplicar_tema)
         self._aplicar_tema()
@@ -292,8 +297,8 @@ class TabGraficos(QWidget):
 
     def _aplicar_tema(self):
         c = tema.c
-        self.encabezado.setStyleSheet(f"font-size: {escala.px(20)}px; font-weight: 800; color: {c['texto']};")
-        self.subtitulo.setStyleSheet(f"color: {c['texto_sec']}; font-size: {escala.px(13)}px;")
+        self.encabezado.setStyleSheet(f"font-size: {escala.px(16)}px; font-weight: 700; color: {c['texto']};")
+        self.ayuda.aplicar_tema()
 
     def refrescar(self, empresa):
         self.empresa = empresa
@@ -305,5 +310,6 @@ class TabGraficos(QWidget):
 
         faltantes = self.controller.faltantes_datos_reales(empresa)
         self.banner.actualizar(
-            texto_aviso_datos_reales_detallado(faltantes, anio_actual())
+            texto_aviso_datos_reales_corto(faltantes, anio_actual()),
+            texto_aviso_datos_reales_detallado(faltantes, anio_actual()),
         )

@@ -29,8 +29,8 @@ class TabEconomica(QWidget):
         self.empresa = None
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(12)
+        layout.setContentsMargins(4, 4, 4, 4)
+        layout.setSpacing(8)
 
         for widget in self.widgets_encima_de_las_tabs():
             layout.addWidget(widget)
@@ -42,7 +42,10 @@ class TabEconomica(QWidget):
         for titulo, seccion in self._secciones:
             self.tabs.addTab(seccion, titulo)
 
-        layout.addWidget(self.tabs)
+        # Las sub-pestañas se llevan todo el alto que sobra; si se ocultan (p. ej.
+        # Historial sin años cerrados), el resto queda arriba y no desparramado.
+        layout.addWidget(self.tabs, stretch=1)
+        layout.addStretch(0)
 
     # -------------------------- puntos de extension --------------------------
 
@@ -92,7 +95,8 @@ class TabEconomica(QWidget):
     @staticmethod
     def _titulo_con_anio(titulo, anio):
         # El Resumen no lleva año: no es de un año puntual sino del conjunto.
-        if titulo.strip().endswith("Resumen"):
+        # Los Parámetros tampoco: son de la empresa, no de un año.
+        if titulo.strip().endswith(("Resumen", "Parámetros")):
             return titulo
         return f"{titulo} {anio}"
 

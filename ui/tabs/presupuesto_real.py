@@ -1,7 +1,9 @@
 """Tab «Presupuesto Real»: lo proyectado con los datos reales encima."""
 
 from helpers.calendario import anio_actual
-from ui.helpers.avisos import texto_aviso_datos_reales_detallado
+from ui.helpers.avisos import (
+    texto_aviso_datos_reales_corto, texto_aviso_datos_reales_detallado,
+)
 from ui.tablas.costos import TablaCostosModel
 from ui.tablas.real_vs_proyectado import TablaRealVsProyeccionModel
 from ui.tabs.tab_economica import TabEconomica
@@ -128,4 +130,5 @@ class TabPresupuestoEconomicoReal(TabEconomica):
     def actualizar_avisos(self, empresa):
         faltantes = self.controller.faltantes_datos_reales(empresa)
         self.banner.actualizar(
+            texto_aviso_datos_reales_corto(faltantes, anio_actual()),
             texto_aviso_datos_reales_detallado(faltantes, anio_actual()))

@@ -56,3 +56,22 @@ def texto_aviso_datos_reales_detallado(faltantes, anio):
     else:
         cuerpo = ", ".join(partes[:-1]) + " y " + partes[-1]
     return f"⚠️  Faltan cargar los datos reales de {cuerpo}. ({anio})"
+
+
+def texto_aviso_datos_reales_corto(faltantes, anio):
+    """
+    Versión de una línea del aviso detallado, para que no ocupe 2-3 renglones:
+    «Faltan datos reales de 2026: ventas (8 meses), costos (8) y gastos (9)».
+    """
+    etiquetas = ("ventas", "costos", "gastos", "inflación")
+    partes = []
+    for clave in etiquetas:
+        meses = faltantes.get(clave) or []
+        if not meses:
+            continue
+        cantidad = f"{len(meses)} mes" if len(meses) == 1 else f"{len(meses)} meses"
+        partes.append(f"{clave} ({cantidad if not partes else len(meses)})")
+    if not partes:
+        return ""
+    cuerpo = partes[0] if len(partes) == 1 else ", ".join(partes[:-1]) + " y " + partes[-1]
+    return f"⚠️  Faltan datos reales de {anio}: {cuerpo}"

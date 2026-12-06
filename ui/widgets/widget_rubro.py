@@ -205,7 +205,7 @@ class WidgetRubro(QFrame):
         altura_total = altura_header + (filas * altura_fila) + 20
         self.tabla.setMinimumHeight(max(120, altura_total))
 
-        self.lbl_infla.setText(f"Inflación: {self.rubro.inflacion_del_rubro():.2f}%")
+        self.lbl_infla.setText(f"Inflación: {self.rubro.inflacion_del_rubro():.2f}%".replace(".", ","))
 
     def _guardar_incidencia(self):
         nueva = self.spin_incidencia.value()

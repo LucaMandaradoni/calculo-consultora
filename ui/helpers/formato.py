@@ -7,9 +7,9 @@ def formatear_porcentaje(valor, decimales=1):
     sueltos que había repartidos por los modelos de tabla y los paneles.
     """
     try:
-        return f"{float(valor):.{decimales}f}%"
+        return _a_formato_ar(f"{float(valor):,.{decimales}f}") + "%"
     except (ValueError, TypeError):
-        return "0.0%"
+        return "0,0%"
 
 
 def porcentaje_sobre(parte, total, decimales=1):
@@ -25,21 +25,27 @@ def formatear_precio(valor):
     dato (el precio de enero contra el de diciembre de un insumo).
     """
     try:
-        return f"${float(valor):,.2f}"
+        return "$" + _a_formato_ar(f"{float(valor):,.2f}")
     except (ValueError, TypeError):
-        return "$0.00"
+        return "$0,00"
 
 
 def formatear_monto(valor):
     """
-    Formatea un monto como entero con separador de miles, truncando los decimales.
-    Los cálculos se siguen haciendo con el valor completo (con coma): esto es solo
-    presentación. Ej: 999.99 -> "999", 12345678.5 -> "12,345,678".
+    Formatea un monto como entero con punto de miles (formato argentino),
+    truncando los decimales. Los cálculos se siguen haciendo con el valor
+    completo: esto es solo presentación. Ej: 999.99 -> "999",
+    12345678.5 -> "12.345.678".
     """
     try:
-        return f"{int(float(valor)):,}"
+        return _a_formato_ar(f"{int(float(valor)):,}")
     except (ValueError, TypeError):
         return "0"
+
+
+def _a_formato_ar(texto_en_us):
+    """'12,345.67' (formato de Python) -> '12.345,67' (formato argentino)."""
+    return texto_en_us.replace(",", "\0").replace(".", ",").replace("\0", ".")
 
 
 def parsear_numero(texto):
@@ -60,7 +66,7 @@ def parsear_numero(texto):
     if not s:
         return None
 
-    s = s.replace("$", "").replace(" ", "").replace(" ", "").strip()
+    s = s.replace("$", "").replace("%", "").replace(" ", "").replace("\u00a0", "").strip()
     negativo = s.startswith("-") or (s.startswith("(") and s.endswith(")"))
     s = s.strip("()").lstrip("+-")
     if not s:

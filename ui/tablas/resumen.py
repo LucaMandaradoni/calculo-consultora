@@ -70,6 +70,9 @@ class TablaResumenModel(QAbstractTableModel):
             return [v[m] - c[m] - g[m] for m in range(MESES_DEL_ANIO)]
         return [0.0] * MESES_DEL_ANIO
 
+    def mes_de_columna(self, indice):
+        return indice - 1 if self.COL_CONCEPTO < indice < self.COL_TOTAL else None
+
     def rowCount(self, parent=QModelIndex()):
         return len(self.FILAS)
 

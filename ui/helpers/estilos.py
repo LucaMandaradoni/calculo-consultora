@@ -294,9 +294,9 @@ def estilos_zoom_contenido():
     from ui.helpers.escala import escala
     px = escala.px
     return f"""
-    QTableView {{ font-size: {px(14)}px; }}
-    QHeaderView::section {{ font-size: {px(12)}px; padding: {px(11)}px; }}
-    QTabBar::tab {{ font-size: {px(14)}px; padding: {px(11)}px {px(20)}px; }}
+    QTableView {{ font-size: {px(13)}px; }}
+    QHeaderView::section {{ font-size: {px(12)}px; padding: {px(8)}px {px(4)}px; }}
+    QTabBar::tab {{ font-size: {px(14)}px; padding: {px(8)}px {px(18)}px; }}
     """
 
 
