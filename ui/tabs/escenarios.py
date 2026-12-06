@@ -22,7 +22,7 @@ from helpers.calendario import MESES_DEL_ANIO, etiqueta_mes
 from ui.helpers.escala import escala
 from ui.helpers.estilos import (
     estilo_boton_peligro, estilo_boton_primario, estilo_boton_secundario,
-    estilo_combo, estilo_input,
+    estilo_combo, estilo_input, estilos_zoom_contenido,
 )
 from ui.helpers.formato import formatear_monto
 from ui.helpers.periodo import periodo
@@ -362,13 +362,13 @@ class TabEscenarios(QWidget):
         self.contenido = QWidget()
         cont = QVBoxLayout(self.contenido)
         cont.setContentsMargins(0, 0, 0, 0)
-        cont.setSpacing(12)
+        cont.setSpacing(8)
 
         # --- ajustes ---
         self.panel_ajustes = QFrame()
         self.panel_ajustes.setObjectName("PanelAjustes")
         pa = QVBoxLayout(self.panel_ajustes)
-        pa.setContentsMargins(14, 12, 14, 12)
+        pa.setContentsMargins(14, 10, 14, 8)
         pa.setSpacing(8)
         cab = QHBoxLayout()
         self.lbl_ajustes = QLabel("Ajustes")
@@ -502,7 +502,14 @@ class TabEscenarios(QWidget):
             f"color: {c['texto_sec']}; font-size: {escala.px(13)}px;")
         for card in self.tarjetas:
             card.aplicar_tema()
+        # Fuentes de las tablas a la escala del zoom, y el encabezado vertical
+        # (Ventas, Costos… / Base, Escenario…) con poco relleno: el relleno del
+        # estilo global no entraba en las filas bajas del 70 % y el texto
+        # desaparecía.
+        estilo_tablas = estilos_zoom_contenido() + (
+            f"QHeaderView::section:vertical {{ padding: 0 {escala.px(10)}px; }}")
         for tabla in (self.tabla, self.tabla_mensual):
+            tabla.setStyleSheet(estilo_tablas)
             self._ajustar_alto(tabla)
         self._pintar_ajustes()
         self._pintar_resultados()
@@ -580,9 +587,12 @@ class TabEscenarios(QWidget):
         self._ajustar_alto_ajustes(len(escenario.ajustes))
 
     def _ajustar_alto_ajustes(self, cantidad):
-        alto_fila = escala.px(35)
-        visibles = max(0, min(cantidad, 3))
-        self.scroll_ajustes.setFixedHeight(visibles * (alto_fila + 6))
+        """Alto de hasta 3 filas de ajustes, medido de las filas reales (su alto
+        depende del zoom y del botón «Quitar»); el resto scrollea por dentro."""
+        filas = [self.caja_ajustes.itemAt(i).widget() for i in range(min(cantidad, 3))]
+        alto = sum(f.sizeHint().height() for f in filas if f is not None)
+        alto += self.caja_ajustes.spacing() * max(0, len(filas) - 1)
+        self.scroll_ajustes.setFixedHeight(alto)
         self.scroll_ajustes.setVisible(cantidad > 0)
 
     def _pintar_resultados(self):
