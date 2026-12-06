@@ -116,8 +116,7 @@ class DialogoAjuste(QDialog):
         self.combo_hasta = QComboBox()
         for mes, nombre in enumerate(simulacion.MESES_LARGOS):
             self.combo_desde.addItem(nombre.capitalize(), mes)
-            self.combo_hasta.addItem(nombre.capitalize(), mes)
-        self.combo_hasta.setCurrentIndex(MESES_DEL_ANIO - 1)
+        self._repoblar_hasta()
         form.addRow("Desde", self.combo_desde)
         form.addRow("Hasta", self.combo_hasta)
         lay.addLayout(form)
@@ -138,6 +137,7 @@ class DialogoAjuste(QDialog):
         lay.addWidget(botones)
 
         self.combo_que.currentIndexChanged.connect(self._cambio_que)
+        self.combo_desde.currentIndexChanged.connect(self._repoblar_hasta)
         for senal in (self.combo_item.currentIndexChanged, self.spin_valor.valueChanged,
                       self.combo_desde.currentIndexChanged, self.combo_hasta.currentIndexChanged):
             senal.connect(self._actualizar_preview)
@@ -177,10 +177,24 @@ class DialogoAjuste(QDialog):
                 "Negativo para bajar (−10 % = recorte del 10 %), positivo para subir.")
         self._actualizar_preview()
 
+    def _repoblar_hasta(self):
+        """
+        «Hasta» sólo ofrece el mes de «Desde» en adelante, así no se puede armar
+        un rango al revés. Conserva el mes elegido si sigue siendo válido; si
+        no, pasa a diciembre.
+        """
+        desde = self.combo_desde.currentData() or 0
+        anterior = self.combo_hasta.currentData()
+        self.combo_hasta.blockSignals(True)
+        self.combo_hasta.clear()
+        for mes in range(desde, MESES_DEL_ANIO):
+            self.combo_hasta.addItem(simulacion.MESES_LARGOS[mes].capitalize(), mes)
+        elegido = anterior if anterior is not None and anterior >= desde else MESES_DEL_ANIO - 1
+        self.combo_hasta.setCurrentIndex(elegido - desde)
+        self.combo_hasta.blockSignals(False)
+
     def _meses(self):
-        desde = self.combo_desde.currentData()
-        hasta = self.combo_hasta.currentData()
-        return desde, max(desde, hasta)
+        return self.combo_desde.currentData(), self.combo_hasta.currentData()
 
     def _actualizar_preview(self):
         ajuste = self.ajuste()
