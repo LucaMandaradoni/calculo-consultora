@@ -216,8 +216,15 @@ class ColumnaModoCosto(Columna):
         return tabla.set_modo_fn is not None
 
     def fijar(self, tabla, item, valor):
+        # Acepta la clave («manual») o la etiqueta que se ve («Mes a mes»): al
+        # pegar desde Excel llega la etiqueta. Cualquier otro texto se ignora.
+        texto = str(valor).strip().lower()
+        modo = next((clave for clave, etiqueta in self.ETIQUETAS.items()
+                     if texto in (clave, etiqueta.lower())), None)
+        if modo is None:
+            return False
         if tabla.set_modo_fn:
-            tabla.set_modo_fn(tabla.empresa, item, valor)
+            tabla.set_modo_fn(tabla.empresa, item, modo)
         return True
 
 

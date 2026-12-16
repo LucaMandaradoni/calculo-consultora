@@ -15,17 +15,20 @@ from ui.tabs.tab_economica import TabEconomica
 from ui.widgets.acciones_items import AccionesDeItems
 from ui.widgets.seccion_tabla import SeccionTablaMensual
 
-AYUDA_RENOMBRAR = "💡 Doble clic en el nombre para renombrarlo."
+AYUDA_RENOMBRAR = (
+    "💡 Doble clic en el nombre para renombrarlo. Clic derecho sobre una fila para "
+    "cortar, copiar, pegar o eliminarla.")
 
 AYUDA_COSTOS = (
     "💡 Doble clic en el nombre para renombrar. Podés cargar los costos mes a mes "
-    "o como % de la venta. Con los botones de abajo agregás componentes de costo "
-    "que no son unidades de negocio."
+    "o como % de la venta. Con el botón de abajo agregás componentes de costo "
+    "que no son unidades de negocio; con clic derecho sobre uno, lo eliminás."
 )
 
 AYUDA_GASTOS = (
     "💡 Doble clic en el nombre de una cuenta para renombrarla. La columna "
-    "«Prom./mes» es el total anual dividido en 12."
+    "«Prom./mes» es el total anual dividido en 12. Clic derecho sobre una fila "
+    "para cortar, copiar, pegar o eliminarla."
 )
 
 
@@ -76,9 +79,8 @@ class TabAnioPasado(TabEconomica):
                 nombre_columna_0="Unidad",
                 facturacion_fn=self._facturacion(),
             ),
-            acciones=self.acciones.barra(
-                "Crear Unidad", "Eliminar Unidad",
-                self._crear_unidad, self._eliminar_unidad),
+            acciones=self.acciones.barra("Crear Unidad", self._crear_unidad),
+            eliminar=(lambda _unidad: ("Eliminar unidad", True), self._eliminar_unidad),
         )
 
     def _crear_seccion_costos(self):
@@ -101,9 +103,8 @@ class TabAnioPasado(TabEconomica):
                 nombre_columna_0="Unidad / Componente",
                 facturacion_fn=self._facturacion(),
             ),
-            acciones=self.acciones.barra(
-                "Crear componente", "Eliminar componente",
-                self._crear_componente, self._eliminar_componente),
+            acciones=self.acciones.barra("Crear componente", self._crear_componente),
+            eliminar=(self._opcion_eliminar_costo, self._eliminar_componente),
         )
 
     def _crear_seccion_gastos(self):
@@ -123,9 +124,8 @@ class TabAnioPasado(TabEconomica):
                 mostrar_promedio=True,
                 porcentaje_sobre_total=True,
             ),
-            acciones=self.acciones.barra(
-                "Crear Cuenta", "Eliminar Cuenta",
-                self._crear_cuenta, self._eliminar_cuenta),
+            acciones=self.acciones.barra("Crear Cuenta", self._crear_cuenta),
+            eliminar=(lambda _cuenta: ("Eliminar cuenta contable", True), self._eliminar_cuenta),
         )
 
     # -------------------------------- titulos --------------------------------
@@ -142,25 +142,28 @@ class TabAnioPasado(TabEconomica):
         self.acciones.crear("Nueva unidad", lambda id_emp, nombre:
                             self.controller.crear_unidad(id_emp, nombre, [], [], []))
 
-    def _eliminar_unidad(self):
-        self.acciones.eliminar_seleccionado(self.seccion_ventas, "unidades", "unidad")
+    def _eliminar_unidad(self, unidad):
+        self.acciones.eliminar(unidad, "unidades", "Eliminar unidad")
 
     def _crear_cuenta(self):
         self.acciones.crear("Nueva cuenta contable", lambda id_emp, nombre:
                             self.controller.crear_cuenta_contable(id_emp, nombre, []))
 
-    def _eliminar_cuenta(self):
-        self.acciones.eliminar_seleccionado(self.seccion_gastos, "cuentas_contables", "cuenta")
+    def _eliminar_cuenta(self, cuenta):
+        self.acciones.eliminar(cuenta, "cuentas_contables", "Eliminar cuenta contable")
 
     def _crear_componente(self):
         self.acciones.crear("Nuevo componente de costo",
                             self.controller.crear_componente_costo)
 
-    def _eliminar_componente(self):
-        self.acciones.eliminar_seleccionado(
-            self.seccion_costos, "componentes_costo", "componente",
-            tipo_esperado=ComponenteCosto,
-            mensaje_tipo_incorrecto=(
-                "Seleccioná un COMPONENTE de costo de la tabla.\n"
-                "Las unidades de negocio se eliminan desde la pestaña de Ventas."),
-        )
+    @staticmethod
+    def _opcion_eliminar_costo(item):
+        # La tabla de costos mezcla componentes con unidades de negocio: una
+        # unidad se da de baja desde Ventas (se lleva sus ventas y sus costos).
+        if isinstance(item, ComponenteCosto):
+            return ("Eliminar componente de costo", True)
+        return ("Eliminar unidad (desde la pestaña Ventas)", False)
+
+    def _eliminar_componente(self, componente):
+        if isinstance(componente, ComponenteCosto):
+            self.acciones.eliminar(componente, "componentes_costo", "Eliminar componente de costo")

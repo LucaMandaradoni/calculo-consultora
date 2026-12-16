@@ -41,6 +41,10 @@ class TabEconomica(QWidget):
         self._secciones = self.crear_secciones()
         for titulo, seccion in self._secciones:
             self.tabs.addTab(seccion, titulo)
+            tabla = getattr(seccion, "tabla", None)
+            if hasattr(tabla, "agrupar_cambios"):
+                # Pegar un bloque desde Excel recalcula y guarda UNA sola vez.
+                tabla.agrupar_cambios = controller.en_lote
 
         # Las sub-pestañas se llevan todo el alto que sobra; si se ocultan (p. ej.
         # Historial sin años cerrados), el resto queda arriba y no desparramado.

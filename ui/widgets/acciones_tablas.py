@@ -1,22 +1,29 @@
 from PySide6.QtWidgets import (
     QWidget,
     QHBoxLayout,
+    QLabel,
     QPushButton
 )
 from ui.helpers.tema import tema
 
 
 class BarraAccionesTabla(QWidget):
-    def __init__(self, texto_crear, texto_eliminar):
+    """
+    Botón para dar de alta un ítem. Las bajas ya no tienen botón: se hacen con
+    clic derecho sobre la fila (como en Excel), y una pista lo recuerda.
+    """
+
+    def __init__(self, texto_crear):
         super().__init__()
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 10, 0, 10)
 
         self.btn_crear = QPushButton("➕  " + texto_crear)
-        self.btn_eliminar = QPushButton("🗑  " + texto_eliminar)
+        self.lbl_pista = QLabel("Clic derecho sobre una fila para cortar, copiar, pegar o eliminar.")
 
         layout.addWidget(self.btn_crear)
-        layout.addWidget(self.btn_eliminar)
+        layout.addSpacing(8)
+        layout.addWidget(self.lbl_pista)
         layout.addStretch()
 
         tema.cambiado.connect(self._aplicar_tema)
@@ -30,8 +37,4 @@ class BarraAccionesTabla(QWidget):
             f"border: 1px solid {c['exito']}; {comun} }}"
             f"QPushButton:hover {{ background: {c['exito']}; color: #ffffff; }}"
         )
-        self.btn_eliminar.setStyleSheet(
-            f"QPushButton {{ background: {c['peligro_suave']}; color: {c['peligro']}; "
-            f"border: 1px solid {c['peligro']}; {comun} }}"
-            f"QPushButton:hover {{ background: {c['peligro']}; color: #ffffff; }}"
-        )
+        self.lbl_pista.setStyleSheet(f"color: {c['texto_ter']}; font-size: 12px;")
