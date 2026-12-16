@@ -94,7 +94,8 @@ class TabProyeccion(TabEconomica):
         """
         Al editar el crecimiento de una unidad en la tabla de ventas, hay que
         recalcular en el acto los costos en modo «% sobre ventas»: su valor es ese
-        % de la venta TOTAL proyectada del mes, que acaba de cambiar. El resumen
+        % de la venta proyectada del mes (de la unidad, o la total para un
+        componente), que acaba de cambiar. El resumen
         (ventas − costos) también. La tabla de ventas se repinta sola con su propio
         `dataChanged`; los gastos no dependen de las ventas, así que no se tocan.
         """
@@ -112,7 +113,8 @@ class TabProyeccion(TabEconomica):
         self.seccion_costos.set_descripcion(
             f"Según el modo del costo de {anterior}: «Mes a mes» proyecta el costo "
             f"de {anterior} por crecimiento e inflación (igual que la venta); "
-            f"«% sobre ventas» aplica ese % a la venta total proyectada del mes.")
+            f"«% sobre ventas» aplica ese % a la venta proyectada de la unidad "
+            f"(los componentes, a la venta total).")
         self.seccion_gastos.set_descripcion(
             f"Gastos de estructura de {anio} proyectados a partir del valor de "
             f"noviembre de {anterior}, con inflación mensual acumulada.")

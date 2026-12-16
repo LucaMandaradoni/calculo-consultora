@@ -44,6 +44,48 @@ def proyeccion_actual(empresa):
     }
 
 
+class TestCostoPorcentualPorUnidad(unittest.TestCase):
+    """«% sobre ventas» de una unidad usa SUS ventas, como en la planilla."""
+
+    def empresa(self):
+        return Empresa({
+            "id": 1, "nombre": "Prueba", "margen": 50, "rent_neta_deseada_mensual": 0,
+            "inflaciones_mensuales": [2.0] * 12, "inflacion_dic_anterior": 2.0,
+            "unidades_de_negocio": [
+                {"id": 1, "nombre": "A", "ventas_pasadas": [1000.0] * 12,
+                 "modo_costos": "porcentaje", "porcentaje_costo": 40},
+                {"id": 2, "nombre": "B", "ventas_pasadas": [500.0] * 12,
+                 "modo_costos": "porcentaje", "porcentaje_costo": 40},
+            ],
+            "componentes_costo": [{"id": 1, "nombre": "Fletes",
+                                   "modo_costos": "porcentaje", "porcentaje_costo": 10}],
+            "cuentas_contables": [],
+        })
+
+    def test_cada_unidad_sobre_sus_ventas(self):
+        empresa = self.empresa()
+        a, b = empresa.unidades
+        costo_a = empresa.proyectar_costos(a)
+        costo_b = empresa.proyectar_costos(b)
+        self.assertNotAlmostEqual(costo_a.total(), costo_b.total())
+        for mes in range(12):
+            self.assertAlmostEqual(costo_a[mes], empresa.proyectar_ventas(a)[mes] * 0.4, places=1)
+            self.assertAlmostEqual(costo_b[mes], empresa.proyectar_ventas(b)[mes] * 0.4, places=1)
+
+    def test_componente_sobre_ventas_totales(self):
+        empresa = self.empresa()
+        fletes = empresa.componentes_costo[0]
+        total = empresa.total_ventas_proyectadas()
+        for mes in range(12):
+            self.assertAlmostEqual(empresa.proyectar_costos(fletes)[mes], total[mes] * 0.1, places=1)
+
+    def test_escenario_coincide_con_la_tabla(self):
+        empresa = self.empresa()
+        esperado = proyeccion_actual(empresa)
+        obtenido = calcular_resultados(empresa)
+        self.assertAlmostEqual(obtenido[COSTOS].total(), esperado[COSTOS].total(), places=0)
+
+
 class TestBase(unittest.TestCase):
 
     def test_sin_ajustes_es_la_proyeccion(self):
@@ -103,9 +145,11 @@ class TestAjustes(unittest.TestCase):
         esc = EscenarioSimulado({"id": 1, "nombre": "x"})
         esc.agregar_ajuste(Ajuste(VENTAS, -20))
         r = esc.resultados(empresa)
-        # Servicios cuesta 40 % de las ventas totales: baja con ellas.
-        caida_ventas = base[VENTAS].total() - r[VENTAS].total()
-        self.assertAlmostEqual(base[COSTOS].total() - r[COSTOS].total(), caida_ventas * 0.4, places=4)
+        # Servicios cuesta 40 % de SUS ventas: si bajan 20 %, su costo baja 20 %.
+        # Productos y Fletes están en «mes a mes»: no se mueven.
+        costo_servicios = empresa.proyectar_costos(empresa.unidades[0]).total()
+        self.assertAlmostEqual(base[COSTOS].total() - r[COSTOS].total(),
+                               costo_servicios * 0.2, places=1)
 
     def test_inflacion_suma_puntos(self):
         r = self.escenario(Ajuste(INFLACION, 3))

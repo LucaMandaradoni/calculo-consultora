@@ -38,6 +38,9 @@ class UnidadDeNegocio(ItemDeCosto):
     def base_ventas_reales(self):
         return self.ventas_reales
 
+    def base_ventas_proyectadas(self, empresa, escenario=None):
+        return empresa.proyectar_ventas(self, escenario)
+
     # ------------------------------ ventas ------------------------------
 
     def ventas_total(self):

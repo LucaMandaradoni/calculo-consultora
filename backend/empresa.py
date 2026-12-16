@@ -290,14 +290,16 @@ class Empresa(ItemIdentificable):
         """
         Costo proyectado de un item, según el modo de su costo del año pasado:
 
-        - «% sobre ventas»: el costo del mes es ese % de la VENTA TOTAL proyectada
-          de ese mes. La venta proyectada ya trae la inflación y el crecimiento,
-          así que el costo NO se vuelve a inflar.
+        - «% sobre ventas»: el costo del mes es ese % de la venta proyectada de
+          ese mes. Igual que en la planilla: una UNIDAD usa SUS PROPIAS ventas
+          proyectadas; un COMPONENTE (sin ventas propias) usa la venta total.
+          La venta proyectada ya trae la inflación y el crecimiento, así que el
+          costo NO se vuelve a inflar.
         - «mes a mes»: el costo del año pasado se proyecta igual que una venta
           (inflación mensual + del rubro + crecimiento de la unidad).
         """
         if item.costo_base.es_porcentual():
-            proyectadas = self.total_ventas_proyectadas(escenario)
+            proyectadas = item.base_ventas_proyectadas(self, escenario)
             return proyectadas.porcentaje_de(item.porcentaje_costo).redondeada(2)
         return self.proyectar_serie(
             item.obtener_costos(), getattr(item, "crecimiento", 0), escenario)
