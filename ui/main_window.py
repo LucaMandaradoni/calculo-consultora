@@ -51,8 +51,9 @@ NAV = [
 LEYENDA_ATAJOS = ("Ctrl 1–7  páginas   ·   Ctrl Tab  subpestañas\n"
                   "Ctrl + / −  zoom   ·   F1  guía")
 
-#: Logo de la consultora (ui/assets). El isotipo es sólo el dibujo de flechas,
-#: con fondo transparente para que se vea sobre la barra oscura.
+#: Logo de la consultora (ui/assets). El isotipo es sólo el dibujo de cuadrados
+#: en forma de flecha (isotipo_original.png), con fondo transparente para que se
+#: vea sobre la barra oscura.
 _ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 ISOTIPO = os.path.join(_ASSETS, "isotipo.png")
 NOMBRE_CONSULTORA = "Ainstein & Asociados"
@@ -320,6 +321,10 @@ class MainWindow(QMainWindow):
         tema.cambiado.connect(self._aplicar_tema)
         self._aplicar_tema()
         self.refrescar_ui()
+        # Al abrir, qué KPIs se ven depende de la página inicial: antes no se
+        # calculaba hasta el primer cambio de página, y en «Datos» aparecían las
+        # tarjetas grandes que, al volver a la página, desaparecían.
+        self._actualizar_kpis_visibles()
         # Atajos de teclado. El filtro va a nivel de aplicación para que funcionen
         # aunque el foco esté en una tabla. Los de una letra (W/S/A/D/E/R) se
         # desactivan mientras se escribe; los de Ctrl y F1 funcionan siempre.
@@ -496,7 +501,7 @@ class MainWindow(QMainWindow):
             self.lbl_logo.setAlignment(Qt.AlignCenter)
         else:
             dpr = self.devicePixelRatioF() or 1.0
-            alto = 30
+            alto = 40
             escalado = logo.scaledToHeight(int(alto * dpr), Qt.SmoothTransformation)
             escalado.setDevicePixelRatio(dpr)
             self.lbl_logo.setPixmap(escalado)
