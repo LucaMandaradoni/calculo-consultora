@@ -1,11 +1,13 @@
 name: Build Windows
 
 # Cuándo corre:
-#  - push a main o un pull request: compila y deja el instalador como "artifact"
-#    del run (para probarlo antes de publicar).
-#  - tag v* (ej. v1.1.0): además publica un Release con el instalador y una
-#    versión portable (.zip) para descargar desde la página de Releases.
-#  - a mano desde la pestaña Actions (workflow_dispatch).
+#  - pull request o a mano (pestaña Actions): compila y deja el instalador como
+#    "artifact" del run, para probarlo antes de publicar.
+#  - push a main (o sea, al mergear un PR): además publica un Release
+#    v<VERSION>.<n° de run> con el instalador y una versión portable (.zip).
+#    El link .../releases/latest siempre apunta al último.
+#  - tag v* (ej. v2.0.0): publica un Release con exactamente esa versión.
+#  Para subir la versión "grande", editar el archivo VERSION.
 on:
   push:
     branches: [main]
@@ -35,7 +37,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             VERSION="${GITHUB_REF#refs/tags/v}"
           else
-            VERSION="0.0.0-dev.${GITHUB_RUN_NUMBER}"
+            VERSION="$(tr -d '[:space:]' < VERSION).${GITHUB_RUN_NUMBER}"
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
@@ -78,9 +80,12 @@ jobs:
             installer_output/ConsultoraPro_Portable.zip
 
       - name: Publicar Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
           name: Consultora Pro ${{ env.VERSION }}
           files: |
             installer_output/ConsultoraPro_Setup.exe
