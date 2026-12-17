@@ -1,65 +1,98 @@
 name: Build Windows
 
+# Cuándo corre:
+#  - push a main o un pull request: compila y deja el instalador como "artifact"
+#    del run (para probarlo antes de publicar).
+#  - tag v* (ej. v1.1.0): además publica un Release con el instalador y una
+#    versión portable (.zip) para descargar desde la página de Releases.
+#  - a mano desde la pestaña Actions (workflow_dispatch).
 on:
   push:
-    tags:
-      - 'v*' # Recomendado: Ejecutar solo cuando creas un tag (ej. git tag v1.0)
-    branches:
-      - main # Opcional: Mantener si quieres build en cada push
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
 
 permissions:
-  contents: write # Necesario para crear releases
+  contents: write # necesario para crear releases
 
 jobs:
   build:
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          python-version: "3.12"
+
+      - name: Versión
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF#refs/tags/v}"
+          else
+            VERSION="0.0.0-dev.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Instalar dependencias
-        run: pip install -r requirements.txt
+        run: pip install -r requirements.txt pyinstaller pillow
 
-      - name: Instalar PyInstaller
-        run: pip install pyinstaller
+      - name: Tests
+        run: python -m unittest discover -s tests -v
+        env:
+          QT_QPA_PLATFORM: offscreen
 
       - name: Compilar aplicación
-        run: pyinstaller --onedir --windowed --name ConsultoraPro main.py
+        # ui/assets (logos, íconos) tiene que viajar dentro del ejecutable.
+        # Los datos de empresas NO se empaquetan: cada usuario arranca vacío
+        # y sus datos quedan en %APPDATA%\ConsultoraPro.
+        run: >
+          pyinstaller --noconfirm --onedir --windowed
+          --name ConsultoraPro
+          --icon ui/assets/logo_cuadrado.png
+          --add-data "ui/assets;ui/assets"
+          main.py
 
       - name: Instalar Inno Setup
-        run: choco install innosetup -y
+        run: choco install innosetup -y --no-progress
 
       - name: Crear instalador
-        run: iscc installer.iss
+        shell: pwsh
+        run: iscc /DMyAppVersion="$env:VERSION" installer.iss
 
-      # --- NUEVA SECCIÓN PARA EL RELEASE ---
+      - name: Armar versión portable (.zip)
+        shell: pwsh
+        run: Compress-Archive -Path dist/ConsultoraPro -DestinationPath "installer_output/ConsultoraPro_Portable.zip"
 
-      # 1. Identificar el tag actual (si el trigger fue un tag)
-      - name: Get Version
-        id: get_version
-        run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_ENV
-
-      # 2. Crear el Release en GitHub
-      - name: Create Release
-        id: create_release
-        uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/') # Solo si es un tag
+      - name: Guardar como artifact del run
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ env.VERSION }}
-          name: Release ${{ env.VERSION }}
-          draft: false
-          prerelease: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          name: ConsultoraPro-${{ env.VERSION }}
+          path: |
+            installer_output/ConsultoraPro_Setup.exe
+            installer_output/ConsultoraPro_Portable.zip
 
-      # 3. Subir el .exe al Release recién creado
-      - name: Upload Installer to Release
+      - name: Publicar Release
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/') # Solo si es un tag
         with:
-          tag_name: ${{ env.VERSION }}
-          files: installer_output/ConsultoraPro_Setup.exe
+          name: Consultora Pro ${{ env.VERSION }}
+          files: |
+            installer_output/ConsultoraPro_Setup.exe
+            installer_output/ConsultoraPro_Portable.zip
+          body: |
+            ## Cómo instalar
+
+            1. Descargá **ConsultoraPro_Setup.exe** (más abajo, en *Assets*) y abrilo.
+            2. Si Windows muestra «Windows protegió su PC», tocá **Más información → Ejecutar de todas formas**
+               (aparece porque el instalador todavía no está firmado digitalmente).
+            3. Seguí el asistente; queda un acceso directo en el escritorio.
+
+            **Sin instalar:** descargá **ConsultoraPro_Portable.zip**, descomprimilo y abrí `ConsultoraPro.exe`.
+
+            Los datos se guardan en `%APPDATA%\ConsultoraPro`, así que actualizar o desinstalar no los borra.

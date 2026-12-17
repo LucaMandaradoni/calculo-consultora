@@ -1,6 +1,13 @@
+; La versión la pasa el workflow de GitHub (iscc /DMyAppVersion=1.2.3).
+#ifndef MyAppVersion
+  #define MyAppVersion "1.0"
+#endif
+
 [Setup]
 AppName=Consultora Pro
-AppVersion=1.0
+AppVersion={#MyAppVersion}
+AppPublisher=Ainstein & Asociados
+UninstallDisplayIcon={app}\ConsultoraPro.exe
 DefaultDirName={autopf}\Consultora Pro
 DefaultGroupName=Consultora Pro
 OutputDir=installer_output
