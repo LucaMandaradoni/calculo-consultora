@@ -31,3 +31,6 @@ class ComponenteCosto(ItemDeCosto):
         if self._empresa is None:
             return SerieMensual.cero()
         return self._empresa.total_mensual_ventas_reales()
+
+    def base_ventas_proyectadas(self, empresa, escenario=None):
+        return empresa.total_ventas_proyectadas(escenario)

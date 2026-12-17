@@ -16,7 +16,8 @@ Como se aplica cada ajuste:
     ventas     -> multiplica la venta proyectada de cada unidad alcanzada.
     costos     -> multiplica el costo proyectado de cada item alcanzado. Los
                   costos en modo «% sobre ventas» se calculan sobre las ventas
-                  YA AJUSTADAS: si el escenario baja las ventas, baja el costo.
+                  YA AJUSTADAS (las de la propia unidad, o las totales para un
+                  componente): si el escenario baja las ventas, baja el costo.
     gastos     -> multiplica el gasto proyectado de cada cuenta alcanzada.
     inflacion  -> suma puntos a la inflacion mensual proyectada (3 % + 2 puntos
                   = 5 %). Mueve ventas, costos mes a mes y gastos, igual que
@@ -206,7 +207,8 @@ def calcular_resultados(empresa, escenario=None):
     Proyeccion de la empresa con un escenario aplicado (o la base si es None).
 
     Repite la regla de `Empresa.proyectar_costos` («% sobre ventas» = % de las
-    ventas TOTALES proyectadas) pero sobre las ventas ya ajustadas.
+    ventas proyectadas de la propia unidad, o de las totales si es un
+    componente) pero sobre las ventas ya ajustadas.
     """
     inflacion = empresa.escenario_proyectado()
     if escenario is not None:
@@ -219,18 +221,19 @@ def calcular_resultados(empresa, escenario=None):
             return SerieMensual([1.0] * MESES_DEL_ANIO)
         return escenario._factores(que, ref)
 
-    ventas_por_unidad = [
-        empresa.proyectar_ventas(u, inflacion).escalada(factores(VENTAS, referencia(TIPO_UNIDAD, u.id)))
+    ventas_por_unidad = {
+        u.id: empresa.proyectar_ventas(u, inflacion).escalada(factores(VENTAS, referencia(TIPO_UNIDAD, u.id)))
         for u in empresa.unidades
-    ]
-    ventas = SerieMensual.sumatoria(ventas_por_unidad, lambda serie: serie)
+    }
+    ventas = SerieMensual.sumatoria(ventas_por_unidad.values(), lambda serie: serie)
 
     costos = SerieMensual.cero()
     items = [(TIPO_UNIDAD, u) for u in empresa.unidades]
     items += [(TIPO_COMPONENTE, c) for c in empresa.componentes_costo]
     for tipo, item in items:
         if item.costo_base.es_porcentual():
-            costo = ventas.porcentaje_de(item.porcentaje_costo)
+            base = ventas_por_unidad[item.id] if tipo == TIPO_UNIDAD else ventas
+            costo = base.porcentaje_de(item.porcentaje_costo)
         else:
             costo = empresa.proyectar_costos(item, inflacion)
         costos = costos + costo.escalada(factores(COSTOS, referencia(tipo, item.id)))
