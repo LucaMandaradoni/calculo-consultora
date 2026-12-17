@@ -116,7 +116,10 @@ class TablaElementosRubroModel(QAbstractTableModel):
         if col not in self.CAMPOS_BACKEND:
             return False
 
-        valor = parsear_numero(str(value).replace("%", ""))
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            valor = float(value)        # ya viene como número (p. ej. al pegar)
+        else:
+            valor = parsear_numero(str(value).replace("%", ""))
         if valor is None:
             return False
 

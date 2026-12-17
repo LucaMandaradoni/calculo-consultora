@@ -6,7 +6,9 @@ from PySide6.QtWidgets import (
     QAbstractSpinBox, QApplication, QLineEdit, QMenu, QToolButton,
 )
 from PySide6.QtCore import QEvent, Qt, QSize
-from PySide6.QtGui import QColor
+import os
+
+from PySide6.QtGui import QColor, QIcon, QPixmap
 
 from ui.tabs.datos_anio_pasado import TabDatosAnioPasado
 from ui.tabs.proyeccion_economica import TabProyeccion
@@ -48,6 +50,14 @@ NAV = [
 # Leyenda de atajos que se muestra debajo de la navegación.
 LEYENDA_ATAJOS = ("Ctrl 1–7  páginas   ·   Ctrl Tab  subpestañas\n"
                   "Ctrl + / −  zoom   ·   F1  guía")
+
+#: Logo de la consultora (ui/assets). El isotipo es sólo el dibujo de cuadrados
+#: en forma de flecha (isotipo_original.png), con fondo transparente para que se
+#: vea sobre la barra oscura.
+_ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+ISOTIPO = os.path.join(_ASSETS, "isotipo.png")
+NOMBRE_CONSULTORA = "Ainstein & Asociados"
+LEMA_CONSULTORA = "Análisis y Consultoría Empresarial"
 
 #: Debajo de este ancho de ventana la barra lateral arranca colapsada (sólo
 #: íconos): en una notebook de 1366 px le devuelve ~190 px a las tablas.
@@ -299,7 +309,7 @@ class MainWindow(QMainWindow):
         self._paginas_desactualizadas = set(range(len(NAV)))
         # Páginas que todavía no reflejan el zoom vigente (se re-estilan al abrirlas).
         self._paginas_zoom_desactualizadas = set(range(len(NAV)))
-        self.setWindowTitle("Consultora")
+        self.setWindowTitle(NOMBRE_CONSULTORA)
         self._barra_colapsada = False
         self._barra_elegida_a_mano = False
         # Tamaño mínimo modesto: la ventana puede achicarse para caber en pantallas
@@ -311,6 +321,10 @@ class MainWindow(QMainWindow):
         tema.cambiado.connect(self._aplicar_tema)
         self._aplicar_tema()
         self.refrescar_ui()
+        # Al abrir, qué KPIs se ven depende de la página inicial: antes no se
+        # calculaba hasta el primer cambio de página, y en «Datos» aparecían las
+        # tarjetas grandes que, al volver a la página, desaparecían.
+        self._actualizar_kpis_visibles()
         # Atajos de teclado. El filtro va a nivel de aplicación para que funcionen
         # aunque el foco esté en una tabla. Los de una letra (W/S/A/D/E/R) se
         # desactivan mientras se escribe; los de Ctrl y F1 funcionan siempre.
@@ -473,21 +487,28 @@ class MainWindow(QMainWindow):
         lay.setContentsMargins(16, 22, 16, 16)
         lay.setSpacing(4)
 
-        # Marca: emoji + "Consultora" / "BIZ-T"
+        # Marca: isotipo arriba (con el botón de colapsar) y, debajo, el nombre de
+        # la consultora y su lema, como en el logo. A lo ancho no entran los tres
+        # en una línea sin achicar demasiado la letra.
         marca_row = QHBoxLayout()
         marca_row.setSpacing(11)
-        self.lbl_logo = QLabel("📊")
-        self.lbl_logo.setFixedSize(38, 38)
-        self.lbl_logo.setAlignment(Qt.AlignCenter)
-        marca_row.addWidget(self.lbl_logo)
-
-        marca_col = QVBoxLayout()
-        marca_col.setSpacing(0)
-        self.lbl_marca = QLabel("Consultora")
-        self.lbl_biz = QLabel("BIZ-T")
-        marca_col.addWidget(self.lbl_marca)
-        marca_col.addWidget(self.lbl_biz)
-        marca_row.addLayout(marca_col)
+        self.lbl_logo = QLabel()
+        logo = QPixmap(ISOTIPO)
+        if logo.isNull():
+            # Sin el archivo (p. ej. un ejecutable armado sin ui/assets), el emoji.
+            self.lbl_logo.setText("📊")
+            self.lbl_logo.setFixedSize(38, 38)
+            self.lbl_logo.setAlignment(Qt.AlignCenter)
+        else:
+            dpr = self.devicePixelRatioF() or 1.0
+            alto = 40
+            escalado = logo.scaledToHeight(int(alto * dpr), Qt.SmoothTransformation)
+            escalado.setDevicePixelRatio(dpr)
+            self.lbl_logo.setPixmap(escalado)
+            self.lbl_logo.setFixedSize(int(escalado.width() / dpr), alto)
+            self.setWindowIcon(QIcon(ISOTIPO))
+        self.lbl_logo.setToolTip(NOMBRE_CONSULTORA)
+        marca_row.addWidget(self.lbl_logo, alignment=Qt.AlignVCenter)
         marca_row.addStretch()
         # Colapsar / expandir la barra (también Ctrl+B).
         self.btn_colapsar = QPushButton("«")
@@ -497,8 +518,14 @@ class MainWindow(QMainWindow):
         self.btn_colapsar.setToolTip("Achicar la barra lateral (Ctrl+B)")
         self.btn_colapsar.clicked.connect(self._toggle_barra)
         marca_row.addWidget(self.btn_colapsar)
-        self.fila_marca = marca_row
         lay.addLayout(marca_row)
+        lay.addSpacing(6)
+
+        self.lbl_marca = QLabel(NOMBRE_CONSULTORA)
+        self.lbl_biz = QLabel(LEMA_CONSULTORA)
+        lay.addWidget(self.lbl_marca)
+        lay.addWidget(self.lbl_biz)
+        self.fila_marca = marca_row
         lay.addSpacing(14)
 
         # Selector de empresa (arriba de las tabs)
@@ -703,11 +730,13 @@ class MainWindow(QMainWindow):
         self.sidebar.setStyleSheet(f"""
             #Sidebar {{ background: {c['side_bg']}; border-right: 1px solid {c['side_borde']}; }}
         """)
-        self.lbl_logo.setStyleSheet(
-            f"background: {c['side_activo']}; border-radius: 10px; font-size: 20px;"
-        )
-        self.lbl_marca.setStyleSheet(f"color: {c['side_marca']}; font-size: 19px; font-weight: 800; background: transparent;")
-        self.lbl_biz.setStyleSheet(f"color: {c['side_acento']}; font-size: 13px; font-weight: 800; letter-spacing: 1px; background: transparent;")
+        if self.lbl_logo.pixmap().isNull():
+            self.lbl_logo.setStyleSheet(
+                f"background: {c['side_activo']}; border-radius: 10px; font-size: 20px;")
+        else:
+            self.lbl_logo.setStyleSheet("background: transparent;")
+        self.lbl_marca.setStyleSheet(f"color: {c['side_marca']}; font-size: 18px; font-weight: 800; background: transparent;")
+        self.lbl_biz.setStyleSheet(f"color: {c['side_acento']}; font-size: 11px; font-weight: 600; background: transparent;")
         self.lbl_empresa_activa.setStyleSheet(
             f"color: {c['side_label']}; font-size: 10px; font-weight: 700; letter-spacing: 1.4px; background: transparent;"
         )
@@ -807,6 +836,10 @@ class MainWindow(QMainWindow):
             "  Ctrl+Shift+← / →   ver Ene–Jun, Jul–Dic o el año completo en las tablas\n"
             "  Flechas, Enter (baja una fila) y Tab (columna siguiente) en las tablas\n"
             "  F2 o escribir directo para editar; Esc cancela\n"
+            "  Shift + flechas (o arrastrar el mouse) elige un rango de celdas\n"
+            "  Ctrl+C / Ctrl+X / Ctrl+V copian, cortan y pegan, también desde y hacia Excel\n"
+            "  Supr deja en 0 las celdas elegidas\n"
+            "  Clic derecho (o tecla Menú / Shift+F10) sobre una fila: cortar, copiar, pegar o eliminarla\n"
             "  Ctrl+N   nuevo ajuste en Escenarios (Ctrl+Shift+N: nuevo escenario)\n"
             "  Ctrl + / Ctrl − / Ctrl 0   zoom\n"
             "  Ctrl+B   achicar o mostrar la barra lateral\n"

@@ -114,10 +114,27 @@ class _CongeladorColumna(QObject):
 
         t.installEventFilter(self)
         t.viewport().installEventFilter(self)
+        f.viewport().installEventFilter(self)
 
     def eventFilter(self, obj, event):
+        if obj is self.frozen.viewport():
+            return self._evento_de_la_congelada(event)
         if event.type() in (QEvent.Resize, QEvent.Show):
             self._actualizar_geometria()
+        return False
+
+    def _evento_de_la_congelada(self, event):
+        """
+        La columna congelada tapa a la de nombres del original, así que los
+        clics sobre los nombres llegan acá. El foco pasa a la tabla (para que
+        Ctrl+C/Ctrl+V y Supr funcionen) y el clic derecho abre SU menú.
+        """
+        if event.type() == QEvent.MouseButtonPress:
+            self.tabla.setFocus(Qt.MouseFocusReason)
+        elif event.type() == QEvent.ContextMenu and hasattr(self.tabla, "mostrar_menu"):
+            self.tabla.setFocus(Qt.MouseFocusReason)
+            self.tabla.mostrar_menu(self.frozen.indexAt(event.pos()), event.globalPos())
+            return True
         return False
 
     def _on_col_resized(self, logico, viejo, nuevo):

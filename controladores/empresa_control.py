@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from functools import wraps
 
 from PySide6.QtCore import QObject, Signal
@@ -30,8 +31,7 @@ def notifica_cambio_de_valores(metodo):
     @wraps(metodo)
     def envoltorio(self, empresa, *args, **kwargs):
         resultado = metodo(self, empresa, *args, **kwargs)
-        self.gestor.guardar_estado()
-        self.valor_unidades_cambiado.emit()
+        self._avisar_cambio_de_valores()
         return resultado
     return envoltorio
 
@@ -45,7 +45,7 @@ def notifica_cambio_de_estructura(metodo):
     def envoltorio(self, *args, **kwargs):
         resultado = metodo(self, *args, **kwargs)
         if resultado is not False:
-            self.estructura_empresa_cambiada.emit()
+            self._avisar_cambio_de_estructura()
         return resultado
     return envoltorio
 
@@ -60,11 +60,54 @@ class EmpresaController(QObject):
     def __init__(self, gestor):
         super().__init__()
         self.gestor = gestor
+        # Cambios acumulados mientras dura un `en_lote()` (None = sin lote).
+        self._lote = None
 
     def reflejar_cambio_en_proyeccion(self, empresa):
+        if self._lote is not None:
+            if not any(e is empresa for e in self._lote["proyeccion"]):
+                self._lote["proyeccion"].append(empresa)
+            return
         empresa.calcular_proyeccion()
         self.gestor.guardar_estado()
         self.valor_unidades_cambiado.emit()
+
+    def _avisar_cambio_de_valores(self):
+        if self._lote is not None:
+            self._lote["valores"] = True
+            return
+        self.gestor.guardar_estado()
+        self.valor_unidades_cambiado.emit()
+
+    def _avisar_cambio_de_estructura(self):
+        if self._lote is not None:
+            self._lote["estructura"] = True
+            return
+        self.estructura_empresa_cambiada.emit()
+
+    @contextmanager
+    def en_lote(self):
+        """
+        Agrupa muchas ediciones en una sola: pegar un bloque de Excel escribe una
+        celda por vez, y cada una recalculaba la proyección, guardaba el archivo y
+        refrescaba las pantallas. Dentro del lote eso se anota y se hace UNA vez
+        al salir. (En la tabla de Inflación, además, el refresco reconstruye la
+        tabla: hacerlo a mitad del pegado la borraba mientras se escribía.)
+        """
+        if self._lote is not None:          # lote anidado: manda el de afuera
+            yield
+            return
+        self._lote = {"proyeccion": [], "valores": False, "estructura": False}
+        try:
+            yield
+        finally:
+            lote, self._lote = self._lote, None
+            for empresa in lote["proyeccion"]:
+                self.reflejar_cambio_en_proyeccion(empresa)
+            if lote["valores"] and not lote["proyeccion"]:
+                self._avisar_cambio_de_valores()
+            if lote["estructura"]:
+                self._avisar_cambio_de_estructura()
 
     # ------------------------------- creacion -------------------------------
 

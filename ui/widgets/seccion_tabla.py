@@ -41,9 +41,15 @@ DISPARADORES_DE_EDICION = (
 
 
 class SeccionTablaMensual(QWidget):
-    """Una tabla mensual con su encabezado y, opcionalmente, su botonera."""
+    """
+    Una tabla mensual con su encabezado y, opcionalmente, su botonera.
 
-    def __init__(self, titulo, model, descripcion=None, acciones=None):
+    `eliminar` agrega «Eliminar …» al menú de clic derecho de la tabla: es un par
+    (`opcion(item)`, `accion(item)`). `opcion` devuelve (texto, habilitada) o
+    None si para ese ítem no corresponde; `accion` hace la baja.
+    """
+
+    def __init__(self, titulo, model, descripcion=None, acciones=None, eliminar=None):
         super().__init__()
         self.model = model
         self._zoom_aplicado = None   # escala con la que se estiló por última vez
@@ -65,6 +71,8 @@ class SeccionTablaMensual(QWidget):
         cabecera.addWidget(self.selector_periodo)
 
         self.tabla = self._crear_tabla(model)
+        if eliminar:
+            self._configurar_eliminar(*eliminar)
         # La fila TOTAL va en una vista aparte, pegada debajo de la tabla: así
         # queda siempre a la vista aunque las filas scrolleen por dentro.
         self.pie = self._crear_pie(model)
@@ -105,8 +113,7 @@ class SeccionTablaMensual(QWidget):
         tabla = TablaEditable()
         tabla.setModel(model)
         tabla.setEditTriggers(DISPARADORES_DE_EDICION)
-        tabla.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        tabla.setSelectionBehavior(QAbstractItemView.SelectRows)
+        # Selección por celda y por rangos, como en Excel (lo arma TablaEditable).
         tabla.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
         # Si sobran filas, scrollean por dentro con la barra vertical.
         tabla.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
@@ -172,15 +179,22 @@ class SeccionTablaMensual(QWidget):
         """La tabla oculta su fila TOTAL; el pie muestra sólo esa."""
         filas = self.model.rowCount()
         hay_total = filas > 0 and self.model.es_fila_total(filas - 1)
+        alto_fila = self.tabla.verticalHeader().defaultSectionSize()
         for fila in range(filas):
             es_total = hay_total and fila == filas - 1
             self.tabla.setRowHidden(fila, es_total)
             self.pie.setRowHidden(fila, not es_total)
+            # Al volver a mostrarse, una fila oculta recupera el alto que tenía al
+            # ocultarse. Con la empresa todavía vacía, la fila 0 ES la TOTAL (y se
+            # oculta) con el alto de antes del zoom; cuando llegan los datos pasa a
+            # ser la primera fila y quedaba más baja que las demás. Se le fija el
+            # mismo alto que al resto.
+            if not es_total and self.tabla.rowHeight(fila) != alto_fila:
+                self.tabla.setRowHeight(fila, alto_fila)
         self.pie.setVisible(hay_total)
         aplicar_periodo(self.model, (self.tabla, self.pie))
         for col in range(self.model.columnCount()):
             self.pie.setColumnWidth(col, self.tabla.columnWidth(col))
-        alto_fila = self.tabla.verticalHeader().defaultSectionSize()
         if hay_total:
             self.pie.setRowHeight(filas - 1, alto_fila)
         self._alto_fila_pie = alto_fila
@@ -291,14 +305,23 @@ class SeccionTablaMensual(QWidget):
         super().resizeEvent(evento)
         self._alinear_pie()
 
-    def obtener_item_seleccionado(self):
-        seleccionadas = self.tabla.selectionModel().selectedRows()
-        if not seleccionadas:
-            return None
-        fila = seleccionadas[0].row()
-        if self.model.es_fila_total(fila):
+    def item_de_fila(self, fila):
+        if fila is None or fila < 0 or self.model.es_fila_total(fila):
             return None
         return self.model.items[fila]
+
+    def _configurar_eliminar(self, opcion, accion):
+        def opcion_de_fila(fila):
+            item = self.item_de_fila(fila)
+            return opcion(item) if item is not None else None
+
+        def eliminar_fila(fila):
+            item = self.item_de_fila(fila)
+            if item is not None:
+                accion(item)
+
+        self.tabla.opcion_eliminar = opcion_de_fila
+        self.tabla.eliminar_fila = eliminar_fila
 
 
 class _VistaPie(QTableView):

@@ -61,8 +61,8 @@ _SIDEBAR = {
     "side_label":         "#7c79a8",   # "EMPRESA ACTIVA", "Tema"
     "side_hover":         "#231f49",
     "side_activo":        "#6d5df6",   # pill del ítem activo
-    "side_marca":         "#ffffff",   # "Consultora"
-    "side_acento":        "#9c8dff",   # "BIZ-T"
+    "side_marca":         "#ffffff",   # nombre de la consultora
+    "side_acento":        "#5cb8e4",   # lema debajo del nombre (azul del logo)
     "side_promo_1":       "#6d5df6",   # gradiente tarjeta promo
     "side_promo_2":       "#8b5cf6",
 }
@@ -88,7 +88,7 @@ _CLARO = {
     "peligro_suave":  "#fdecec",
     "input_bg":       "#ffffff",
     "hover":          "#f2f3f9",
-    "seleccion":      "#eeecfe",
+    "seleccion":      "#dcd6fd",   # celdas elegidas: visible en un rango (como Excel)
     "sombra":         28,               # alpha (0..255) de la sombra de las cards
 }
 

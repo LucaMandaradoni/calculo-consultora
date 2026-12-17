@@ -58,32 +58,15 @@ class AccionesDeItems:
             return None
         return alta(self._empresa.id, nombre)
 
-    def eliminar_seleccionado(self, seccion, coleccion, etiqueta, tipo_esperado=None,
-                              mensaje_tipo_incorrecto=None):
-        """
-        Elimina el item seleccionado en `seccion`. Si se pasa `tipo_esperado`,
-        exige que la fila elegida sea de esa clase (la tabla de costos mezcla
-        unidades de negocio con componentes de costo).
-        """
-        if not self._empresa:
+    def eliminar(self, item, coleccion, titulo):
+        """Baja de `item` (pide confirmación). La llama el menú de clic derecho."""
+        if not self._empresa or item is None:
             return
-        item = seccion.obtener_item_seleccionado()
-
-        if tipo_esperado is not None and not isinstance(item, tipo_esperado):
-            self.avisar(f"Eliminar {etiqueta}",
-                        mensaje_tipo_incorrecto or f"Seleccioná un/a {etiqueta} de la tabla.")
-            return
-
-        if item is None:
-            self.avisar(f"Eliminar {etiqueta}", f"Seleccioná un/a {etiqueta}.")
-            return
-
-        if self.confirmar_eliminacion(item.nombre):
+        if self.confirmar_eliminacion(item.nombre, titulo):
             self._tab.controller.eliminar_de_empresa(self._empresa.id, coleccion, item.id)
 
-    def barra(self, texto_crear, texto_eliminar, al_crear, al_eliminar):
-        """Botonera de la tabla, ya conectada."""
-        barra = BarraAccionesTabla(texto_crear, texto_eliminar)
+    def barra(self, texto_crear, al_crear):
+        """Botonera de la tabla, ya conectada. Las bajas van por clic derecho."""
+        barra = BarraAccionesTabla(texto_crear)
         barra.btn_crear.clicked.connect(al_crear)
-        barra.btn_eliminar.clicked.connect(al_eliminar)
         return barra

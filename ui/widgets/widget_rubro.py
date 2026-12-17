@@ -16,6 +16,7 @@ from PySide6.QtCore import Qt
 from ui.tablas.inflacion import TablaElementosRubroModel
 from ui.helpers.tema import tema
 from ui.helpers.escala import escala
+from ui.widgets.tabla_editable import TablaEditable
 
 
 class WidgetRubro(QFrame):
@@ -87,8 +88,13 @@ class WidgetRubro(QFrame):
         body.setSpacing(10)
 
         self.model = TablaElementosRubroModel(controller=controller)
-        self.tabla = QTableView()
+        self.tabla = TablaEditable()
         self.tabla.setModel(self.model)
+        # Pegar un bloque desde Excel guarda y refresca una sola vez (el refresco
+        # reconstruye esta tarjeta: no puede pasar a mitad del pegado).
+        self.tabla.agrupar_cambios = controller.en_lote
+        self.tabla.opcion_eliminar = lambda _fila: ("Eliminar elemento", True)
+        self.tabla.eliminar_fila = self.eliminar_elemento_ui
         self.tabla.setMinimumHeight(180)
         self.tabla.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.tabla.resizeRowsToContents()
@@ -102,17 +108,17 @@ class WidgetRubro(QFrame):
 
         botones = QHBoxLayout()
         self.btn_agregar = QPushButton("➕  Elemento")
-        self.btn_eliminar = QPushButton("🗑  Elemento")
         self.btn_agregar.setCursor(Qt.PointingHandCursor)
-        self.btn_eliminar.setCursor(Qt.PointingHandCursor)
+        self.lbl_pista = QLabel("Clic derecho sobre un elemento para eliminarlo.")
         botones.addWidget(self.btn_agregar)
-        botones.addWidget(self.btn_eliminar)
+        botones.addSpacing(8)
+        botones.addWidget(self.lbl_pista)
+        botones.addStretch()
         body.addLayout(botones)
 
         layout.addWidget(self.body)
 
         self.btn_agregar.clicked.connect(self.crear_elemento_ui)
-        self.btn_eliminar.clicked.connect(self.eliminar_elemento_ui)
 
         self.body.setVisible(self._expandido)
 
@@ -188,11 +194,7 @@ class WidgetRubro(QFrame):
                 border: 1px solid {c['exito']}; border-radius: 8px; padding: 7px 12px; font-weight: 600; }}
             QPushButton:hover {{ background: {c['exito']}; color: #ffffff; }}
         """)
-        self.btn_eliminar.setStyleSheet(f"""
-            QPushButton {{ background: {c['peligro_suave']}; color: {c['peligro']};
-                border: 1px solid {c['peligro']}; border-radius: 8px; padding: 7px 12px; font-weight: 600; }}
-            QPushButton:hover {{ background: {c['peligro']}; color: #ffffff; }}
-        """)
+        self.lbl_pista.setStyleSheet(f"color: {c['texto_ter']}; font-size: {escala.px(12)}px;")
 
     # ---- datos ----
 
@@ -246,12 +248,10 @@ class WidgetRubro(QFrame):
         if ok and nombre and nombre != nombre_actual:
             self.controller.renombrar_elemento(self.empresa, self.rubro.id, elemento.id, nombre)
 
-    def eliminar_elemento_ui(self):
-        index = self.tabla.currentIndex()
-        if not index.isValid():
-            QMessageBox.information(self.window(), "Eliminar elemento", "Seleccioná un elemento de la tabla primero.")
+    def eliminar_elemento_ui(self, fila):
+        if not 0 <= fila < len(self.rubro.elementos):
             return
-        elemento = self.rubro.elementos[index.row()]
+        elemento = self.rubro.elementos[fila]
         confirmacion = QMessageBox.question(
             self.window(), "Eliminar elemento", f"¿Eliminar «{elemento.nombre}»?",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No
