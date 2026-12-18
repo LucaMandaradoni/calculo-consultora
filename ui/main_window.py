@@ -1031,6 +1031,9 @@ class MainWindow(QMainWindow):
         # Evita que un nombre largo infle el ancho y aplaste el botón de renombrar.
         selector.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         selector.setMinimumContentsLength(8)
+        # Se asigna antes de poblarlo: crear_empresa_ui() (primer uso, sin
+        # empresas guardadas) agrega la nueva empresa a self.selector_empresa.
+        self.selector_empresa = selector
         for empresa in self.controller.obtener_empresas():
             selector.addItem(empresa.nombre, empresa)
         if selector.count() > 0:
