@@ -14,6 +14,7 @@ from ui.tabs.datos_anio_pasado import TabDatosAnioPasado
 from ui.tabs.proyeccion_economica import TabProyeccion
 from ui.tabs.presupuesto_real import TabPresupuestoEconomicoReal
 from ui.tabs.graficos import TabGraficos
+from ui.tabs.tablero import TabTablero
 from ui.tabs.inflacion_rubro import TabInflacionRubro
 from ui.tabs.historial import TabHistorial
 from ui.tabs.escenarios import TabEscenarios
@@ -38,6 +39,9 @@ from ui.helpers.periodo import periodo
 # páginas con las mismas tablas del año pasado («Carga de Datos» y «Ventas
 # {año}»); ahora es una sola.
 NAV = [
+    # El tablero va primero: es lo que se ve al abrir la empresa (pedido de la
+    # contadora: un resumen con ventas, márgenes y punto de equilibrio al entrar).
+    ("📊", "Tablero",              "tab_tablero"),
     ("📥", f"Datos {anio_pasado()}", "tab_datos"),
     ("📈", "Proyección Económica", "tab_proyecciones"),
     ("🧪", "Escenarios",           "tab_escenarios"),
@@ -48,7 +52,7 @@ NAV = [
 ]
 
 # Leyenda de atajos que se muestra debajo de la navegación.
-LEYENDA_ATAJOS = ("Ctrl 1–7  páginas   ·   Ctrl Tab  subpestañas\n"
+LEYENDA_ATAJOS = ("Ctrl 1–8  páginas   ·   Ctrl Tab  subpestañas\n"
                   "Ctrl + / −  zoom   ·   F1  guía")
 
 #: Logo de la consultora (ui/assets). El isotipo es sólo el dibujo de cuadrados
@@ -66,7 +70,7 @@ ANCHO_BARRA = 258
 ANCHO_BARRA_COLAPSADA = 72
 
 #: Páginas sin la tira de indicadores (traen sus propios números o no aplican).
-PAGINAS_SIN_KPI = ("tab_inflacion", "tab_escenarios", "tab_historial")
+PAGINAS_SIN_KPI = ("tab_tablero", "tab_inflacion", "tab_escenarios", "tab_historial")
 
 
 class NavButton(QPushButton):
@@ -121,7 +125,7 @@ class NavButton(QPushButton):
         self.lbl_aviso.setText("⚠️" if visible else "")
 
     def aplicar_estado(self, forzar=False):
-        # Reconstruir el QSS de los 7 botones en cada navegación es caro y sólo
+        # Reconstruir el QSS de los 8 botones en cada navegación es caro y sólo
         # cambian dos (el que se va y el que llega).
         activo = self.isChecked()
         if not forzar and activo == getattr(self, "_estado_pintado", None):
@@ -337,7 +341,7 @@ class MainWindow(QMainWindow):
     #: Zoom del contenido: E acerca, R aleja.
     _TECLAS_ZOOM = {Qt.Key_E: "aumentar", Qt.Key_R: "disminuir"}
 
-    #: Atajos con Ctrl (los estándar de Windows). Ctrl+1..7 van aparte.
+    #: Atajos con Ctrl (los estándar de Windows). Ctrl+1..8 van aparte.
     _ATAJOS_CTRL = {
         Qt.Key_Tab: "subtab_siguiente",
         Qt.Key_Backtab: "subtab_anterior",
@@ -397,7 +401,7 @@ class MainWindow(QMainWindow):
         return True
 
     def _atajo_ctrl(self, key, shift):
-        """Ctrl+1..7, Ctrl+Tab, Ctrl+RePág/AvPág, Ctrl +/−/0, Ctrl+B, Ctrl+N."""
+        """Ctrl+1..8, Ctrl+Tab, Ctrl+RePág/AvPág, Ctrl +/−/0, Ctrl+B, Ctrl+N."""
         if QApplication.activePopupWidget() is not None:
             return False
         if QApplication.activeModalWidget() is not None:
@@ -475,6 +479,10 @@ class MainWindow(QMainWindow):
 
         root.addWidget(self._crear_sidebar())
         root.addWidget(self._crear_contenido(), stretch=1)
+        # Estado inicial de la primera página (título e indicadores): antes sólo se
+        # fijaba al navegar y al abrir se veían la tira y las tarjetas a la vez.
+        self.lbl_pagina.setText(self.nav_buttons[0].lbl_texto.text())
+        self._actualizar_kpis_visibles()
 
     # ---- sidebar ----
 
@@ -628,6 +636,7 @@ class MainWindow(QMainWindow):
         _pol.setHorizontalPolicy(QSizePolicy.Ignored)
         self.stack.setSizePolicy(_pol)
 
+        self.tab_tablero = TabTablero(self.controller)
         self.tab_datos = TabDatosAnioPasado(self.controller)
         self.tab_proyecciones = TabProyeccion(self.controller)
         self.tab_escenarios = TabEscenarios(self.controller)
@@ -829,9 +838,11 @@ class MainWindow(QMainWindow):
             f"2) En «Datos {anio_pasado()}» cargá los parámetros (ganancia deseada, markup, "
             "dólar) y las ventas, costos y gastos del año pasado.\n"
             "3) Mirá la proyección y compará contra los datos reales en «Presupuesto Real».\n"
-            "4) En «Escenarios» probá cambios (ej. gastos −10 % desde abril) sin tocar los datos.\n\n"
+            "4) En «Tablero» mirá ventas, márgenes, ganancia y punto de equilibrio, "
+            "filtrando por meses.\n"
+            "5) En «Escenarios» probá cambios (ej. gastos −10 % desde abril) sin tocar los datos.\n\n"
             "Teclado:\n"
-            "  Ctrl+1 … Ctrl+7   ir a cada página\n"
+            "  Ctrl+1 … Ctrl+8   ir a cada página\n"
             "  Ctrl+Tab / Ctrl+Shift+Tab   siguiente / anterior subpestaña\n"
             "  Ctrl+Shift+← / →   ver Ene–Jun, Jul–Dic o el año completo en las tablas\n"
             "  Flechas, Enter (baja una fila) y Tab (columna siguiente) en las tablas\n"
@@ -922,7 +933,7 @@ class MainWindow(QMainWindow):
 
     # -------------------------------- zoom perezoso --------------------------------
     # Aplicar el zoom re-estila el subárbol de la página (fuentes de tablas y
-    # pestañas + alto de fila). Hacerlo sobre las 7 páginas a la vez costaba
+    # pestañas + alto de fila). Hacerlo sobre las 8 páginas a la vez costaba
     # segundos (re-polish de todo el árbol). Se re-estila sólo la página visible;
     # las demás quedan marcadas y se re-estilan al abrirlas.
 
@@ -949,6 +960,11 @@ class MainWindow(QMainWindow):
         # la escala nueva. SÓLO los VISIBLES: medir el ancho de tablas de sub-pestañas
         # ocultas es lo más caro y no se ve; cada sección oculta se pone al día sola
         # al mostrarse (ver su showEvent).
+        # Una página que se re-estila entera (el Tablero) lo declara con su propio
+        # `_aplicar_zoom`; las demás lo hacen por sección, en el recorrido de abajo.
+        zoom_de_pagina = getattr(pagina, "_aplicar_zoom", None)
+        if zoom_de_pagina is not None:
+            zoom_de_pagina()
         for widget in pagina.findChildren(QWidget):
             if not widget.isVisible():
                 continue
@@ -1057,7 +1073,7 @@ class MainWindow(QMainWindow):
         self.empresa_seleccionada = empresa
 
         self.actualizar_kpi(empresa)
-        # Las siete páginas quedan viejas, pero sólo se recalcula la que está a la
+        # Las ocho páginas quedan viejas, pero sólo se recalcula la que está a la
         # vista: las demás esperan a que el usuario las abra.
         self._marcar_paginas_desactualizadas()
         self._refrescar_pagina(self.stack.currentIndex())

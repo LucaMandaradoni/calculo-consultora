@@ -608,3 +608,21 @@ class EmpresaController(QObject):
         con_escenario = simulacion.estado_de_resultados(
             simulacion.calcular_resultados(empresa, escenario))
         return {"base": base, "escenario": con_escenario}
+
+    # ------------------------------ tablero de KPIs ------------------------------
+
+    def tablero(self, empresa):
+        """
+        Datos del tablero: las series del año con el dato REAL donde está cargado
+        y la proyección donde todavía no (igual que la tabla Resumen real), y qué
+        meses ya tienen ventas reales. El último de esos es el «último mes» de
+        los indicadores; None si todavía no se cargó ninguno.
+        """
+        series = self.resumen_series(empresa, "real")
+        ventas_reales = self.serie_real_total(empresa, "ventas")
+        meses_reales = [m for m in range(MESES_DEL_ANIO) if ventas_reales[m]]
+        return {
+            "series": series,
+            "meses_reales": meses_reales,
+            "ultimo_mes_real": meses_reales[-1] if meses_reales else None,
+        }
