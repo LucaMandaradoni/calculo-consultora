@@ -1,0 +1,660 @@
+"""
+Tab «Tablero»: los indicadores de la empresa de un vistazo.
+
+Arriba, un filtro de meses (desde / hasta, o los atajos Año · A la fecha ·
+Último mes) que manda sobre todo lo demás, como el filtro de fechas de un
+tablero de Data Studio. Debajo, las tarjetas del período: ventas, costos,
+margen bruto, gastos de estructura, ganancia neta y punto de equilibrio, cada
+una con el dato del último mes cargado. Al pie, el gráfico (mensual o
+acumulado) y el detalle mes a mes.
+
+Los números salen de lo que pasó (dato real) y, en los meses que todavía no lo
+tienen, de la proyección. El punto de equilibrio se calcula con el margen bruto
+del período, no con el markup (ver backend/indicadores.py).
+"""
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QCursor, QFont, QPainter, QPen
+from PySide6.QtCharts import (
+    QBarCategoryAxis, QBarSet, QChart, QChartView, QLineSeries,
+    QStackedBarSeries, QValueAxis,
+)
+from PySide6.QtWidgets import (
+    QAbstractItemView, QComboBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
+    QLabel, QPushButton, QSizePolicy, QTableWidget, QTableWidgetItem, QTabWidget,
+    QToolTip, QVBoxLayout, QWidget,
+)
+
+from backend import indicadores as kpi
+from helpers.calendario import MESES_DEL_ANIO, MESES_NOMBRES, nombre_mes
+from ui.helpers.escala import escala
+from ui.helpers.estilos import estilo_combo, estilos_zoom_contenido
+from ui.helpers.formato import formatear_monto, formatear_porcentaje
+from ui.helpers.tablas import hacer_tabla_proporcional
+from ui.helpers.tema import tema
+from ui.tabs.graficos import _COLOR_PROY, _escala
+from ui.widgets.boton_ayuda import BotonAyuda
+
+AYUDA = (
+    "Los números son los reales de cada mes; donde todavía no se cargaron, se usa "
+    "la proyección (en el gráfico, las barras grises).\n\n"
+    "Margen bruto % = (ventas − costos) ÷ ventas.\n"
+    "Punto de equilibrio = gastos de estructura ÷ margen bruto %: es lo que hay que "
+    "vender para que la ganancia neta dé cero. Se calcula con el margen que "
+    "realmente dio el período, no con el markup cargado.\n\n"
+    "Con «Acumulado» se ve cómo crecen las ventas contra el punto de equilibrio "
+    "desde el primer mes elegido: cuando la línea de ventas pasa por encima, el "
+    "período ya cubrió sus gastos.\n\n"
+    "Pasá el mouse por el gráfico para ver cada valor."
+)
+
+PRESET_ANIO = "anio"
+PRESET_A_LA_FECHA = "a_la_fecha"
+PRESET_ULTIMO_MES = "ultimo_mes"
+
+# (etiqueta, clave, formato) de las filas del detalle mensual.
+# formato: "monto" | "pct" | "cobertura"
+FILAS_DETALLE = [
+    ("Ventas", "ventas", "monto"),
+    ("Costos", "costos", "monto"),
+    ("Margen bruto", "bruto", "monto"),
+    ("Margen bruto %", "margen_bruto", "pct"),
+    ("Gastos de estructura", "gastos", "monto"),
+    ("Ganancia neta", "neta", "monto"),
+    ("Margen neto %", "margen_neto", "pct"),
+    ("Punto de equilibrio", "equilibrio", "monto"),
+    ("Ventas / equilibrio", "cobertura", "cobertura"),
+]
+# Filas acumuladas desde el primer mes del filtro.
+FILAS_ACUMULADAS = [
+    ("Ventas acumuladas", "ventas", "monto"),
+    ("Equilibrio acumulado", "equilibrio", "monto"),
+    ("Ventas / equilibrio acum.", "cobertura", "cobertura"),
+]
+
+SIN_EQUILIBRIO = "sin margen"
+
+
+def _monto(valor):
+    texto = formatear_monto(abs(valor))
+    return f"−${texto}" if valor < 0 else f"${texto}"
+
+
+def _pct(fraccion):
+    if fraccion is None:
+        return "—"
+    return formatear_porcentaje(fraccion * 100).replace("-", "−")
+
+
+def _rango_meses(desde, hasta):
+    if desde == hasta:
+        return nombre_mes(desde).capitalize()
+    return f"{nombre_mes(desde).capitalize()}–{nombre_mes(hasta)}"
+
+
+class _Tarjeta(QFrame):
+    """Tarjeta de un indicador: título, valor, una línea de detalle y el último mes."""
+
+    def __init__(self, titulo, tooltip):
+        super().__init__()
+        self.setObjectName("TarjetaKpi")
+        self.setToolTip(tooltip)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(14, 10, 14, 10)
+        lay.setSpacing(2)
+        self.lbl_titulo = QLabel(titulo.upper())
+        self.lbl_valor = QLabel("—")
+        self.lbl_detalle = QLabel()
+        self.lbl_ultimo = QLabel()
+        for lbl in (self.lbl_titulo, self.lbl_detalle, self.lbl_ultimo):
+            lbl.setWordWrap(True)
+        for lbl in (self.lbl_titulo, self.lbl_valor, self.lbl_detalle, self.lbl_ultimo):
+            lay.addWidget(lbl)
+        lay.addStretch()
+        self._color_valor = "texto"
+        self._color_detalle = "texto_sec"
+        self.aplicar_tema()
+
+    def set_datos(self, valor, detalle="", color_valor="texto",
+                  color_detalle="texto_sec", ultimo=None):
+        self.lbl_valor.setText(valor)
+        self.lbl_detalle.setText(detalle)
+        self.lbl_detalle.setVisible(bool(detalle))
+        self.lbl_ultimo.setText(ultimo or "")
+        self.lbl_ultimo.setVisible(bool(ultimo))
+        self._color_valor = color_valor
+        self._color_detalle = color_detalle
+        self.aplicar_tema()
+
+    def aplicar_tema(self):
+        c = tema.c
+        px = escala.px
+        self.setStyleSheet(
+            f"#TarjetaKpi {{ background: {c['superficie']}; border: 1px solid {c['borde']};"
+            f" border-radius: 14px; }}")
+        self.lbl_titulo.setStyleSheet(
+            f"color: {c['texto_sec']}; font-size: {px(11)}px; font-weight: 700;"
+            f" letter-spacing: 0.5px;")
+        self.lbl_valor.setStyleSheet(
+            f"color: {c[self._color_valor]}; font-size: {px(20)}px; font-weight: 800;")
+        self.lbl_detalle.setStyleSheet(
+            f"color: {c[self._color_detalle]}; font-size: {px(12)}px; font-weight: 600;")
+        self.lbl_ultimo.setStyleSheet(
+            f"color: {c['texto_ter']}; font-size: {px(11)}px; padding-top: 4px;"
+            f" border-top: 1px solid {c['borde_suave']};")
+
+
+class TabTablero(QWidget):
+    """Tablero de KPIs con punto de equilibrio y gráfico filtrable por meses."""
+
+    def __init__(self, controller):
+        super().__init__()
+        self.controller = controller
+        self.empresa = None
+        self.datos = None
+        self.desde = 0
+        self.hasta = MESES_DEL_ANIO - 1
+        self.preset = PRESET_ANIO
+        self.vista_acumulada = False
+        self._actualizando = False
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 12, 12, 12)
+        lay.setSpacing(10)
+
+        lay.addLayout(self._crear_encabezado())
+
+        self.lbl_origen = QLabel()
+        self.lbl_origen.setWordWrap(True)
+        lay.addWidget(self.lbl_origen)
+
+        self.grilla = QGridLayout()
+        self.grilla.setSpacing(12)
+        self.t_ventas = _Tarjeta("Ventas", "Ventas del período (A + B, todas las unidades).")
+        self.t_costos = _Tarjeta("Costos", "Costos variables del período.")
+        self.t_bruto = _Tarjeta("Margen bruto", "Ventas − costos, y su % sobre las ventas.")
+        self.t_gastos = _Tarjeta("Gastos de estructura", "Gastos fijos del período.")
+        self.t_neta = _Tarjeta("Ganancia neta", "Margen bruto − gastos de estructura.")
+        self.t_equilibrio = _Tarjeta(
+            "Punto de equilibrio",
+            "Venta necesaria para cubrir los gastos con el margen bruto del período.")
+        self.tarjetas = [self.t_ventas, self.t_costos, self.t_bruto,
+                         self.t_gastos, self.t_neta, self.t_equilibrio]
+        for i, tarjeta in enumerate(self.tarjetas):
+            self.grilla.addWidget(tarjeta, 0, i)
+        lay.addLayout(self.grilla)
+
+        self.tabs = QTabWidget()
+        self.tabs.setDocumentMode(True)
+        self.tabs.addTab(self._crear_pagina_grafico(), "Gráfico")
+        self.tabla = self._crear_tabla()
+        self.tabs.addTab(self.tabla, "Detalle mensual")
+        lay.addWidget(self.tabs, stretch=1)
+
+        tema.cambiado.connect(self._aplicar_tema)
+        self._aplicar_tema()
+
+    # ------------------------------------------------------------ armado
+
+    def _crear_encabezado(self):
+        fila = QHBoxLayout()
+        fila.setSpacing(8)
+        self.encabezado = QLabel()
+        self.ayuda = BotonAyuda(AYUDA)
+        fila.addWidget(self.encabezado)
+        fila.addWidget(self.ayuda)
+        fila.addStretch()
+
+        self.lbl_periodo = QLabel("Meses:")
+        self.combo_desde = QComboBox()
+        self.combo_hasta = QComboBox()
+        for combo in (self.combo_desde, self.combo_hasta):
+            combo.addItems([m.capitalize() for m in MESES_NOMBRES])
+            combo.currentIndexChanged.connect(self._on_combo)
+        self.combo_desde.setToolTip("Primer mes del período")
+        self.combo_hasta.setToolTip("Último mes del período")
+        self.lbl_a = QLabel("a")
+        fila.addWidget(self.lbl_periodo)
+        fila.addWidget(self.combo_desde)
+        fila.addWidget(self.lbl_a)
+        fila.addWidget(self.combo_hasta)
+
+        self.botones_preset = {}
+        for clave, texto, tip in (
+            (PRESET_ANIO, "Año", "Enero a diciembre (real + proyección)"),
+            (PRESET_A_LA_FECHA, "A la fecha", "Desde enero hasta el último mes con ventas reales"),
+            (PRESET_ULTIMO_MES, "Último mes", "Sólo el último mes con ventas reales"),
+        ):
+            btn = QPushButton(texto)
+            btn.setCheckable(True)
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.setToolTip(tip)
+            btn.clicked.connect(lambda _c=False, p=clave: self._aplicar_preset(p))
+            self.botones_preset[clave] = btn
+            fila.addWidget(btn)
+        return fila
+
+    def _crear_pagina_grafico(self):
+        pagina = QWidget()
+        lay = QVBoxLayout(pagina)
+        lay.setContentsMargins(0, 8, 0, 0)
+        lay.setSpacing(6)
+
+        fila = QHBoxLayout()
+        fila.setSpacing(6)
+        self.btn_mensual = QPushButton("Mensual")
+        self.btn_acumulado = QPushButton("Acumulado")
+        self.btn_mensual.setToolTip("Ventas de cada mes contra su punto de equilibrio")
+        self.btn_acumulado.setToolTip(
+            "Ventas acumuladas contra el punto de equilibrio acumulado")
+        for btn, acumulado in ((self.btn_mensual, False), (self.btn_acumulado, True)):
+            btn.setCheckable(True)
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.clicked.connect(lambda _c=False, a=acumulado: self._set_vista(a))
+            fila.addWidget(btn)
+        fila.addStretch()
+        lay.addLayout(fila)
+
+        self.chart_view = QChartView()
+        self.chart_view.setRenderHint(QPainter.Antialiasing)
+        self.chart_view.setMinimumHeight(escala.px(220))
+        lay.addWidget(self.chart_view, stretch=1)
+        return pagina
+
+    @staticmethod
+    def _crear_tabla():
+        tabla = QTableWidget(len(FILAS_DETALLE) + len(FILAS_ACUMULADAS), 0)
+        tabla.setVerticalHeaderLabels([f[0] for f in FILAS_DETALLE + FILAS_ACUMULADAS])
+        tabla.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        tabla.setSelectionMode(QAbstractItemView.ContiguousSelection)
+        tabla.verticalHeader().setSectionResizeMode(QHeaderView.Fixed)
+        return tabla
+
+    # ------------------------------------------------------------ tema / zoom
+
+    def _aplicar_tema(self):
+        c = tema.c
+        px = escala.px
+        self.encabezado.setStyleSheet(
+            f"font-size: {px(16)}px; font-weight: 700; color: {c['texto']};")
+        self.ayuda.aplicar_tema()
+        texto_sec = f"color: {c['texto_sec']}; font-size: {px(13)}px;"
+        self.lbl_origen.setStyleSheet(texto_sec)
+        self.lbl_periodo.setStyleSheet(texto_sec + " font-weight: 600;")
+        self.lbl_a.setStyleSheet(texto_sec)
+        combo = estilo_combo().replace("padding: 8px 12px", "padding: 4px 10px").replace(
+            "font-size: 14px", f"font-size: {px(13)}px")
+        for cb in (self.combo_desde, self.combo_hasta):
+            cb.setStyleSheet(combo)
+        pill = (
+            f"QPushButton {{ background: {c['superficie']}; color: {c['texto']};"
+            f" border: 1px solid {c['borde']}; border-radius: 9px; padding: 5px 12px;"
+            f" font-size: {px(13)}px; font-weight: 600; }}"
+            f"QPushButton:hover {{ border-color: {c['primario']}; }}"
+            f"QPushButton:checked {{ background: {c['primario']}; color: {c['sobre_primario']};"
+            f" border-color: {c['primario']}; }}")
+        for btn in list(self.botones_preset.values()) + [self.btn_mensual, self.btn_acumulado]:
+            btn.setStyleSheet(pill)
+        self.chart_view.setStyleSheet(
+            f"background: {c['superficie']}; border: 1px solid {c['borde']}; border-radius: 14px;")
+        for tarjeta in self.tarjetas:
+            tarjeta.aplicar_tema()
+        self.tabla.setStyleSheet(estilos_zoom_contenido() + (
+            f"QHeaderView::section:vertical {{ padding: 0 {px(10)}px; }}"))
+        self.tabla.verticalHeader().setDefaultSectionSize(px(30))
+        self.tabla.horizontalHeader().setMinimumSectionSize(px(46))
+        self._pintar()
+
+    def _aplicar_zoom(self):
+        self._aplicar_tema()
+
+    # ------------------------------------------------------------ datos
+
+    def refrescar(self, empresa):
+        cambio = empresa is not self.empresa
+        self.empresa = empresa
+        if empresa is None:
+            return
+        self.datos = self.controller.tablero(empresa)
+        if cambio:
+            self.preset = PRESET_ANIO
+        if self.preset is not None:
+            self._aplicar_preset(self.preset, pintar=False)
+        self._pintar()
+
+    def _ultimo_mes(self):
+        return self.datos["ultimo_mes_real"] if self.datos else None
+
+    # ------------------------------------------------------------ filtro
+
+    def _aplicar_preset(self, preset, pintar=True):
+        ultimo = self._ultimo_mes()
+        if preset == PRESET_A_LA_FECHA and ultimo is not None:
+            rango = (0, ultimo)
+        elif preset == PRESET_ULTIMO_MES and ultimo is not None:
+            rango = (ultimo, ultimo)
+        else:
+            # Sin meses reales, «A la fecha» y «Último mes» no tienen sentido.
+            preset = PRESET_ANIO if ultimo is None else preset
+            rango = (0, MESES_DEL_ANIO - 1)
+        self.preset = preset
+        self.desde, self.hasta = rango
+        if pintar:
+            self._pintar()
+
+    def _on_combo(self):
+        if self._actualizando:
+            return
+        desde = self.combo_desde.currentIndex()
+        hasta = self.combo_hasta.currentIndex()
+        # Si se cruzan, el otro extremo acompaña.
+        if self.sender() is self.combo_desde and hasta < desde:
+            hasta = desde
+        elif self.sender() is self.combo_hasta and desde > hasta:
+            desde = hasta
+        self.desde, self.hasta = desde, hasta
+        self.preset = self._preset_que_coincide()
+        self._pintar()
+
+    def _preset_que_coincide(self):
+        ultimo = self._ultimo_mes()
+        if (self.desde, self.hasta) == (0, MESES_DEL_ANIO - 1):
+            return PRESET_ANIO
+        if ultimo is not None and (self.desde, self.hasta) == (0, ultimo):
+            return PRESET_A_LA_FECHA
+        if ultimo is not None and self.desde == self.hasta == ultimo:
+            return PRESET_ULTIMO_MES
+        return None
+
+    def _set_vista(self, acumulada):
+        self.vista_acumulada = acumulada
+        self._pintar()
+
+    # ------------------------------------------------------------ pintar
+
+    def _pintar(self):
+        if not hasattr(self, "tabla"):
+            return
+        self._actualizando = True
+        self.combo_desde.setCurrentIndex(self.desde)
+        self.combo_hasta.setCurrentIndex(self.hasta)
+        self._actualizando = False
+        hay_real = self._ultimo_mes() is not None
+        for clave, btn in self.botones_preset.items():
+            btn.setChecked(clave == self.preset)
+            btn.setEnabled(clave == PRESET_ANIO or hay_real)
+        self.btn_mensual.setChecked(not self.vista_acumulada)
+        self.btn_acumulado.setChecked(self.vista_acumulada)
+
+        if self.empresa is None or self.datos is None:
+            return
+        self.encabezado.setText(f"{self.empresa.nombre} · {self.empresa.anio_base}")
+        texto = self._texto_origen()
+        ultimo = self._ultimo_mes()
+        if ultimo is not None and not (self.desde == self.hasta == ultimo):
+            texto += (f" Al pie de cada tarjeta, el último mes cargado "
+                      f"({nombre_mes(ultimo)}).")
+        self.lbl_origen.setText(texto)
+        self._pintar_tarjetas()
+        self._pintar_tabla()
+        self.chart_view.setChart(self._construir_chart())
+
+    def _texto_origen(self):
+        reales = [m for m in self.datos["meses_reales"] if self.desde <= m <= self.hasta]
+        periodo = _rango_meses(self.desde, self.hasta)
+        total = self.hasta - self.desde + 1
+        if not reales:
+            return f"{periodo}: todavía sin ventas reales cargadas, todo es proyección."
+        if len(reales) == total:
+            return f"{periodo}: todo con datos reales."
+        nombres = ", ".join(nombre_mes(m) for m in reales)
+        return (f"{periodo}: datos reales de {nombres}; el resto de los meses, "
+                f"proyectados.")
+
+    def _pintar_tarjetas(self):
+        series = self.datos["series"]
+        p = kpi.indicadores_del_periodo(series, self.desde, self.hasta)
+        ultimo = self._ultimo_mes()
+        u = None
+        if ultimo is not None and not (self.desde == self.hasta == ultimo):
+            u = kpi.indicadores_del_periodo(series, ultimo, ultimo)
+        etiqueta_u = nombre_mes(ultimo).capitalize() if ultimo is not None else ""
+
+        def linea_u(texto):
+            return f"{etiqueta_u}: {texto}" if u is not None else None
+
+        def sobre_ventas(valor, ventas):
+            return f"{_pct(valor / ventas)} de las ventas" if ventas else ""
+
+        self.t_ventas.set_datos(
+            _monto(p["ventas"]), "", ultimo=linea_u(_monto(u["ventas"])) if u else None)
+        self.t_costos.set_datos(
+            _monto(p["costos"]), sobre_ventas(p["costos"], p["ventas"]),
+            ultimo=linea_u(_monto(u["costos"])) if u else None)
+        self.t_bruto.set_datos(
+            _monto(p["bruto"]), f"Margen bruto {_pct(p['margen_bruto'])}",
+            color_valor="texto" if p["bruto"] >= 0 else "peligro",
+            color_detalle="primario",
+            ultimo=linea_u(_pct(u["margen_bruto"])) if u else None)
+        self.t_gastos.set_datos(
+            _monto(p["gastos"]), sobre_ventas(p["gastos"], p["ventas"]),
+            ultimo=linea_u(_monto(u["gastos"])) if u else None)
+        color_neta = "exito" if p["neta"] >= 0 else "peligro"
+        self.t_neta.set_datos(
+            _monto(p["neta"]), f"Margen neto {_pct(p['margen_neto'])}",
+            color_valor=color_neta, color_detalle=color_neta,
+            ultimo=linea_u(f"{_monto(u['neta'])} · {_pct(u['margen_neto'])}") if u else None)
+
+        detalle, color = self._texto_cobertura(p)
+        self.t_equilibrio.set_datos(
+            _monto(p["equilibrio"]) if p["equilibrio"] is not None else SIN_EQUILIBRIO,
+            detalle, color_valor="ambar", color_detalle=color,
+            ultimo=linea_u(_monto(u["equilibrio"]) if u["equilibrio"] is not None
+                           else SIN_EQUILIBRIO) if u else None)
+
+    @staticmethod
+    def _texto_cobertura(p):
+        if p["equilibrio"] is None:
+            if not p["ventas"]:
+                return "Sin ventas en el período", "texto_sec"
+            return "El margen no cubre ningún gasto", "peligro"
+        diferencia = p["ventas"] - p["equilibrio"]
+        if diferencia >= 0:
+            return f"Cubierto: ventas {_pct(p['cobertura'])} del equilibrio", "exito"
+        return f"Faltan {_monto(-diferencia)} ({_pct(p['cobertura'])})", "peligro"
+
+    # ------------------------------------------------------------ tabla
+
+    def _pintar_tabla(self):
+        series = self.datos["series"]
+        meses = list(range(self.desde, self.hasta + 1))
+        por_mes = kpi.indicadores_por_mes(series)
+        acumulados = kpi.indicadores_acumulados(series, self.desde, self.hasta)
+        periodo = kpi.indicadores_del_periodo(series, self.desde, self.hasta)
+        reales = set(self.datos["meses_reales"])
+        c = tema.c
+
+        self.tabla.setColumnCount(len(meses) + 1)
+        encabezados = [nombre_mes(m) if m in reales else f"{nombre_mes(m)}*" for m in meses]
+        self.tabla.setHorizontalHeaderLabels(encabezados + ["Período"])
+        for col, m in enumerate(meses):
+            item = self.tabla.horizontalHeaderItem(col)
+            item.setToolTip("Dato real" if m in reales else "Proyectado (sin dato real)")
+
+        def celda(valor, formato, clave, proyectado=False, negrita=False):
+            if formato == "monto":
+                texto = _monto(valor) if valor is not None else SIN_EQUILIBRIO
+            elif formato == "cobertura":
+                texto = _pct(valor)
+            else:
+                texto = _pct(valor)
+            item = QTableWidgetItem(texto)
+            item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            color = c["texto_ter"] if proyectado else c["texto"]
+            if clave == "neta" and valor is not None:
+                color = c["exito"] if valor >= 0 else c["peligro"]
+            elif formato == "cobertura" and valor is not None:
+                color = c["exito"] if valor >= 1 else c["peligro"]
+            elif clave == "equilibrio" and valor is None:
+                color = c["peligro"]
+                item.setToolTip("El margen bruto no alcanza para cubrir los gastos.")
+            item.setForeground(QColor(color))
+            if negrita:
+                fuente = item.font()
+                fuente.setBold(True)
+                item.setFont(fuente)
+            return item
+
+        for fila, (_t, clave, formato) in enumerate(FILAS_DETALLE):
+            for col, m in enumerate(meses):
+                self.tabla.setItem(fila, col, celda(
+                    por_mes[m][clave], formato, clave, m not in reales))
+            self.tabla.setItem(fila, len(meses), celda(
+                periodo[clave], formato, clave, negrita=True))
+        base = len(FILAS_DETALLE)
+        for i, (_t, clave, formato) in enumerate(FILAS_ACUMULADAS):
+            for col, m in enumerate(meses):
+                self.tabla.setItem(base + i, col, celda(
+                    acumulados[col][clave], formato, clave, m not in reales))
+            self.tabla.setItem(base + i, len(meses), celda(
+                periodo[clave], formato, clave, negrita=True))
+
+        if not hasattr(self, "_ajustador"):
+            self._ajustador = hacer_tabla_proporcional(self.tabla)
+        else:
+            self._ajustador.programar()
+
+    # ------------------------------------------------------------ gráfico
+
+    def _construir_chart(self):
+        c = tema.c
+        series = self.datos["series"]
+        meses = list(range(self.desde, self.hasta + 1))
+        reales = set(self.datos["meses_reales"])
+
+        if self.vista_acumulada:
+            filas = kpi.indicadores_acumulados(series, self.desde, self.hasta)
+        else:
+            por_mes = kpi.indicadores_por_mes(series)
+            filas = [por_mes[m] for m in meses]
+        ventas = [f["ventas"] for f in filas]
+        equilibrio = [f["equilibrio"] for f in filas]
+
+        maximo = max([abs(v) for v in ventas] + [e for e in equilibrio if e] + [1.0])
+        div, sufijo = _escala(maximo)
+
+        chart = QChart()
+        chart.setBackgroundVisible(False)
+        chart.setAnimationOptions(QChart.NoAnimation)
+        fuente = QFont()
+        fuente.setPointSize(12)
+        fuente.setBold(True)
+        chart.setTitleFont(fuente)
+        chart.setTitleBrush(QColor(c["texto"]))
+        modo = "acumuladas" if self.vista_acumulada else "por mes"
+        chart.setTitle(f"Ventas {modo} vs. punto de equilibrio · "
+                       f"{_rango_meses(self.desde, self.hasta)}")
+
+        eje_x = QBarCategoryAxis()
+        eje_x.append([nombre_mes(m) for m in meses])
+        eje_x.setLabelsColor(QColor(c["texto_sec"]))
+        eje_x.setGridLineVisible(False)
+        chart.addAxis(eje_x, Qt.AlignBottom)
+
+        eje_y = QValueAxis()
+        eje_y.setTitleText(sufijo)
+        eje_y.setTitleBrush(QColor(c["texto_sec"]))
+        eje_y.setLabelFormat("%.1f")
+        minimo = min(ventas + [0.0])
+        eje_y.setRange(min(0.0, minimo / div * 1.12), maximo / div * 1.15)
+        eje_y.setLabelsColor(QColor(c["texto_sec"]))
+        eje_y.setGridLineColor(QColor(c["borde"]))
+        chart.addAxis(eje_y, Qt.AlignLeft)
+
+        etiqueta_ventas = "Ventas acumuladas" if self.vista_acumulada else "Ventas"
+        if self.vista_acumulada:
+            s_ventas = QLineSeries()
+            s_ventas.setName(etiqueta_ventas)
+            for i, v in enumerate(ventas):
+                s_ventas.append(i, v / div)
+            pen = QPen(QColor(c["primario"]))
+            pen.setWidth(3)
+            s_ventas.setPen(pen)
+            s_ventas.setPointsVisible(True)
+            s_ventas.hovered.connect(
+                lambda punto, estado: self._tooltip_linea(punto, estado, ventas, meses,
+                                                          etiqueta_ventas))
+            chart.addSeries(s_ventas)
+            s_ventas.attachAxis(eje_x)
+            s_ventas.attachAxis(eje_y)
+        else:
+            # Una barra por mes: violeta si el dato es real, gris si es proyectado.
+            set_real = QBarSet("Ventas reales")
+            set_proy = QBarSet("Ventas proyectadas")
+            for m, v in zip(meses, ventas):
+                set_real.append(v / div if m in reales else 0.0)
+                set_proy.append(0.0 if m in reales else v / div)
+            set_real.setColor(QColor(c["primario"]))
+            set_real.setBorderColor(QColor(c["primario"]))
+            set_proy.setColor(QColor(_COLOR_PROY))
+            set_proy.setBorderColor(QColor(_COLOR_PROY))
+            barras = QStackedBarSeries()
+            barras.setBarWidth(0.6)
+            for barset in (set_real, set_proy):
+                barset.hovered.connect(
+                    lambda estado, i: self._tooltip_barra(estado, i, meses, ventas, equilibrio))
+                barras.append(barset)
+            chart.addSeries(barras)
+            barras.attachAxis(eje_x)
+            barras.attachAxis(eje_y)
+            if not reales.intersection(meses):
+                chart.legend().markers(barras)[0].setVisible(False)
+            elif reales.issuperset(meses):
+                chart.legend().markers(barras)[1].setVisible(False)
+
+        s_eq = QLineSeries()
+        s_eq.setName("Punto de equilibrio" + (" acumulado" if self.vista_acumulada else ""))
+        for i, e in enumerate(equilibrio):
+            if e is not None:
+                s_eq.append(i, e / div)
+        pen_eq = QPen(QColor(c["ambar"]))
+        pen_eq.setWidth(3)
+        if self.vista_acumulada:
+            pen_eq.setStyle(Qt.DashLine)
+        s_eq.setPen(pen_eq)
+        s_eq.setPointsVisible(True)
+        s_eq.hovered.connect(
+            lambda punto, estado: self._tooltip_linea(punto, estado, equilibrio, meses,
+                                                      s_eq.name()))
+        chart.addSeries(s_eq)
+        s_eq.attachAxis(eje_x)
+        s_eq.attachAxis(eje_y)
+
+        leyenda = chart.legend()
+        leyenda.setVisible(True)
+        leyenda.setAlignment(Qt.AlignBottom)
+        leyenda.setLabelColor(QColor(c["texto_sec"]))
+        return chart
+
+    def _tooltip_barra(self, estado, indice, meses, ventas, equilibrio):
+        if not estado:
+            QToolTip.hideText()
+            return
+        m = meses[indice]
+        origen = "real" if m in self.datos["meses_reales"] else "proyectado"
+        eq = equilibrio[indice]
+        texto = (f"{nombre_mes(m).capitalize()} ({origen})\n"
+                 f"Ventas: {_monto(ventas[indice])}\n"
+                 f"Equilibrio: {_monto(eq) if eq is not None else SIN_EQUILIBRIO}")
+        QToolTip.showText(QCursor.pos(), texto, self.chart_view)
+
+    def _tooltip_linea(self, punto, estado, valores, meses, nombre):
+        if not estado:
+            QToolTip.hideText()
+            return
+        i = min(max(round(punto.x()), 0), len(meses) - 1)
+        valor = valores[i]
+        texto = (f"{nombre_mes(meses[i]).capitalize()} · {nombre}\n"
+                 f"{_monto(valor) if valor is not None else SIN_EQUILIBRIO}")
+        QToolTip.showText(QCursor.pos(), texto, self.chart_view)
