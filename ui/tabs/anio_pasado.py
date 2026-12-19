@@ -99,7 +99,7 @@ class TabAnioPasado(TabEconomica):
                 set_porcentaje_fn=lambda emp, it, pct:
                     controller.actualizar_porcentaje_costo(emp, it, pct),
                 set_nombre_fn=lambda emp, it, nombre:
-                    controller.renombrar_item(it.id, nombre, emp, emp.items_costo()),
+                    controller.renombrar_item(it.id, nombre, emp, emp.coleccion_de_costo(it)),
                 nombre_columna_0="Unidad / Componente",
                 facturacion_fn=self._facturacion(),
             ),

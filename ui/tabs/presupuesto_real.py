@@ -79,7 +79,7 @@ class TabPresupuestoEconomicoReal(TabEconomica):
                 get_modo_fn=lambda it: it.modo_costos_reales,
                 get_porcentaje_fn=lambda it: it.porcentaje_costos_reales,
                 set_nombre_fn=lambda emp, it, nombre:
-                    controller.renombrar_item(it.id, nombre, emp, emp.items_costo()),
+                    controller.renombrar_item(it.id, nombre, emp, emp.coleccion_de_costo(it)),
                 proyeccion_fn=controller.obtener_costo_proyectado_real,
                 nombre_columna_0="Unidad / Componente",
                 facturacion_fn=controller.facturacion_anual_real,

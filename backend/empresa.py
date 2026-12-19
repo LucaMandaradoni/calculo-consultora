@@ -197,6 +197,17 @@ class Empresa(ItemIdentificable):
         """Todo lo que va como fila en la tabla de costos: unidades + componentes."""
         return self.unidades + self.componentes_costo
 
+    def coleccion_de_costo(self, item):
+        """Lista donde vive una fila de la tabla de costos.
+
+        Unidades y componentes numeran sus ids por separado (ambos empiezan en 1),
+        asi que buscar por id en `items_costo()` confunde una unidad con un
+        componente. Se decide por identidad del objeto.
+        """
+        if any(u is item for u in self.unidades):
+            return self.unidades
+        return self.componentes_costo
+
     def generar_id(self, lista_item):
         return siguiente_id(lista_item)
 
