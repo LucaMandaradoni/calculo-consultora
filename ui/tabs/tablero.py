@@ -21,7 +21,7 @@ from PySide6.QtCharts import (
 )
 from PySide6.QtWidgets import (
     QAbstractItemView, QComboBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
-    QLabel, QPushButton, QSizePolicy, QTableWidget, QTableWidgetItem, QTabWidget,
+    QLabel, QPushButton, QScrollArea, QSizePolicy, QTableWidget, QTableWidgetItem, QTabWidget,
     QToolTip, QVBoxLayout, QWidget,
 )
 
@@ -33,6 +33,7 @@ from ui.helpers.formato import formatear_monto, formatear_porcentaje
 from ui.helpers.tablas import hacer_tabla_proporcional
 from ui.helpers.tema import tema
 from ui.tabs.graficos import _COLOR_PROY, _escala
+from ui.tabs.tablero_simple import PaginaEnSimple, pesos_de_100
 from ui.widgets.boton_ayuda import BotonAyuda
 
 AYUDA = (
@@ -45,7 +46,9 @@ AYUDA = (
     "Con «Acumulado» se ve cómo crecen las ventas contra el punto de equilibrio "
     "desde el primer mes elegido: cuando la línea de ventas pasa por encima, el "
     "período ya cubrió sus gastos.\n\n"
-    "Pasá el mouse por el gráfico para ver cada valor."
+    "Pasá el mouse por el gráfico para ver cada valor.\n\n"
+    "«En simple» muestra adónde va la plata de las ventas y cuánto hay que vender "
+    "por día (y cuántas ventas) para llegar al punto de equilibrio."
 )
 
 PRESET_ANIO = "anio"
@@ -106,10 +109,13 @@ class _Tarjeta(QFrame):
         self.lbl_titulo = QLabel(titulo.upper())
         self.lbl_valor = QLabel("—")
         self.lbl_detalle = QLabel()
+        # La misma idea en palabras: «De cada $100 que vendés, te quedan $25…».
+        self.lbl_frase = QLabel()
         self.lbl_ultimo = QLabel()
-        for lbl in (self.lbl_titulo, self.lbl_detalle, self.lbl_ultimo):
+        for lbl in (self.lbl_titulo, self.lbl_detalle, self.lbl_frase, self.lbl_ultimo):
             lbl.setWordWrap(True)
-        for lbl in (self.lbl_titulo, self.lbl_valor, self.lbl_detalle, self.lbl_ultimo):
+        for lbl in (self.lbl_titulo, self.lbl_valor, self.lbl_detalle, self.lbl_frase,
+                    self.lbl_ultimo):
             lay.addWidget(lbl)
         lay.addStretch()
         self._color_valor = "texto"
@@ -117,10 +123,12 @@ class _Tarjeta(QFrame):
         self.aplicar_tema()
 
     def set_datos(self, valor, detalle="", color_valor="texto",
-                  color_detalle="texto_sec", ultimo=None):
+                  color_detalle="texto_sec", ultimo=None, frase=""):
         self.lbl_valor.setText(valor)
         self.lbl_detalle.setText(detalle)
         self.lbl_detalle.setVisible(bool(detalle))
+        self.lbl_frase.setText(frase)
+        self.lbl_frase.setVisible(bool(frase))
         self.lbl_ultimo.setText(ultimo or "")
         self.lbl_ultimo.setVisible(bool(ultimo))
         self._color_valor = color_valor
@@ -140,6 +148,8 @@ class _Tarjeta(QFrame):
             f"color: {c[self._color_valor]}; font-size: {px(20)}px; font-weight: 800;")
         self.lbl_detalle.setStyleSheet(
             f"color: {c[self._color_detalle]}; font-size: {px(12)}px; font-weight: 600;")
+        self.lbl_frase.setStyleSheet(
+            f"color: {c['texto_sec']}; font-size: {px(12)}px; padding-top: 2px;")
         self.lbl_ultimo.setStyleSheet(
             f"color: {c['texto_ter']}; font-size: {px(11)}px; padding-top: 4px;"
             f" border-top: 1px solid {c['borde_suave']};")
@@ -188,6 +198,17 @@ class TabTablero(QWidget):
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
         self.tabs.addTab(self._crear_pagina_grafico(), "Gráfico")
+        self.en_simple = PaginaEnSimple()
+        self.en_simple.venta_promedio_cambiada.connect(self._on_venta_promedio)
+        self.en_simple.dias_venta_cambiados.connect(self._on_dias_venta)
+        # Con zoom alto o en una notebook puede no entrar: mejor scroll que apretado.
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setWidget(self.en_simple)
+        scroll.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+        self.tabs.addTab(scroll, "En simple")
         self.tabla = self._crear_tabla()
         self.tabs.addTab(self.tabla, "Detalle mensual")
         lay.addWidget(self.tabs, stretch=1)
@@ -300,6 +321,7 @@ class TabTablero(QWidget):
             f"background: {c['superficie']}; border: 1px solid {c['borde']}; border-radius: 14px;")
         for tarjeta in self.tarjetas:
             tarjeta.aplicar_tema()
+        self.en_simple.aplicar_tema()
         self.tabla.setStyleSheet(estilos_zoom_contenido() + (
             f"QHeaderView::section:vertical {{ padding: 0 {px(10)}px; }}"))
         self.tabla.verticalHeader().setDefaultSectionSize(px(30))
@@ -317,11 +339,22 @@ class TabTablero(QWidget):
         if empresa is None:
             return
         self.datos = self.controller.tablero(empresa)
+        self.en_simple.set_parametros(empresa.venta_promedio, empresa.dias_venta_mes)
         if cambio:
             self.preset = PRESET_ANIO
         if self.preset is not None:
             self._aplicar_preset(self.preset, pintar=False)
         self._pintar()
+
+    def _on_venta_promedio(self, valor):
+        if self.empresa is not None and valor != self.empresa.venta_promedio:
+            self.controller.actualizar_venta_promedio(self.empresa, valor)
+            self._pintar()
+
+    def _on_dias_venta(self, dias):
+        if self.empresa is not None and dias != self.empresa.dias_venta_mes:
+            self.controller.actualizar_dias_venta_mes(self.empresa, dias)
+            self._pintar()
 
     def _ultimo_mes(self):
         return self.datos["ultimo_mes_real"] if self.datos else None
@@ -397,6 +430,10 @@ class TabTablero(QWidget):
                       f"({nombre_mes(ultimo)}).")
         self.lbl_origen.setText(texto)
         self._pintar_tarjetas()
+        self.en_simple.pintar(
+            kpi.indicadores_del_periodo(self.datos["series"], self.desde, self.hasta),
+            self.hasta - self.desde + 1, _rango_meses(self.desde, self.hasta),
+            self.empresa.dias_venta_mes, self.empresa.venta_promedio)
         self._pintar_tabla()
         self.chart_view.setChart(self._construir_chart())
 
@@ -427,31 +464,72 @@ class TabTablero(QWidget):
         def sobre_ventas(valor, ventas):
             return f"{_pct(valor / ventas)} de las ventas" if ventas else ""
 
+        frases = self._frases(p, self.hasta - self.desde + 1)
         self.t_ventas.set_datos(
-            _monto(p["ventas"]), "", ultimo=linea_u(_monto(u["ventas"])) if u else None)
+            _monto(p["ventas"]), "", ultimo=linea_u(_monto(u["ventas"])) if u else None,
+            frase=frases["ventas"])
         self.t_costos.set_datos(
             _monto(p["costos"]), sobre_ventas(p["costos"], p["ventas"]),
-            ultimo=linea_u(_monto(u["costos"])) if u else None)
+            ultimo=linea_u(_monto(u["costos"])) if u else None, frase=frases["costos"])
         self.t_bruto.set_datos(
             _monto(p["bruto"]), f"Margen bruto {_pct(p['margen_bruto'])}",
             color_valor="texto" if p["bruto"] >= 0 else "peligro",
             color_detalle="primario",
-            ultimo=linea_u(_pct(u["margen_bruto"])) if u else None)
+            ultimo=linea_u(_pct(u["margen_bruto"])) if u else None, frase=frases["bruto"])
         self.t_gastos.set_datos(
             _monto(p["gastos"]), sobre_ventas(p["gastos"], p["ventas"]),
-            ultimo=linea_u(_monto(u["gastos"])) if u else None)
+            ultimo=linea_u(_monto(u["gastos"])) if u else None, frase=frases["gastos"])
         color_neta = "exito" if p["neta"] >= 0 else "peligro"
         self.t_neta.set_datos(
             _monto(p["neta"]), f"Margen neto {_pct(p['margen_neto'])}",
             color_valor=color_neta, color_detalle=color_neta,
-            ultimo=linea_u(f"{_monto(u['neta'])} · {_pct(u['margen_neto'])}") if u else None)
+            ultimo=linea_u(f"{_monto(u['neta'])} · {_pct(u['margen_neto'])}") if u else None,
+            frase=frases["neta"])
 
         detalle, color = self._texto_cobertura(p)
         self.t_equilibrio.set_datos(
             _monto(p["equilibrio"]) if p["equilibrio"] is not None else SIN_EQUILIBRIO,
             detalle, color_valor="ambar", color_detalle=color,
             ultimo=linea_u(_monto(u["equilibrio"]) if u["equilibrio"] is not None
-                           else SIN_EQUILIBRIO) if u else None)
+                           else SIN_EQUILIBRIO) if u else None,
+            frase=frases["equilibrio"])
+
+    def _frases(self, p, meses):
+        """
+        Cada indicador dicho en palabras, como en las calculadoras que mandó la
+        contadora: «De cada $100 que vendés, te quedan $25 para cubrir gastos».
+        """
+        ventas = p["ventas"]
+        frases = dict.fromkeys(("ventas", "costos", "bruto", "gastos", "neta", "equilibrio"), "")
+        if meses > 1 and ventas:
+            frases["ventas"] = f"Unos {_monto(ventas / meses)} por mes, en promedio."
+        if not ventas:
+            return frases
+
+        def de_100(valor):
+            return pesos_de_100(kpi.de_cada_100(valor, ventas))
+
+        frases["costos"] = f"De cada $100 que vendés, {de_100(p['costos'])} se van en costos."
+        if p["bruto"] > 0:
+            frases["bruto"] = (f"De cada $100 que vendés, te quedan {de_100(p['bruto'])} "
+                               f"para cubrir los gastos.")
+        else:
+            frases["bruto"] = "Vendés por debajo del costo: no queda nada para los gastos."
+        frases["gastos"] = (f"Se llevan {de_100(p['gastos'])} de cada $100 que vendés, "
+                            f"vendas o no.")
+        if p["neta"] >= 0:
+            frases["neta"] = f"Después de pagar todo, ganás {de_100(p['neta'])} de cada $100."
+        else:
+            frases["neta"] = f"Perdés {de_100(-p['neta'])} de cada $100 que vendés."
+        eq = kpi.equilibrio_en_el_dia_a_dia(
+            p, meses, self.empresa.dias_venta_mes, self.empresa.venta_promedio)
+        if eq is None:
+            frases["equilibrio"] = "Con este margen, ninguna venta alcanza a cubrir los gastos."
+        else:
+            cuando = "en el mes" if meses == 1 else "por mes"
+            frases["equilibrio"] = (f"Para no perder plata: {_monto(eq['por_mes'])} {cuando}, "
+                                    f"{_monto(eq['por_dia'])} por día.")
+        return frases
 
     @staticmethod
     def _texto_cobertura(p):
