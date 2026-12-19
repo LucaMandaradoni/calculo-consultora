@@ -203,6 +203,14 @@ class EmpresaController(QObject):
     def actualizar_ganancia(self, empresa, valor):
         empresa.cambiar_renta_deseada(valor)
 
+    @notifica_cambio_de_valores
+    def actualizar_venta_promedio(self, empresa, valor):
+        empresa.cambiar_venta_promedio(valor)
+
+    @notifica_cambio_de_valores
+    def actualizar_dias_venta_mes(self, empresa, dias):
+        empresa.cambiar_dias_venta_mes(dias)
+
     @recalcula_proyeccion
     def actualizar_moneda_ganancia(self, empresa, moneda):
         empresa.cambiar_moneda(moneda)

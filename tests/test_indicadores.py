@@ -2,8 +2,10 @@
 
 import unittest
 
+from backend.empresa import Empresa
 from backend.indicadores import (
-    indicadores, indicadores_acumulados, indicadores_del_periodo, indicadores_por_mes,
+    cascada, de_cada_100, equilibrio_en_el_dia_a_dia, indicadores,
+    indicadores_acumulados, indicadores_del_periodo, indicadores_por_mes,
 )
 
 
@@ -62,6 +64,58 @@ class TestIndicadores(unittest.TestCase):
         self.assertAlmostEqual(acum[0]["ventas"], 1000.0)
         self.assertAlmostEqual(acum[2]["ventas"], 3000.0)
         self.assertAlmostEqual(acum[2]["equilibrio"], 2250.0)
+
+
+
+class TestEnSimple(unittest.TestCase):
+    """Los mismos números que las calculadoras de ejemplo de la contadora."""
+
+    def setUp(self):
+        # Mes con margen de contribución 35 % y $1.330.000 de fijos (con sueldo).
+        self.p = indicadores(4_200_000.0, 2_730_000.0, 1_330_000.0)
+
+    def test_de_cada_100(self):
+        self.assertAlmostEqual(de_cada_100(self.p["bruto"], self.p["ventas"]), 35.0)
+        self.assertAlmostEqual(de_cada_100(self.p["costos"], self.p["ventas"]), 65.0)
+        self.assertIsNone(de_cada_100(10.0, 0.0))
+
+    def test_cascada_suma_lo_que_queda(self):
+        pasos = cascada(self.p)
+        self.assertEqual([c for c, _v, _t in pasos],
+                         ["ventas", "costos", "bruto", "gastos", "neta"])
+        self.assertAlmostEqual(pasos[0][1] + pasos[1][1], pasos[2][1])
+        self.assertAlmostEqual(pasos[2][1] + pasos[3][1], pasos[4][1])
+        self.assertAlmostEqual(pasos[4][1], 140_000.0)
+
+    def test_equilibrio_por_dia_y_en_cantidad_de_ventas(self):
+        r = equilibrio_en_el_dia_a_dia(self.p, 1, 26, 15_000.0)
+        self.assertAlmostEqual(r["por_mes"], 3_800_000.0)
+        self.assertAlmostEqual(r["por_dia"], 3_800_000.0 / 26)
+        self.assertAlmostEqual(r["ventas_mes"], 3_800_000.0 / 15_000)  # 253,3 → 254
+        self.assertAlmostEqual(r["ventas_dia"], 3_800_000.0 / 15_000 / 26)
+        self.assertAlmostEqual(r["actual_por_dia"], 4_200_000.0 / 26)
+
+    def test_periodo_de_varios_meses_se_lleva_a_un_mes_promedio(self):
+        anio = indicadores(4_200_000.0 * 12, 2_730_000.0 * 12, 1_330_000.0 * 12)
+        r = equilibrio_en_el_dia_a_dia(anio, 12, 26, 0.0)
+        self.assertAlmostEqual(r["por_mes"], 3_800_000.0)
+        self.assertIsNone(r["ventas_mes"])
+        self.assertIsNone(r["ventas_dia"])
+
+    def test_sin_margen_no_hay_equilibrio_en_el_dia_a_dia(self):
+        p = indicadores(1000.0, 1000.0, 100.0)
+        self.assertIsNone(equilibrio_en_el_dia_a_dia(p, 1, 26, 10.0))
+
+    def test_la_empresa_guarda_venta_promedio_y_dias(self):
+        datos = {"nombre": "X", "id": 1, "margen": 30, "rent_neta_deseada_mensual": 0}
+        empresa = Empresa(datos)
+        self.assertEqual(empresa.venta_promedio, 0.0)
+        self.assertEqual(empresa.dias_venta_mes, 26)
+        empresa.cambiar_venta_promedio(15000)
+        empresa.cambiar_dias_venta_mes(20)
+        copia = Empresa(empresa.to_dict())
+        self.assertEqual(copia.venta_promedio, 15000.0)
+        self.assertEqual(copia.dias_venta_mes, 20)
 
 
 if __name__ == "__main__":

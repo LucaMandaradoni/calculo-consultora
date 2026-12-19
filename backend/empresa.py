@@ -3,6 +3,7 @@ from backend.componenteCosto import ComponenteCosto
 from backend.cuentaContable import CuentaContable
 from backend.escenario_inflacion import EscenarioInflacion, a_fraccion
 from backend.escenario_simulado import EscenarioSimulado
+from backend.indicadores import DIAS_VENTA_POR_DEFECTO
 from backend.item_empresa import ItemIdentificable
 from backend.rubro import Rubro
 from backend.serie_mensual import SerieMensual
@@ -56,6 +57,12 @@ class Empresa(ItemIdentificable):
         self.modo_gasto_mensual = data.get("modo_gasto_mensual", MODO_GASTO_AUTO)
         self.gasto_mensual_manual = data.get("gasto_mensual_manual", 0.0)
 
+        # Para expresar el punto de equilibrio en el día a día (tablero):
+        # cuánto compra en promedio cada cliente (0 = no cargado) y cuántos días
+        # por mes se vende.
+        self.venta_promedio = data.get("venta_promedio", 0.0)
+        self.dias_venta_mes = data.get("dias_venta_mes", DIAS_VENTA_POR_DEFECTO)
+
         # Calendario de la empresa:
         # anio_base = año que representan las columnas "reales" (ventas/costos/gastos).
         # anio_base - 1 = año de ventas_pasadas / costos / gastos_mes_a_mes.
@@ -91,6 +98,8 @@ class Empresa(ItemIdentificable):
             "moneda_ganancia": self.moneda_ganancia,
             "modo_gasto_mensual": self.modo_gasto_mensual,
             "gasto_mensual_manual": self.gasto_mensual_manual,
+            "venta_promedio": self.venta_promedio,
+            "dias_venta_mes": self.dias_venta_mes,
             "anio_base": self.anio_base,
             "historial": self.historial,
             # La empresa le pide a sus hijos que se conviertan a dict
@@ -113,6 +122,12 @@ class Empresa(ItemIdentificable):
     def cambiar_modo_gasto(self, modo):
         if modo in (MODO_GASTO_AUTO, MODO_GASTO_MANUAL):
             self.modo_gasto_mensual = modo
+
+    def cambiar_venta_promedio(self, valor):
+        self.venta_promedio = max(0.0, float(valor))
+
+    def cambiar_dias_venta_mes(self, dias):
+        self.dias_venta_mes = min(31, max(1, int(dias)))
 
     def cambiar_cotizacion(self, valor):
         self.cotizacion_dolar = valor
