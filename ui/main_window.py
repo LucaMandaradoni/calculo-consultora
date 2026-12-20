@@ -305,9 +305,12 @@ class TiraKpi(QFrame):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, controller):
+    def __init__(self, controller, datos_externos=None):
         super().__init__()
         self.controller = controller
+        # IPC, dólar blue e inflación del rubro traídos de afuera (puede faltar
+        # en los tests: entonces no se muestra el indicador).
+        self.datos_externos = datos_externos
         self._cierre_ofrecido = set()
         # Páginas cuyos datos quedaron viejos y hay que recalcular al mostrarlas.
         self._paginas_desactualizadas = set(range(len(NAV)))
@@ -686,6 +689,18 @@ class MainWindow(QMainWindow):
         self.lbl_pagina.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         barra.addWidget(self.lbl_pagina, stretch=1)
 
+        # Estado de los datos de afuera (IPC, dólar): fecha del último dato y,
+        # con un clic, vuelve a consultar.
+        self.btn_datos_externos = QToolButton()
+        self.btn_datos_externos.setCursor(Qt.PointingHandCursor)
+        self.btn_datos_externos.setAutoRaise(True)
+        self.btn_datos_externos.clicked.connect(self._actualizar_datos_externos)
+        self.btn_datos_externos.setVisible(self.datos_externos is not None)
+        if self.datos_externos is not None:
+            self.datos_externos.actualizado.connect(self._pintar_estado_datos_externos)
+            self._pintar_estado_datos_externos()
+        barra.addWidget(self.btn_datos_externos)
+
         self.barra_zoom = BarraZoom()
         barra.addWidget(self.barra_zoom)
 
@@ -699,6 +714,14 @@ class MainWindow(QMainWindow):
         self.menu_empresa.aboutToShow.connect(self._armar_menu_empresa)
         barra.addWidget(self.boton_empresa)
         return barra
+
+    def _pintar_estado_datos_externos(self):
+        self.btn_datos_externos.setText(self.datos_externos.texto_estado())
+        self.btn_datos_externos.setToolTip(self.datos_externos.detalle_estado())
+
+    def _actualizar_datos_externos(self):
+        if self.datos_externos is not None:
+            self.datos_externos.actualizar()
 
     def _armar_menu_empresa(self):
         """El menú se arma al abrirlo: así siempre lista las empresas actuales."""
@@ -786,6 +809,11 @@ class MainWindow(QMainWindow):
                 padding: 5px 12px; font-size: 13px; font-weight: 700; }}
             QToolButton:hover {{ border-color: {c['primario']}; }}
             QToolButton::menu-indicator {{ image: none; width: 0; }}
+        """)
+        self.btn_datos_externos.setStyleSheet(f"""
+            QToolButton {{ background: transparent; color: {c['texto_sec']}; border: none;
+                padding: 4px 8px; font-size: 12px; font-weight: 600; }}
+            QToolButton:hover {{ color: {c['primario']}; }}
         """)
         self.tira_kpi.aplicar_tema()
 

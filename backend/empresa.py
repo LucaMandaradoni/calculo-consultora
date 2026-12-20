@@ -18,6 +18,9 @@ MODO_GASTO_MANUAL = "manual"
 
 MODO_INFLACION_CALCULADA = "calculada"
 MODO_INFLACION_MANUAL = "manual"
+#: La inflacion del rubro la carga la consultora en su planilla (ver
+#: backend/datos_externos.py); la empresa elige de que rubro de actividad es.
+MODO_INFLACION_CONSULTORA = "consultora"
 
 
 class Empresa(ItemIdentificable):
@@ -49,7 +52,16 @@ class Empresa(ItemIdentificable):
         self.inflacion_dic_anterior_real = data.get("inflacion_dic_anterior_real", None)
         self.modo_inflacion_rubro = data.get("modo_inflacion_rubro", MODO_INFLACION_CALCULADA)
         self.inflacion_rubro_manual = data.get("inflacion_rubro_manual", 0.0)
+        self.rubro_actividad = data.get("rubro_actividad", "")
+        # Ultimo valor que trajo la planilla de la consultora para ese rubro: se
+        # guarda para que la proyeccion de igual aunque no haya internet.
+        self.inflacion_rubro_consultora = data.get("inflacion_rubro_consultora", 0.0)
+        self.anio_inflacion_rubro_consultora = data.get("anio_inflacion_rubro_consultora", "")
         self.cotizacion_dolar = data.get("cotizacion_dolar", 0.0)
+        # Que valores vinieron de afuera (IPC, dolar, rubro) y de que fuente. No se
+        # guarda: lo arma `datos_externos.aplicar` cada vez que abre la app.
+        self.origen_externo = {}
+        self.edicion_externa_permitida = False
         self.moneda_ganancia = data.get("moneda_ganancia", "USD")
 
         # Gasto mensual: "auto" -> se calcula con noviembre del año pasado;
@@ -94,6 +106,9 @@ class Empresa(ItemIdentificable):
             "inflacion_dic_anterior_real": self.inflacion_dic_anterior_real,
             "modo_inflacion_rubro": self.modo_inflacion_rubro,
             "inflacion_rubro_manual": self.inflacion_rubro_manual,
+            "rubro_actividad": self.rubro_actividad,
+            "inflacion_rubro_consultora": self.inflacion_rubro_consultora,
+            "anio_inflacion_rubro_consultora": self.anio_inflacion_rubro_consultora,
             "cotizacion_dolar": self.cotizacion_dolar,
             "moneda_ganancia": self.moneda_ganancia,
             "modo_gasto_mensual": self.modo_gasto_mensual,
@@ -140,6 +155,14 @@ class Empresa(ItemIdentificable):
 
     def cambiar_modo_inflacion_rubro(self, modo):
         self.modo_inflacion_rubro = modo
+
+    def elegir_rubro_consultora(self, rubro):
+        self.modo_inflacion_rubro = MODO_INFLACION_CONSULTORA
+        self.rubro_actividad = rubro
+
+    def es_externo(self, clave):
+        """True si el valor `clave` vino de afuera y el usuario no lo puede editar."""
+        return clave in self.origen_externo and not self.edicion_externa_permitida
 
     def cambiar_inflacion_rubro_manual(self, valor):
         self.inflacion_rubro_manual = valor
@@ -251,10 +274,12 @@ class Empresa(ItemIdentificable):
     def inflacion_rubro_efectiva(self):
         """
         Inflacion del rubro a aplicar en la proyeccion, como fraccion, segun el
-        modo elegido: calculada (suma de rubros) o manual.
+        modo elegido: calculada (suma de rubros), manual o la de la consultora.
         """
         if self.modo_inflacion_rubro == MODO_INFLACION_MANUAL:
             return a_fraccion(self.inflacion_rubro_manual)
+        if self.modo_inflacion_rubro == MODO_INFLACION_CONSULTORA:
+            return a_fraccion(self.inflacion_rubro_consultora)
         return a_fraccion(self.calcular_inflacion_del_rubro())
 
     def inflaciones_mensuales_reales_efectivas(self):

@@ -169,6 +169,12 @@ class TabInflacionRubro(QWidget):
         encabezado.addWidget(self.btn_ayuda)
         layout.addLayout(encabezado)
 
+        # Aviso: con la inflación de la consultora, esta pestaña no se usa.
+        self.lbl_aviso_consultora = QLabel()
+        self.lbl_aviso_consultora.setWordWrap(True)
+        self.lbl_aviso_consultora.hide()
+        layout.addWidget(self.lbl_aviso_consultora)
+
         # Resumen (arriba, fijo)
         self.panel_resumen = PanelResumenInflacion()
         layout.addWidget(self.panel_resumen)
@@ -203,6 +209,9 @@ class TabInflacionRubro(QWidget):
         )
         self.scroll_area.viewport().setStyleSheet("background: transparent;")
         self.contenedor.setStyleSheet("#ContRubros { background: transparent; }")
+        self.lbl_aviso_consultora.setStyleSheet(
+            f"background: {c['primario_suave']}; color: {c['primario']}; border-radius: 10px; "
+            f"padding: 8px 12px; font-weight: 600; font-size: {escala.px(12)}px;")
         self.titulo.setStyleSheet(f"font-size: {escala.px(20)}px; font-weight: 800; color: {c['texto']};")
         self.btn_ayuda.setStyleSheet(f"""
             QPushButton {{ background: {c['primario_suave']}; color: {c['primario']};
@@ -217,6 +226,17 @@ class TabInflacionRubro(QWidget):
             QPushButton:hover {{ background: {c['exito']}; color: #ffffff; }}
         """)
 
+    def _pintar_aviso_consultora(self, empresa):
+        if empresa.modo_inflacion_rubro != "consultora":
+            self.lbl_aviso_consultora.hide()
+            return
+        valor = f"{empresa.inflacion_rubro_consultora:.2f} %".replace(".", ",")
+        self.lbl_aviso_consultora.setText(
+            f"🔒 La proyección usa la inflación del rubro «{empresa.rubro_actividad}» que "
+            f"carga la consultora ({valor}). Lo que se calcule acá no se aplica. "
+            "Para usar este cálculo, elegí «Calculada» en Proyección Económica.")
+        self.lbl_aviso_consultora.show()
+
     def _set_expandido(self, rubro_id, expandido):
         if expandido:
             self._expandidos.add(rubro_id)
@@ -225,6 +245,7 @@ class TabInflacionRubro(QWidget):
 
     def refrescar(self, empresa):
         self.empresa = empresa
+        self._pintar_aviso_consultora(empresa)
         self.panel_resumen.refrescar(empresa.rubros)
 
         while self.layout_rubros.count():

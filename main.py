@@ -22,6 +22,7 @@ QApplication.setHighDpiScaleFactorRoundingPolicy(
 from backend.gestorEmpresa import GestorEmpresas
 from backend.helpers_json import RepoEmpresa
 from controladores.empresa_control import EmpresaController
+from controladores.datos_externos_control import DatosExternosController
 from ui.main_window import MainWindow
 from ui.helpers.tema import tema
 from ui.helpers.estilos import estilos_globales
@@ -42,11 +43,16 @@ def main():
     repo = RepoEmpresa()
     gestor = GestorEmpresas(repo)
     controller = EmpresaController(gestor)
+    # IPC, dólar blue e inflación del rubro: primero la copia local (anda sin
+    # internet) y, ya con la ventana abierta, la consulta en segundo plano.
+    datos_externos = DatosExternosController(controller)
+    datos_externos.aplicar_a_todas()
 
-    window = MainWindow(controller)
+    window = MainWindow(controller, datos_externos)
     # Maximizada: usa toda la pantalla disponible sin importar la resolución ni el
     # nivel de escalado de Windows (evita que quede más grande que la pantalla).
     window.showMaximized()
+    datos_externos.actualizar()
 
     sys.exit(app.exec())
 
