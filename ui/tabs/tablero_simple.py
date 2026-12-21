@@ -245,76 +245,165 @@ def _veces(cobertura):
     return f"{formatear_porcentaje((cobertura - 1) * 100)} más de lo necesario"
 
 
-def respuestas(p, u=None, etiqueta_u=""):
-    """
-    Las tres preguntas de arriba de «En simple», respondidas en palabras con
-    los KPIs del período `p` y, si se pasa, los del último mes `u`.
+SUBTITULO_CASCADA = ("De lo que vendiste se van primero los costos, después los gastos; "
+                     "lo que sobra es tu ganancia.")
 
-    Devuelve {"ganancia" | "margen" | "equilibrio": {"valor", "texto",
-    "pie", "color"}}, con color = clave del tema para el valor.
-    """
-    ventas = p["ventas"]
+# Qué tan real es el período del filtro.
+REAL, MIXTO, ESTIMADO = "real", "mixto", "estimado"
 
-    def de_100(valor, base=None):
-        return pesos_de_100(kpi.de_cada_100(valor, base if base is not None else ventas))
 
-    def pie(texto):
-        return f"{etiqueta_u}: {texto}" if u is not None else ""
-
-    if not ventas:
-        vacio = {"valor": "Sin ventas", "texto": "Todavía no hay ventas en el período.",
-                 "pie": "", "color": "texto_sec"}
-        return {"ganancia": dict(vacio), "margen": dict(vacio), "equilibrio": dict(vacio)}
-
-    r = {}
-    # ¿Ganaste plata?
+def _ganancia(p, estimado=False):
+    """Respuesta a «¿Ganaste plata?» con los KPIs `p`; en condicional si es estimado."""
+    de_100 = pesos_de_100(kpi.de_cada_100(abs(p["neta"]), p["ventas"]))
     if p["neta"] >= 0:
-        r["ganancia"] = {"valor": f"Sí, {monto(p['neta'])}", "color": "exito",
-                         "texto": f"Te quedan {de_100(p['neta'])} de cada $100 que vendés."}
-    else:
-        r["ganancia"] = {"valor": f"No, perdiste {monto(-p['neta'])}", "color": "peligro",
-                         "texto": f"Perdés {de_100(-p['neta'])} de cada $100 que vendés."}
-    if u is not None and u["ventas"]:
-        signo = "" if u["neta"] >= 0 else "perdiste "
-        r["ganancia"]["pie"] = pie(
-            f"{signo}{monto(abs(u['neta']))} ({de_100(abs(u['neta']), u['ventas'])} de cada $100)")
-    else:
-        r["ganancia"]["pie"] = ""
+        if estimado:
+            return {"valor": f"Ganarías {monto(p['neta'])}", "color": "exito",
+                    "texto": f"Te quedarían {de_100} de cada $100 que vendas."}
+        return {"valor": f"Sí, {monto(p['neta'])}", "color": "exito",
+                "texto": f"Te quedan {de_100} de cada $100 que vendés."}
+    if estimado:
+        return {"valor": f"Perderías {monto(-p['neta'])}", "color": "peligro",
+                "texto": f"Perderías {de_100} de cada $100 que vendas."}
+    return {"valor": f"No, perdiste {monto(-p['neta'])}", "color": "peligro",
+            "texto": f"Perdés {de_100} de cada $100 que vendés."}
 
-    # ¿Cuánto te deja cada venta?
-    if p["bruto"] > 0:
-        r["margen"] = {"valor": f"{de_100(p['bruto'])} de cada $100", "color": "texto",
-                       "texto": f"después de pagar los costos de lo que vendés "
-                                f"(margen bruto {formatear_porcentaje(p['margen_bruto'] * 100)})."}
-    else:
-        r["margen"] = {"valor": "Nada", "color": "peligro",
-                       "texto": "Vendés por debajo del costo: no queda nada para los gastos."}
-    if u is not None and u["ventas"] and u["bruto"] > 0:
-        r["margen"]["pie"] = pie(f"{de_100(u['bruto'], u['ventas'])} de cada $100")
-    elif u is not None and u["ventas"]:
-        r["margen"]["pie"] = pie("vendiste por debajo del costo")
-    else:
-        r["margen"]["pie"] = ""
 
-    # ¿Cubriste todos los gastos?
+def _margen(p, estimado=False):
+    if p["bruto"] <= 0:
+        return {"valor": "Nada", "color": "peligro",
+                "texto": ("Venderías" if estimado else "Vendés")
+                + " por debajo del costo: no queda nada para los gastos."}
+    pct = formatear_porcentaje(p["margen_bruto"] * 100)
+    lo_que = "lo que vendas" if estimado else "lo que vendés"
+    return {"valor": f"{pesos_de_100(kpi.de_cada_100(p['bruto'], p['ventas']))} de cada $100",
+            "color": "texto",
+            "texto": f"después de pagar los costos de {lo_que} (margen bruto {pct})."}
+
+
+def _equilibrio(p, estimado=False):
     if p["equilibrio"] is None:
-        r["equilibrio"] = {"valor": "No", "color": "peligro",
-                           "texto": "Con este margen, ninguna venta alcanza a cubrir los gastos."}
-    elif ventas >= p["equilibrio"]:
-        r["equilibrio"] = {"valor": "Sí, y te sobró", "color": "exito",
-                           "texto": f"Necesitabas vender {monto(p['equilibrio'])}; "
-                                    f"vendiste {_veces(p['cobertura'])}."}
+        return {"valor": "No", "color": "peligro",
+                "texto": "Con este margen, ninguna venta alcanza a cubrir los gastos."}
+    if p["ventas"] >= p["equilibrio"]:
+        if estimado:
+            return {"valor": "Sí, cubrirías todo", "color": "exito",
+                    "texto": f"Necesitarías vender {monto(p['equilibrio'])}; "
+                             f"venderías {_veces(p['cobertura'])}."}
+        return {"valor": "Sí, y te sobró", "color": "exito",
+                "texto": f"Necesitabas vender {monto(p['equilibrio'])}; "
+                         f"vendiste {_veces(p['cobertura'])}."}
+    falta = monto(p["equilibrio"] - p["ventas"])
+    if estimado:
+        return {"valor": f"No, faltarían {falta}", "color": "peligro",
+                "texto": f"Necesitarías vender {monto(p['equilibrio'])} y "
+                         f"venderías {monto(p['ventas'])}."}
+    return {"valor": f"No, faltaron {falta}", "color": "peligro",
+            "texto": f"Necesitabas vender {monto(p['equilibrio'])} y "
+                     f"vendiste {monto(p['ventas'])}."}
+
+
+def _resumen_estimado(p):
+    """Lo estimado de cada pregunta en una línea corta, para el pie."""
+    if not p["ventas"]:
+        return dict.fromkeys(("ganancia", "margen", "equilibrio"), "sin ventas")
+    de_100 = pesos_de_100(kpi.de_cada_100(abs(p["neta"]), p["ventas"]))
+    if p["neta"] >= 0:
+        ganancia = f"ganarías {monto(p['neta'])} ({de_100} de cada $100)"
     else:
-        r["equilibrio"] = {"valor": f"No, faltaron {monto(p['equilibrio'] - ventas)}",
-                           "color": "peligro",
-                           "texto": f"Necesitabas vender {monto(p['equilibrio'])} y "
-                                    f"vendiste {monto(ventas)}."}
-    if u is not None and u["equilibrio"] is not None:
-        r["equilibrio"]["pie"] = pie(f"necesitabas {monto(u['equilibrio'])}, "
-                                     f"vendiste {monto(u['ventas'])}")
+        ganancia = f"perderías {monto(-p['neta'])} ({de_100} de cada $100)"
+    if p["bruto"] > 0:
+        margen = f"{pesos_de_100(kpi.de_cada_100(p['bruto'], p['ventas']))} de cada $100"
     else:
-        r["equilibrio"]["pie"] = ""
+        margen = "venderías por debajo del costo"
+    if p["equilibrio"] is None:
+        equilibrio = "ninguna venta cubriría los gastos"
+    elif p["ventas"] >= p["equilibrio"]:
+        equilibrio = f"cubrirías los gastos ({_veces(p['cobertura'])})"
+    else:
+        equilibrio = f"te faltarían {monto(p['equilibrio'] - p['ventas'])}"
+    return {"ganancia": ganancia, "margen": margen, "equilibrio": equilibrio}
+
+
+def respuestas(p, tipo=REAL, real=None, etiqueta_real="", etiqueta_periodo="", u=None,
+               etiqueta_u=""):
+    """
+    Las tres preguntas de arriba de «En simple», respondidas en palabras.
+
+    Lo que se afirma («Sí, ganaste») sale SOLO de meses con datos reales; lo
+    proyectado se dice en condicional y rotulado como estimado, como separan
+    los sistemas de gestión el «real a la fecha» del «cierre estimado».
+
+    - `p`: KPIs del período elegido (real donde hay, proyección donde no).
+    - `tipo`: REAL (todos los meses del período tienen datos reales), MIXTO
+      (algunos) o ESTIMADO (ninguno: todo es proyección).
+    - `real`: con MIXTO, los KPIs de los meses del período con datos reales;
+      `etiqueta_real` los nombra («Ene–mar») y `etiqueta_periodo` al período
+      entero («Ene–dic»).
+    - `u`: KPIs del último mes cargado, para el pie cuando el período es REAL.
+
+    Devuelve {"ganancia" | "margen" | "equilibrio": {"valor", "texto", "pie",
+    "color"}}, con color = clave del tema para el valor.
+    """
+    claves = ("ganancia", "margen", "equilibrio")
+    armar = {"ganancia": _ganancia, "margen": _margen, "equilibrio": _equilibrio}
+
+    if not p["ventas"]:
+        return {k: {"valor": "Sin ventas", "texto": "Todavía no hay ventas en el período.",
+                    "pie": "", "color": "texto_sec"} for k in claves}
+
+    if tipo == MIXTO:
+        # Período mezclado: arriba lo real, al pie el cierre estimado.
+        estimado = _resumen_estimado(p)
+        r = {}
+        for k in claves:
+            if real["ventas"]:
+                r[k] = armar[k](real)
+                r[k]["texto"] = f"{etiqueta_real}, meses cerrados: " + _primera_minuscula(
+                    r[k]["texto"])
+            else:
+                r[k] = {"valor": "Sin ventas", "color": "texto_sec",
+                        "texto": f"{etiqueta_real}: los meses cerrados no tienen ventas."}
+            r[k]["pie"] = (f"Cierre estimado {etiqueta_periodo.lower()} "
+                           f"(real + proyección): {estimado[k]}")
+        return r
+
+    if tipo == ESTIMADO:
+        # Ningún mes real en el período: todo es proyección, en condicional.
+        r = {k: armar[k](p, estimado=True) for k in claves}
+        for k in claves:
+            r[k]["texto"] = "Estimado (proyección): " + _primera_minuscula(r[k]["texto"])
+            r[k]["pie"] = ""
+        return r
+
+    # Todo el período con datos reales.
+    r = {k: armar[k](p) for k in claves}
+    pies = dict.fromkeys(claves, "")
+    if u is not None and u["ventas"]:
+        ru = _resumen_real_corto(u)
+        pies = {k: f"{etiqueta_u}: {ru[k]}" for k in claves}
+    for k in claves:
+        r[k]["pie"] = pies[k]
     return r
+
+
+def _primera_minuscula(texto):
+    return texto[:1].lower() + texto[1:]
+
+
+def _resumen_real_corto(u):
+    """El último mes en una línea corta por pregunta (pie de un período real)."""
+    de_100 = pesos_de_100(kpi.de_cada_100(abs(u["neta"]), u["ventas"]))
+    signo = "" if u["neta"] >= 0 else "perdiste "
+    ganancia = f"{signo}{monto(abs(u['neta']))} ({de_100} de cada $100)"
+    if u["bruto"] > 0:
+        margen = f"{pesos_de_100(kpi.de_cada_100(u['bruto'], u['ventas']))} de cada $100"
+    else:
+        margen = "vendiste por debajo del costo"
+    if u["equilibrio"] is None:
+        equilibrio = "ninguna venta cubría los gastos"
+    else:
+        equilibrio = f"necesitabas {monto(u['equilibrio'])}, vendiste {monto(u['ventas'])}"
+    return {"ganancia": ganancia, "margen": margen, "equilibrio": equilibrio}
 
 
 class _Respuesta(QFrame):
@@ -392,10 +481,7 @@ class PaginaEnSimple(QWidget):
             fila.addWidget(r, stretch=1)
         lay.addLayout(fila)
 
-        self.card_plata, lay_plata = _tarjeta(
-            "¿Adónde va la plata?",
-            "De lo que vendiste se van primero los costos, después los gastos; "
-            "lo que sobra es tu ganancia.")
+        self.card_plata, lay_plata = _tarjeta("¿Adónde va la plata?", SUBTITULO_CASCADA)
         self.btn_cuanto = QPushButton("¿Cuánto tengo que vender por día? →")
         self.btn_cuanto.setCursor(Qt.PointingHandCursor)
         self.btn_cuanto.setFlat(True)
@@ -416,12 +502,18 @@ class PaginaEnSimple(QWidget):
         tema.cambiado.connect(self.aplicar_tema)
         self.aplicar_tema()
 
-    def pintar(self, p, u=None, etiqueta_u=""):
-        """`p` = KPIs del período; `u` = los del último mes cargado (o None)."""
-        self._ultimo = (p, u, etiqueta_u)
-        for clave, datos in respuestas(p, u, etiqueta_u).items():
+    def pintar(self, p, nota_cascada="", **contexto):
+        """
+        `p` = KPIs del período; `contexto` = lo que sigue a `p` en respuestas()
+        (tipo, real, etiquetas, último mes). `nota_cascada` aclara qué parte de
+        la cascada es real y qué parte proyectada.
+        """
+        self._ultimo = (p, nota_cascada, contexto)
+        for clave, datos in respuestas(p, **contexto).items():
             self.respuestas[clave].set_datos(datos)
         self.cascada.set_pasos(kpi.cascada(p), p["ventas"])
+        self.card_plata.lbl_sub.setText(
+            SUBTITULO_CASCADA + (f" <b>{nota_cascada}</b>" if nota_cascada else ""))
 
     def aplicar_tema(self):
         c = tema.c
@@ -435,7 +527,8 @@ class PaginaEnSimple(QWidget):
             r.aplicar_tema()
         self.cascada.aplicar_zoom()
         if self._ultimo is not None:
-            self.pintar(*self._ultimo)
+            p, nota, contexto = self._ultimo
+            self.pintar(p, nota, **contexto)
 
 
 def _estilo_tarjeta(card):

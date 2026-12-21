@@ -33,7 +33,9 @@ from ui.helpers.formato import formatear_monto, formatear_porcentaje
 from ui.helpers.tablas import hacer_tabla_proporcional
 from ui.helpers.tema import tema
 from ui.tabs.graficos import _COLOR_PROY, _escala
-from ui.tabs.tablero_simple import PaginaCuantoVender, PaginaEnSimple, pesos_de_100
+from ui.tabs.tablero_simple import (
+    ESTIMADO, MIXTO, REAL, PaginaCuantoVender, PaginaEnSimple, pesos_de_100,
+)
 from ui.widgets.boton_ayuda import BotonAyuda
 
 AYUDA = (
@@ -48,7 +50,9 @@ AYUDA = (
     "período ya cubrió sus gastos.\n\n"
     "Pasá el mouse por el gráfico para ver cada valor.\n\n"
     "«En simple» responde en palabras si ganaste plata, cuánto te deja cada venta y "
-    "si cubriste los gastos, y muestra adónde va la plata de las ventas. "
+    "si cubriste los gastos, y muestra adónde va la plata de las ventas. Si el "
+    "período mezcla meses reales con proyectados, esas respuestas usan solo los "
+    "meses cerrados y el total del período va al pie como cierre estimado. "
     "«¿Cuánto vender?» lleva el punto de equilibrio al día a día: cuánto hay que "
     "vender por día (y cuántas ventas) para no perder plata."
 )
@@ -89,6 +93,13 @@ def _pct(fraccion):
     if fraccion is None:
         return "—"
     return formatear_porcentaje(fraccion * 100).replace("-", "−")
+
+
+def _nombrar_meses(meses):
+    """[0, 1, 2] -> 'Ene–mar'; si no son seguidos, 'Ene, mar'."""
+    if meses == list(range(meses[0], meses[-1] + 1)):
+        return _rango_meses(meses[0], meses[-1])
+    return ", ".join(nombre_mes(m) for m in meses).capitalize()
 
 
 def _rango_meses(desde, hasta):
@@ -459,20 +470,58 @@ class TabTablero(QWidget):
         u = None
         if ultimo is not None and not (self.desde == self.hasta == ultimo):
             u = kpi.indicadores_del_periodo(series, ultimo, ultimo)
-        self.en_simple.pintar(p, u, nombre_mes(ultimo).capitalize() if u else "")
+        self.en_simple.pintar(p, **self._contexto_en_simple(u))
         self.cuanto_vender.pintar(
             p, self.hasta - self.desde + 1, _rango_meses(self.desde, self.hasta),
             self.empresa.dias_venta_mes, self.empresa.venta_promedio)
         self._pintar_tabla()
         self.chart_view.setChart(self._construir_chart())
 
+    def _meses_reales_del_periodo(self):
+        return [m for m in self.datos["meses_reales"] if self.desde <= m <= self.hasta]
+
+    def _tipo_periodo(self):
+        reales = self._meses_reales_del_periodo()
+        if not reales:
+            return ESTIMADO
+        return REAL if len(reales) == self.hasta - self.desde + 1 else MIXTO
+
+    def _contexto_en_simple(self, u):
+        """
+        Lo que «En simple» necesita para no afirmar como hecho lo proyectado:
+        con meses reales y proyectados mezclados, las respuestas se dan con los
+        reales y el total del período va al pie como cierre estimado.
+        """
+        tipo = self._tipo_periodo()
+        periodo = _rango_meses(self.desde, self.hasta)
+        contexto = {"tipo": tipo, "etiqueta_periodo": periodo, "nota_cascada": ""}
+        if tipo == REAL:
+            ultimo = self._ultimo_mes()
+            contexto.update(u=u, etiqueta_u=nombre_mes(ultimo).capitalize() if u else "")
+        elif tipo == MIXTO:
+            reales = self._meses_reales_del_periodo()
+            contexto.update(real=kpi.indicadores_de_meses(self.datos["series"], reales),
+                            etiqueta_real=_nombrar_meses(reales))
+            proyectados = self.hasta - self.desde + 1 - len(reales)
+            contexto["nota_cascada"] = (
+                f"{periodo}: {len(reales)} {'mes real' if len(reales) == 1 else 'meses reales'}"
+                f" + {proyectados} {'proyectado' if proyectados == 1 else 'proyectados'}.")
+        else:
+            contexto["nota_cascada"] = f"{periodo}: todo proyectado."
+        return contexto
+
     def _texto_origen_completo(self):
         texto = self._texto_origen()
         ultimo = self._ultimo_mes()
-        if ultimo is not None and not (self.desde == self.hasta == ultimo):
-            donde = ("Al pie de cada respuesta" if self._pagina_en_palabras()
-                     else "Al pie de cada tarjeta")
-            texto += f" {donde}, el último mes cargado ({nombre_mes(ultimo)})."
+        if self._pagina_en_palabras():
+            tipo = self._tipo_periodo()
+            if tipo == MIXTO:
+                texto += (" Las respuestas usan solo los meses cerrados; al pie, "
+                          "cómo cerraría el período si se cumple la proyección.")
+            elif tipo == REAL and ultimo is not None and not (self.desde == self.hasta == ultimo):
+                texto += f" Al pie de cada respuesta, el último mes cargado ({nombre_mes(ultimo)})."
+        elif ultimo is not None and not (self.desde == self.hasta == ultimo):
+            texto += f" Al pie de cada tarjeta, el último mes cargado ({nombre_mes(ultimo)})."
         return texto
 
     def _texto_origen(self):
