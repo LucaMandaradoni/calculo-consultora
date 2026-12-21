@@ -103,6 +103,19 @@ class TarjetaMes(QFrame):
     def set_mes(self, texto):
         self.lbl_mes.setText(texto)
 
+    def set_bloqueado(self, origen):
+        """
+        Con `origen` (un `datos_externos.Origen`) el valor vino de afuera (INDEC,
+        planilla de la consultora): queda de solo lectura, con un candado y la
+        fuente en el tooltip. Con None vuelve a ser editable.
+        """
+        bloqueado = origen is not None
+        self.spin.setReadOnly(bloqueado)
+        self.spin.setFocusPolicy(Qt.NoFocus if bloqueado else Qt.StrongFocus)
+        texto = self.lbl_mes.text().replace(" 🔒", "")
+        self.lbl_mes.setText(texto + " 🔒" if bloqueado else texto)
+        self.setToolTip(origen.describir() + ". No se puede editar." if bloqueado else "")
+
     def set_valor(self, valor):
         self.spin.blockSignals(True)
         self.spin.setValue(valor)
@@ -359,6 +372,13 @@ class PanelInflacionMensual(QFrame):
         """Color de cada valor. Por defecto, el primario de la paleta."""
         return "primario"
 
+    def origen_de(self, indice):
+        """
+        `Origen` si el casillero vino de afuera (y por eso no se edita), o None.
+        Por defecto ninguno.
+        """
+        return None
+
     def al_editar_mes(self):
         """Gancho posterior a una edicion (antes de avisar hacia afuera)."""
 
@@ -388,6 +408,7 @@ class PanelInflacionMensual(QFrame):
             tarjeta.set_mes(etiquetas[indice])
             tarjeta.set_valor(valores[indice])
             tarjeta.set_rol_color(self.rol_color_de(indice))
+            tarjeta.set_bloqueado(self.origen_de(indice))
         self._refrescar_barras()
 
     def _refrescar_barras(self):

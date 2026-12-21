@@ -50,7 +50,8 @@ jobs:
           QT_QPA_PLATFORM: offscreen
 
       - name: Compilar aplicación
-        # ui/assets (logos, íconos) tiene que viajar dentro del ejecutable.
+        # ui/assets (logos, íconos) tiene que viajar dentro del ejecutable, y
+        # config/fuentes.json (URL de la planilla de la consultora) también.
         # Los datos de empresas NO se empaquetan: cada usuario arranca vacío
         # y sus datos quedan en %APPDATA%\ConsultoraPro.
         run: >
@@ -58,6 +59,7 @@ jobs:
           --name ConsultoraPro
           --icon ui/assets/logo_cuadrado.png
           --add-data "ui/assets;ui/assets"
+          --add-data "config/fuentes.json;config"
           main.py
 
       - name: Instalar Inno Setup

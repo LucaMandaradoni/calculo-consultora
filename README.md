@@ -180,6 +180,12 @@ Luca Mandaradoni — [github.com/LucaMandaradoni](https://github.com/LucaMandara
 
 ---
 
+## IPC, dólar blue e inflación del rubro
+
+Se traen solos al abrir la app (INDEC vía datos.gob.ar, DolarApi y una Google
+Sheet de la consultora), con copia local para usar sin internet. Detalle y
+cómo carga la contadora la planilla: [docs/datos-externos.md](docs/datos-externos.md).
+
 ## Dónde se guardan los datos
 
 Los datos (`empresas.json`, `preferencias.json`) se guardan en la carpeta del usuario,

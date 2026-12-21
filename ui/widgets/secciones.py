@@ -254,6 +254,7 @@ class SeccionParametrosEmpresa(QFrame):
         self.input_ganancia.setValue(empresa.rent_neta_deseada_mensual)
         self.input_gasto.setValue(empresa.gasto_mensual())
         self.input_dolar.setValue(getattr(empresa, "cotizacion_dolar", 0.0))
+        self._bloquear_dolar(empresa)
 
         moneda = getattr(empresa, "moneda_ganancia", "USD")
         self._aplicar_moneda_ui(moneda)
@@ -262,6 +263,18 @@ class SeccionParametrosEmpresa(QFrame):
 
         for sp in (self.input_margen, self.input_gasto, self.input_dolar, self.input_ganancia):
             sp.blockSignals(False)
+
+    def _bloquear_dolar(self, empresa):
+        """El dólar blue se trae solo al abrir la app: si vino de afuera no se edita."""
+        bloqueado = empresa.es_externo("dolar")
+        self.input_dolar.setReadOnly(bloqueado)
+        self.input_dolar.setFocusPolicy(Qt.NoFocus if bloqueado else Qt.StrongFocus)
+        self.lbl_dolar.setText("Cotización dólar blue 🔒" if bloqueado else "Cotización dólar")
+        origen = empresa.origen_externo.get("dolar")
+        tooltip = (origen.describir() + ". Se actualiza solo cada vez que se abre la app."
+                   if origen else "")
+        self.input_dolar.setToolTip(tooltip)
+        self.lbl_dolar.setToolTip(tooltip)
 
     def _cambiar_moneda(self, moneda):
         if not self.empresa:

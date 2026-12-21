@@ -15,6 +15,19 @@ from ui.widgets.panel_inflacion import (
 
 MODO_CALCULADA = "calculada"
 MODO_MANUAL = "manual"
+MODO_CONSULTORA = "consultora"
+PREFIJO_CONSULTORA = MODO_CONSULTORA + ":"
+
+
+def _origen(empresa, clave):
+    """Origen del valor si vino de afuera y no se puede editar; si no, None."""
+    if empresa is None or not empresa.es_externo(clave):
+        return None
+    return empresa.origen_externo[clave]
+
+
+AVISO_DATOS_EXTERNOS = ("🔒 Los meses con candado vienen del INDEC o de la consultora "
+                        "y se actualizan solos.")
 
 
 class SeccionControlesProyeccion(PanelInflacionMensual):
@@ -36,7 +49,7 @@ class SeccionControlesProyeccion(PanelInflacionMensual):
         self.combo_modo = QComboBox()
         self.combo_modo.addItem("Calculada (pestaña Inflación del Rubro)", MODO_CALCULADA)
         self.combo_modo.addItem("Valor manual", MODO_MANUAL)
-        self.combo_modo.setFixedWidth(280)
+        self.combo_modo.setMinimumWidth(280)
         self.combo_modo.currentIndexChanged.connect(self._cambio_modo)
 
         self.spin_manual = QDoubleSpinBox()
@@ -62,8 +75,14 @@ class SeccionControlesProyeccion(PanelInflacionMensual):
         return f"Proyección económica {anio_actual()}"
 
     def leyenda(self):
-        return (f"Inflación mensual  —  {anio_pasado()} / {anio_actual()}\n"
-                "(diciembre del año anterior arranca la proyección de enero)")
+        texto = (f"Inflación mensual  —  {anio_pasado()} / {anio_actual()}\n"
+                 "(diciembre del año anterior arranca la proyección de enero)")
+        if any(self.origen_de(i) for i in range(MESES_DEL_ANIO + 1)):
+            texto += "\n" + AVISO_DATOS_EXTERNOS
+        return texto
+
+    def origen_de(self, indice):
+        return _origen(self.empresa, ("proyectada", indice))
 
     def valores_de(self, empresa):
         inflaciones = empresa.inflaciones_mensuales or []
@@ -91,7 +110,21 @@ class SeccionControlesProyeccion(PanelInflacionMensual):
     def _sincronizar_controles_del_rubro(self, empresa):
         self.combo_modo.blockSignals(True)
         self.spin_manual.blockSignals(True)
-        indice = self.combo_modo.findData(empresa.modo_inflacion_rubro)
+        # Las opciones de la consultora dependen de lo que trajo su planilla: se
+        # rearman en cada refresco. El dato es "consultora:<rubro>" (un texto:
+        # QVariant no conserva las tuplas y findData no las encontraba).
+        while self.combo_modo.count() > 2:
+            self.combo_modo.removeItem(2)
+        rubros = list(self.controller.rubros_consultora())
+        elegido = empresa.rubro_actividad
+        if empresa.modo_inflacion_rubro == MODO_CONSULTORA and elegido and elegido not in rubros:
+            rubros.append(elegido)   # sin conexion y sin copia: se muestra igual
+        for rubro in rubros:
+            self.combo_modo.addItem(f"Consultora: {rubro}", PREFIJO_CONSULTORA + rubro)
+        if empresa.modo_inflacion_rubro == MODO_CONSULTORA:
+            indice = self.combo_modo.findData(PREFIJO_CONSULTORA + elegido)
+        else:
+            indice = self.combo_modo.findData(empresa.modo_inflacion_rubro)
         if indice >= 0:
             self.combo_modo.setCurrentIndex(indice)
         self.spin_manual.setValue(empresa.inflacion_rubro_manual)
@@ -107,17 +140,34 @@ class SeccionControlesProyeccion(PanelInflacionMensual):
         self.lbl_calculada.setVisible(not es_manual)
 
         if es_manual:
-            efectiva = self.empresa.inflacion_rubro_manual
+            return
+        if self.empresa.modo_inflacion_rubro == MODO_CONSULTORA:
+            efectiva = self.empresa.inflacion_rubro_consultora
+            origen = self.empresa.origen_externo.get("rubro")
+            anio = self.empresa.anio_inflacion_rubro_consultora
+            tooltip = (f"Inflación del rubro {self.empresa.rubro_actividad}"
+                       + (f" ({anio})" if anio else "")
+                       + ", cargada por la consultora. ")
+            tooltip += (origen.describir() + "." if origen
+                        else "Sin dato nuevo: se usa el último que se trajo.")
+            self.lbl_calculada.setToolTip(tooltip)
+            texto = formatear_porcentaje(efectiva, decimales=2).replace("%", " %")
+            self.lbl_calculada.setText("🔒 " + texto)
         else:
             efectiva = self.controller.obtener_inflacion_rubro_calculada(self.empresa)
+            self.lbl_calculada.setToolTip("Calculada en la pestaña Inflación del Rubro.")
             self.lbl_calculada.setText(formatear_porcentaje(efectiva, decimales=2).replace("%", " %"))
 
 
     def _cambio_modo(self):
         if self.empresa is None:
             return
-        self.controller.actualizar_modo_inflacion_rubro(
-            self.empresa, self.combo_modo.currentData())
+        dato = self.combo_modo.currentData()
+        if dato.startswith(PREFIJO_CONSULTORA):
+            self.controller.elegir_rubro_consultora(
+                self.empresa, dato[len(PREFIJO_CONSULTORA):])
+        else:
+            self.controller.actualizar_modo_inflacion_rubro(self.empresa, dato)
         self._actualizar_visibilidad()
         self.notificar_cambio()
 
@@ -127,6 +177,18 @@ class SeccionControlesProyeccion(PanelInflacionMensual):
         self.controller.actualizar_inflacion_rubro_manual(
             self.empresa, self.spin_manual.value())
         self.notificar_cambio()
+
+
+class _SinPublicar:
+    """Casillero bloqueado que todavia no tiene dato oficial."""
+
+    @staticmethod
+    def describir():
+        return ("Todavía no hay dato oficial de este mes: se usa la inflación "
+                "proyectada hasta que el INDEC lo publique")
+
+
+_SIN_PUBLICAR = _SinPublicar()
 
 
 class SeccionInflacionReal(PanelInflacionMensual):
@@ -144,9 +206,22 @@ class SeccionInflacionReal(PanelInflacionMensual):
         return f"Proyección vs realidad {anio_actual()}"
 
     def leyenda(self):
+        if self.empresa is not None and not self.empresa.edicion_externa_permitida:
+            return (f"Inflación mensual real (IPC INDEC) — {anio_pasado()} / {anio_actual()}\n"
+                    "En gris la proyectada; en rojo la real, que llega sola cuando el "
+                    "INDEC la publica (o la carga la consultora) y recalcula las tablas.")
         return (f"Inflación mensual real — {anio_pasado()} / {anio_actual()}\n"
                 "En gris la proyectada; escribí la real de un mes y queda en rojo "
                 "(con ella se recalculan los valores proyectados de las tablas).")
+
+    def origen_de(self, indice):
+        origen = _origen(self.empresa, ("real", indice))
+        if origen is None and self.empresa is not None \
+                and not self.empresa.edicion_externa_permitida:
+            # La inflacion real no la carga el cliente: los meses que todavia no
+            # publico el INDEC tambien quedan bloqueados (pedido de la contadora).
+            return _SIN_PUBLICAR
+        return origen
 
     def _estado(self, empresa):
         """(valores efectivos, flags de 'es un dato real') para los 13 casilleros."""

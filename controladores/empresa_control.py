@@ -60,6 +60,9 @@ class EmpresaController(QObject):
     def __init__(self, gestor):
         super().__init__()
         self.gestor = gestor
+        # Lo pone DatosExternosController: IPC, dolar e inflacion del rubro que
+        # vienen de afuera y se aplican a cada empresa.
+        self.datos_externos = None
         # Cambios acumulados mientras dura un `en_lote()` (None = sin lote).
         self._lote = None
 
@@ -115,6 +118,7 @@ class EmpresaController(QObject):
         if not nombre:
             raise ValueError("El nombre no puede estar vacío")
         nueva = self.gestor.crear_nueva_empresa(nombre, margen or 0, rentabilidad or 0)
+        self._aplicar_datos_externos(nueva)
         self.empresa_lista_cambiada.emit()
         return nueva
 
@@ -291,6 +295,18 @@ class EmpresaController(QObject):
     @notifica_cambio_de_valores
     def actualizar_modo_inflacion_rubro(self, empresa, modo):
         empresa.cambiar_modo_inflacion_rubro(modo)
+
+    @notifica_cambio_de_valores
+    def elegir_rubro_consultora(self, empresa, rubro):
+        """La inflacion del rubro pasa a ser la que carga la consultora para `rubro`."""
+        empresa.elegir_rubro_consultora(rubro)
+        self._aplicar_datos_externos(empresa)
+
+    def rubros_consultora(self):
+        """Rubros de actividad que la consultora cargo en su planilla."""
+        if self.datos_externos is None:
+            return []
+        return self.datos_externos.datos.rubros()
 
     @notifica_cambio_de_valores
     def actualizar_inflacion_rubro_manual(self, empresa, valor):
@@ -527,7 +543,13 @@ class EmpresaController(QObject):
         reales en blanco y avanza el año base.
         """
         empresa.cerrar_anio()
+        # Cambio el año: el IPC que corresponde ahora es el del año nuevo.
+        self._aplicar_datos_externos(empresa)
         self.gestor.guardar_estado()
+
+    def _aplicar_datos_externos(self, empresa):
+        if self.datos_externos is not None:
+            self.datos_externos.aplicar_a(empresa)
 
     def anios_historial(self, empresa):
         """Años cerrados disponibles en el historial (mas reciente primero)."""
