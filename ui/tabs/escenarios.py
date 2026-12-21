@@ -280,14 +280,13 @@ class ResumenEscenario(QWidget):
         lt = QVBoxLayout(self.card_texto)
         lt.setContentsMargins(16, 12, 16, 12)
         lt.setSpacing(6)
+        # Los ajustes no se repiten acá: ya se leen en la lista de arriba.
         self.lbl_titulo_texto = QLabel("¿Qué significa este escenario?")
-        self.lbl_supuestos = QLabel()
-        self.lbl_supuestos.setWordWrap(True)
         self.lbl_titular = QLabel()
         self.lbl_titular.setWordWrap(True)
         self.lbl_frases = QLabel()
         self.lbl_frases.setWordWrap(True)
-        for lbl in (self.lbl_titulo_texto, self.lbl_supuestos, self.lbl_titular, self.lbl_frases):
+        for lbl in (self.lbl_titulo_texto, self.lbl_titular, self.lbl_frases):
             lt.addWidget(lbl)
         lt.addStretch()
         lay.addWidget(self.card_texto, stretch=10)
@@ -305,13 +304,8 @@ class ResumenEscenario(QWidget):
         lay.addWidget(self.card_grafico, stretch=11)
         self._tono = None
 
-    def pintar(self, base, esc, explicaciones):
+    def pintar(self, base, esc):
         titular, self._tono, frases = resumen_en_palabras(base, esc)
-        if explicaciones:
-            self.lbl_supuestos.setText(
-                "Imaginamos que:<br>" + "<br>".join(f"•&nbsp;{e}." for e in explicaciones))
-        else:
-            self.lbl_supuestos.setText("Todavía no hay cambios: es igual a la proyección de hoy.")
         self.lbl_titular.setText(titular)
         self.lbl_frases.setText("<br>".join(frases))
         self.grafico.set_datos(base, esc)
@@ -326,10 +320,9 @@ class ResumenEscenario(QWidget):
                 f" border-radius: 14px; }}")
         for lbl in (self.lbl_titulo_texto, self.lbl_titulo_grafico):
             lbl.setStyleSheet(f"color: {c['texto']}; font-size: {px(15)}px; font-weight: 800;")
-        self.lbl_supuestos.setStyleSheet(f"color: {c['texto_sec']}; font-size: {px(13)}px;")
         color = c[self._tono] if self._tono else c["texto"]
         self.lbl_titular.setStyleSheet(
-            f"color: {color}; font-size: {px(15)}px; font-weight: 700; padding-top: {px(4)}px;")
+            f"color: {color}; font-size: {px(15)}px; font-weight: 700;")
         self.lbl_frases.setStyleSheet(f"color: {c['texto']}; font-size: {px(13)}px;")
         self.grafico.aplicar_zoom()
 
@@ -683,7 +676,11 @@ class TabEscenarios(QWidget):
         cont.addWidget(self.panel_ajustes)
 
         # --- tarjetas ---
-        fila_tarjetas = QHBoxLayout()
+        # En «En simple» las tarjetas se ocultan: el gráfico antes/después ya
+        # muestra esos números y así todo entra sin scroll en una notebook.
+        self.panel_tarjetas = QWidget()
+        fila_tarjetas = QHBoxLayout(self.panel_tarjetas)
+        fila_tarjetas.setContentsMargins(0, 0, 0, 0)
         fila_tarjetas.setSpacing(12)
         self.card_neta = TarjetaResultado("Renta neta anual")
         self.card_margen = TarjetaResultado("Margen neto")
@@ -692,7 +689,7 @@ class TabEscenarios(QWidget):
         self.tarjetas = (self.card_neta, self.card_margen, self.card_ventas, self.card_gastos)
         for card in self.tarjetas:
             fila_tarjetas.addWidget(card)
-        cont.addLayout(fila_tarjetas)
+        cont.addWidget(self.panel_tarjetas)
 
         # --- comparación anual y mes a mes, como sub-pestañas (antes apiladas:
         # la de mes a mes quedaba fuera de la pantalla) ---
@@ -726,10 +723,8 @@ class TabEscenarios(QWidget):
         self.selector_periodo = SelectorPeriodo()
         self.tabs.setCornerWidget(self.selector_periodo, Qt.TopRightCorner)
         # En «En simple» no hay meses que elegir: el selector sólo confunde.
-        self.tabs.currentChanged.connect(
-            lambda _i: self.selector_periodo.setVisible(
-                self.tabs.currentWidget() is not self.resumen))
-        self.selector_periodo.setVisible(False)
+        self.tabs.currentChanged.connect(self._al_cambiar_subpestania)
+        self._al_cambiar_subpestania()
         periodo.cambiado.connect(self._aplicar_periodo)
         self._aplicar_periodo()
         cont.addWidget(self.tabs)
@@ -737,6 +732,13 @@ class TabEscenarios(QWidget):
         lay.addWidget(self.contenido)
         lay.addStretch()
         return detalle
+
+    def _al_cambiar_subpestania(self, *_):
+        # En «En simple» no hay meses que elegir (el selector sólo confunde) y
+        # las tarjetas repetirían lo que ya dice el gráfico.
+        en_simple = self.tabs.currentWidget() is self.resumen
+        self.selector_periodo.setVisible(not en_simple)
+        self.panel_tarjetas.setVisible(not en_simple)
 
     def _aplicar_periodo(self):
         for mes in range(MESES_DEL_ANIO):
@@ -866,6 +868,9 @@ class TabEscenarios(QWidget):
         for indice, ajuste in enumerate(escenario.ajustes):
             fila = QFrame()
             fila.setObjectName("FilaAjuste")
+            # Alto fijo: si no, con muchos ajustes el scroll de adentro los
+            # aplastaba (texto y «Quitar» cortados) en vez de scrollear.
+            fila.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
             fila.setStyleSheet(
                 f"#FilaAjuste {{ background: {c['superficie_alt']}; border-radius: 9px; }}")
             fl = QHBoxLayout(fila)
@@ -904,8 +909,7 @@ class TabEscenarios(QWidget):
             return
         comp = self.controller.comparar_escenario(self.empresa, escenario)
         base, esc = comp["base"], comp["escenario"]
-        self.resumen.pintar(base, esc, [self.controller.explicar_ajuste(self.empresa, a)
-                                        for a in escenario.ajustes])
+        self.resumen.pintar(base, esc)
 
         def tarjeta(card, clave, mas_es_mejor=True, base_v=None, esc_v=None):
             b = base[clave] if base_v is None else base_v
