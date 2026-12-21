@@ -11,7 +11,7 @@ if RAIZ_PROYECTO not in sys.path:
 
 
 from PySide6.QtWidgets import QApplication
-from PySide6.QtCore import Qt, QLocale
+from PySide6.QtCore import Qt, QLocale, QTimer
 
 # Escalado High-DPI: respetar EXACTAMENTE la escala de Windows (125%, 150%, etc.)
 # en vez de redondearla. Debe fijarse ANTES de crear el QApplication.
@@ -26,10 +26,13 @@ from controladores.datos_externos_control import DatosExternosController
 from ui.main_window import MainWindow
 from ui.helpers.tema import tema
 from ui.helpers.estilos import estilos_globales
+from helpers.arranque import instalar_manejador_de_errores, programar_prueba
 
 
 def main():
+    instalar_manejador_de_errores()
     app = QApplication(sys.argv)
+    programar_prueba(app)
     # Números en formato argentino (1.234,56) en todos los campos editables.
     QLocale.setDefault(QLocale(QLocale.Spanish, QLocale.Argentina))
 
@@ -52,6 +55,8 @@ def main():
     # Maximizada: usa toda la pantalla disponible sin importar la resolución ni el
     # nivel de escalado de Windows (evita que quede más grande que la pantalla).
     window.showMaximized()
+    # Primer uso: el cartel para crear la empresa sale con la ventana ya abierta.
+    QTimer.singleShot(0, window.ofrecer_primera_empresa)
     datos_externos.actualizar()
 
     sys.exit(app.exec())

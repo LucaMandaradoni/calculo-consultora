@@ -3,7 +3,7 @@ import os
 import shutil
 import time
 from backend.empresa import Empresa
-from helpers.rutas import ruta_dato
+from helpers.rutas import ruta_dato, ruta_recurso
 
 # Los datos viven en la carpeta del usuario (ver helpers/rutas.py): la carpeta
 # del programa no se puede escribir cuando esta instalado en Archivos de programa.
@@ -40,6 +40,12 @@ def _respaldar_archivo_danado():
     except OSError:
         pass
     
+
+def leer_empresa_de_ejemplo():
+    """La empresa de ejemplo (acrilicos) que viaja con el instalador."""
+    with open(ruta_recurso("config", "ejemplo_acrilicos.json"), "r", encoding="utf-8") as f:
+        return json.load(f)
+
 
 class RepoEmpresa:
 

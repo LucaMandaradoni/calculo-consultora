@@ -51,7 +51,8 @@ jobs:
 
       - name: Compilar aplicación
         # ui/assets (logos, íconos) tiene que viajar dentro del ejecutable, y
-        # config/fuentes.json (URL de la planilla de la consultora) también.
+        # config/fuentes.json (URL de la planilla de la consultora) y la empresa
+        # de ejemplo (config/ejemplo_acrilicos.json) también.
         # Los datos de empresas NO se empaquetan: cada usuario arranca vacío
         # y sus datos quedan en %APPDATA%\ConsultoraPro.
         run: >
@@ -60,7 +61,45 @@ jobs:
           --icon ui/assets/logo_cuadrado.png
           --add-data "ui/assets;ui/assets"
           --add-data "config/fuentes.json;config"
+          --add-data "config/ejemplo_acrilicos.json;config"
           main.py
+
+      - name: Probar el ejecutable (instalación nueva)
+        # Abre el .exe compilado con una carpeta de datos vacía, crea la primera
+        # empresa y lo cierra. Atrapa errores que sólo aparecen en la versión
+        # compilada para Windows y no en los tests.
+        shell: pwsh
+        run: |
+          $datos = Join-Path $env:RUNNER_TEMP "datos-prueba"
+          New-Item -ItemType Directory -Force -Path $datos | Out-Null
+          $env:CONSULTORA_DATOS = $datos
+          $env:CONSULTORA_PRUEBA_ARRANQUE = "Empresa de prueba"
+          $p = Start-Process -FilePath "dist\ConsultoraPro\ConsultoraPro.exe" -PassThru
+          $termino = $p.WaitForExit(60000)
+          if (-not $termino) {
+            # Foto de la pantalla para ver qué cartel quedó abierto.
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            New-Item -ItemType Directory -Force -Path prueba-arranque | Out-Null
+            $bmp.Save("prueba-arranque\pantalla.png")
+            $p.Kill()
+          }
+          Get-ChildItem $datos
+          $log = Join-Path $datos "errores.log"
+          if (Test-Path $log) { Get-Content $log }
+          if (-not $termino) { throw "La app no se cerró sola" }
+          if (Test-Path $log) { throw "La app tuvo errores al arrancar" }
+          if (-not (Select-String -Path (Join-Path $datos "empresas.json") -Pattern "Empresa de prueba" -Quiet)) { throw "No se guardó la empresa creada" }
+
+      - name: Guardar la foto de la prueba (si falló)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prueba-arranque
+          path: prueba-arranque
+          if-no-files-found: ignore
 
       - name: Instalar Inno Setup
         run: choco install innosetup -y --no-progress

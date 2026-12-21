@@ -3,7 +3,7 @@ from PySide6.QtWidgets import (
     QComboBox, QLabel, QStackedWidget, QMainWindow, QButtonGroup,
     QFrame, QPushButton, QInputDialog, QMessageBox,
     QGraphicsDropShadowEffect, QSizePolicy, QScrollArea,
-    QAbstractSpinBox, QApplication, QLineEdit, QMenu, QToolButton,
+    QAbstractSpinBox, QApplication, QLineEdit, QMenu, QToolButton, QDialog,
 )
 from PySide6.QtCore import QEvent, Qt, QSize
 import os
@@ -29,6 +29,7 @@ from ui.widgets.switch import Switch
 from ui.widgets.sparkline import Sparkline
 from ui.widgets.barra_zoom import BarraZoom
 from ui.widgets.pila_paginas import PilaPaginas
+from ui.widgets.dialogo_bienvenida import DialogoBienvenida
 from ui.helpers.formato import formatear_monto
 from ui.helpers.escala import escala
 from ui.helpers.periodo import periodo
@@ -736,6 +737,7 @@ class MainWindow(QMainWindow):
             accion.triggered.connect(
                 lambda _c=False, idx=i: self.selector_empresa.setCurrentIndex(idx))
         menu.addAction("➕  Nueva empresa…", self.crear_empresa_ui)
+        menu.addAction("📘  Agregar el ejemplo (acrílicos)", self.crear_empresa_de_ejemplo_ui)
         menu.addAction("✏️  Renombrar…", self.renombrar_empresa_ui)
         menu.addSeparator()
         empresa = self.selector_empresa.currentData()
@@ -1027,9 +1029,30 @@ class MainWindow(QMainWindow):
         nombre = self.pedir_dato_a_user("Nueva Empresa", "Ingrese el nombre de la empresa:")
         if not nombre:
             return
-        nueva_empresa = self.controller.crear_empresa(nombre, 0, 0)
-        self.selector_empresa.addItem(nueva_empresa.nombre, nueva_empresa)
+        self._agregar_al_selector(self.controller.crear_empresa(nombre, 0, 0))
+
+    def crear_empresa_de_ejemplo_ui(self):
+        self._agregar_al_selector(self.controller.crear_empresa_de_ejemplo())
+
+    def _agregar_al_selector(self, empresa):
+        self.selector_empresa.addItem(empresa.nombre, empresa)
         self.selector_empresa.setCurrentIndex(self.selector_empresa.count() - 1)
+
+    def ofrecer_primera_empresa(self):
+        """
+        Primer uso: con la ventana ya a la vista y sin empresas, pide crear la
+        primera (o cargar el ejemplo). Antes el cartel salía mientras la ventana
+        todavía se estaba armando.
+        """
+        if self.selector_empresa.count() > 0:
+            return
+        dialogo = DialogoBienvenida(self, NOMBRE_CONSULTORA)
+        if dialogo.exec() != QDialog.Accepted:
+            return
+        if dialogo.eleccion == DialogoBienvenida.EJEMPLO:
+            self.crear_empresa_de_ejemplo_ui()
+        else:
+            self._agregar_al_selector(self.controller.crear_empresa(dialogo.nombre(), 0, 0))
 
     def renombrar_empresa_ui(self):
         empresa = self.selector_empresa.currentData()
@@ -1075,16 +1098,15 @@ class MainWindow(QMainWindow):
         # Evita que un nombre largo infle el ancho y aplaste el botón de renombrar.
         selector.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         selector.setMinimumContentsLength(8)
-        # Se asigna antes de poblarlo: crear_empresa_ui() (primer uso, sin
-        # empresas guardadas) agrega la nueva empresa a self.selector_empresa.
         self.selector_empresa = selector
         for empresa in self.controller.obtener_empresas():
             selector.addItem(empresa.nombre, empresa)
+        # Sin empresas, la ventana abre vacía y recién después ofrece crear la
+        # primera (ofrecer_primera_empresa, lo llama main.py).
+        self.empresa_seleccionada = None
         if selector.count() > 0:
             selector.setCurrentIndex(0)
             self.empresa_seleccionada = selector.currentData()
-        else:
-            self.crear_empresa_ui()
         return selector
 
     def eliminar_del_selector(self):

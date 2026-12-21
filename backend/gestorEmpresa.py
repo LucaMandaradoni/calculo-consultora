@@ -1,3 +1,5 @@
+import json
+
 from backend.coleccion import buscar_por_id, quitar_por_id, siguiente_id
 from backend.empresa import Empresa
 
@@ -34,6 +36,17 @@ class GestorEmpresas:
             "unidades_de_negocio": [],
             "rubros": [],
         })
+        self.empresas.append(nueva_empresa)
+        self.guardar_estado()
+        return nueva_empresa
+
+    def agregar_empresa_desde_datos(self, datos, nombre=None):
+        """Suma una empresa armada desde su dict guardado (p. ej. el ejemplo)."""
+        datos = json.loads(json.dumps(datos))   # copia profunda
+        datos["id"] = siguiente_id(self.empresas)
+        if nombre:
+            datos["nombre"] = nombre
+        nueva_empresa = Empresa(datos)
         self.empresas.append(nueva_empresa)
         self.guardar_estado()
         return nueva_empresa

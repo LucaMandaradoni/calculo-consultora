@@ -66,3 +66,13 @@ def ruta_dato(nombre_archivo):
         except OSError:
             pass
     return destino
+
+
+def ruta_recurso(*partes):
+    """
+    Archivo que viaja DENTRO del programa (logos, config/fuentes.json, la empresa
+    de ejemplo). En la versión compilada PyInstaller los deja en su carpeta
+    interna (sys._MEIPASS); en desarrollo, en la raíz del repo.
+    """
+    raiz = getattr(sys, "_MEIPASS", None) or carpeta_programa()
+    return os.path.join(raiz, *partes)
