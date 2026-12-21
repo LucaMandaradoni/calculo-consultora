@@ -62,6 +62,23 @@ jobs:
           --add-data "config/fuentes.json;config"
           main.py
 
+      - name: Probar el ejecutable (instalación nueva)
+        # Abre el .exe compilado con una carpeta de datos vacía, crea la primera
+        # empresa y lo cierra. Atrapa errores que sólo aparecen en la versión
+        # compilada para Windows y no en los tests.
+        shell: pwsh
+        run: |
+          $datos = Join-Path $env:RUNNER_TEMP "datos-prueba"
+          New-Item -ItemType Directory -Force -Path $datos | Out-Null
+          $env:CONSULTORA_DATOS = $datos
+          $env:CONSULTORA_PRUEBA_ARRANQUE = "Empresa de prueba"
+          $p = Start-Process -FilePath "dist\ConsultoraPro\ConsultoraPro.exe" -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "La app no se cerró sola" }
+          Get-ChildItem $datos
+          $log = Join-Path $datos "errores.log"
+          if (Test-Path $log) { Get-Content $log; throw "La app tuvo errores al arrancar" }
+          if (-not (Select-String -Path (Join-Path $datos "empresas.json") -Pattern "Empresa de prueba" -Quiet)) { throw "No se guardó la empresa creada" }
+
       - name: Instalar Inno Setup
         run: choco install innosetup -y --no-progress
 
