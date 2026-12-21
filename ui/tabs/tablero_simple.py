@@ -371,7 +371,8 @@ def respuestas(p, tipo=REAL, real=None, etiqueta_real="", etiqueta_periodo="", u
         # Ningún mes real en el período: todo es proyección, en condicional.
         r = {k: armar[k](p, estimado=True) for k in claves}
         for k in claves:
-            r[k]["texto"] = "Estimado (proyección): " + _primera_minuscula(r[k]["texto"])
+            donde = f" {etiqueta_periodo.lower()}" if etiqueta_periodo else ""
+            r[k]["texto"] = f"Estimado{donde} (proyección): " + _primera_minuscula(r[k]["texto"])
             r[k]["pie"] = ""
         return r
 
@@ -383,6 +384,8 @@ def respuestas(p, tipo=REAL, real=None, etiqueta_real="", etiqueta_periodo="", u
         pies = {k: f"{etiqueta_u}: {ru[k]}" for k in claves}
     for k in claves:
         r[k]["pie"] = pies[k]
+        if etiqueta_periodo:
+            r[k]["texto"] = f"{etiqueta_periodo}: " + _primera_minuscula(r[k]["texto"])
     return r
 
 

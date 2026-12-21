@@ -472,10 +472,22 @@ class TabTablero(QWidget):
             u = kpi.indicadores_del_periodo(series, ultimo, ultimo)
         self.en_simple.pintar(p, **self._contexto_en_simple(u))
         self.cuanto_vender.pintar(
-            p, self.hasta - self.desde + 1, _rango_meses(self.desde, self.hasta),
+            p, self.hasta - self.desde + 1, self._periodo(),
             self.empresa.dias_venta_mes, self.empresa.venta_promedio)
         self._pintar_tabla()
         self.chart_view.setChart(self._construir_chart())
+
+    def _anio(self):
+        """Año de los datos del tablero, para no confundirlo con el año pasado cargado."""
+        return self.empresa.anio_base if self.empresa is not None else ""
+
+    def _periodo(self):
+        """«Ene–dic 2026»."""
+        return f"{_rango_meses(self.desde, self.hasta)} {self._anio()}"
+
+    def _mes_con_anio(self, mes):
+        """«Mar 2026»."""
+        return f"{nombre_mes(mes).capitalize()} {self._anio()}"
 
     def _meses_reales_del_periodo(self):
         return [m for m in self.datos["meses_reales"] if self.desde <= m <= self.hasta]
@@ -493,15 +505,15 @@ class TabTablero(QWidget):
         reales y el total del período va al pie como cierre estimado.
         """
         tipo = self._tipo_periodo()
-        periodo = _rango_meses(self.desde, self.hasta)
+        periodo = self._periodo()
         contexto = {"tipo": tipo, "etiqueta_periodo": periodo, "nota_cascada": ""}
         if tipo == REAL:
             ultimo = self._ultimo_mes()
-            contexto.update(u=u, etiqueta_u=nombre_mes(ultimo).capitalize() if u else "")
+            contexto.update(u=u, etiqueta_u=self._mes_con_anio(ultimo) if u else "")
         elif tipo == MIXTO:
             reales = self._meses_reales_del_periodo()
             contexto.update(real=kpi.indicadores_de_meses(self.datos["series"], reales),
-                            etiqueta_real=_nombrar_meses(reales))
+                            etiqueta_real=f"{_nombrar_meses(reales)} {self._anio()}")
             proyectados = self.hasta - self.desde + 1 - len(reales)
             contexto["nota_cascada"] = (
                 f"{periodo}: {len(reales)} {'mes real' if len(reales) == 1 else 'meses reales'}"
@@ -519,14 +531,14 @@ class TabTablero(QWidget):
                 texto += (" Las respuestas usan solo los meses cerrados; al pie, "
                           "cómo cerraría el período si se cumple la proyección.")
             elif tipo == REAL and ultimo is not None and not (self.desde == self.hasta == ultimo):
-                texto += f" Al pie de cada respuesta, el último mes cargado ({nombre_mes(ultimo)})."
+                texto += f" Al pie de cada respuesta, el último mes cargado ({nombre_mes(ultimo)} {self._anio()})."
         elif ultimo is not None and not (self.desde == self.hasta == ultimo):
-            texto += f" Al pie de cada tarjeta, el último mes cargado ({nombre_mes(ultimo)})."
+            texto += f" Al pie de cada tarjeta, el último mes cargado ({nombre_mes(ultimo)} {self._anio()})."
         return texto
 
     def _texto_origen(self):
         reales = [m for m in self.datos["meses_reales"] if self.desde <= m <= self.hasta]
-        periodo = _rango_meses(self.desde, self.hasta)
+        periodo = self._periodo()
         total = self.hasta - self.desde + 1
         if not reales:
             return f"{periodo}: todavía sin ventas reales cargadas, todo es proyección."
@@ -543,7 +555,7 @@ class TabTablero(QWidget):
         u = None
         if ultimo is not None and not (self.desde == self.hasta == ultimo):
             u = kpi.indicadores_del_periodo(series, ultimo, ultimo)
-        etiqueta_u = nombre_mes(ultimo).capitalize() if ultimo is not None else ""
+        etiqueta_u = self._mes_con_anio(ultimo) if ultimo is not None else ""
 
         def linea_u(texto):
             return f"{etiqueta_u}: {texto}" if u is not None else None
@@ -719,7 +731,7 @@ class TabTablero(QWidget):
         chart.setTitleBrush(QColor(c["texto"]))
         modo = "acumuladas" if self.vista_acumulada else "por mes"
         chart.setTitle(f"Ventas {modo} vs. punto de equilibrio · "
-                       f"{_rango_meses(self.desde, self.hasta)}")
+                       f"{self._periodo()}")
 
         eje_x = QBarCategoryAxis()
         eje_x.append([nombre_mes(m) for m in meses])

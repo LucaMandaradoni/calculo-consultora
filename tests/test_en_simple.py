@@ -66,6 +66,13 @@ class TestRespuestas(unittest.TestCase):
         self.assertEqual(r["equilibrio"]["valor"], "Sí, cubrirías todo")
         self.assertEqual(r["ganancia"]["pie"], "")
 
+    def test_nombra_el_anio(self):
+        p = kpi.indicadores(1000, 300, 280)
+        r = respuestas(p, etiqueta_periodo="Ene–mar 2026")
+        self.assertTrue(r["ganancia"]["texto"].startswith("Ene–mar 2026: te quedan"))
+        r = respuestas(p, tipo=ESTIMADO, etiqueta_periodo="Ene–dic 2026")
+        self.assertTrue(r["ganancia"]["texto"].startswith("Estimado ene–dic 2026 (proyección)"))
+
     def test_sin_ventas(self):
         r = respuestas(kpi.indicadores(0, 0, 50))
         for clave in ("ganancia", "margen", "equilibrio"):
