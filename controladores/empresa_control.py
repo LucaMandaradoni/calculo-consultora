@@ -5,6 +5,7 @@ from PySide6.QtCore import QObject, Signal
 
 from backend.categoria import TODAS, categoria_economica
 from backend.empresa import Empresa
+from backend.helpers_json import leer_empresa_de_ejemplo
 from backend import escenario_simulado as simulacion
 from backend.serie_mensual import SerieMensual
 from helpers.calendario import (
@@ -119,6 +120,22 @@ class EmpresaController(QObject):
             raise ValueError("El nombre no puede estar vacío")
         nueva = self.gestor.crear_nueva_empresa(nombre, margen or 0, rentabilidad or 0)
         self._aplicar_datos_externos(nueva)
+        self.empresa_lista_cambiada.emit()
+        return nueva
+
+    def crear_empresa_de_ejemplo(self):
+        """Agrega la empresa de ejemplo (acrílicos) que viaja con el programa."""
+        datos = leer_empresa_de_ejemplo()
+        nombre = datos.get("nombre") or "Ejemplo"
+        existentes = {e.nombre for e in self.obtener_empresas()}
+        if nombre in existentes:
+            n = 2
+            while f"{nombre} ({n})" in existentes:
+                n += 1
+            nombre = f"{nombre} ({n})"
+        nueva = self.gestor.agregar_empresa_desde_datos(datos, nombre)
+        self._aplicar_datos_externos(nueva)
+        nueva.calcular_proyeccion()
         self.empresa_lista_cambiada.emit()
         return nueva
 

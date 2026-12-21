@@ -11,7 +11,7 @@ if RAIZ_PROYECTO not in sys.path:
 
 
 from PySide6.QtWidgets import QApplication
-from PySide6.QtCore import Qt, QLocale
+from PySide6.QtCore import Qt, QLocale, QTimer
 
 # Escalado High-DPI: respetar EXACTAMENTE la escala de Windows (125%, 150%, etc.)
 # en vez de redondearla. Debe fijarse ANTES de crear el QApplication.
@@ -55,6 +55,8 @@ def main():
     # Maximizada: usa toda la pantalla disponible sin importar la resolución ni el
     # nivel de escalado de Windows (evita que quede más grande que la pantalla).
     window.showMaximized()
+    # Primer uso: el cartel para crear la empresa sale con la ventana ya abierta.
+    QTimer.singleShot(0, window.ofrecer_primera_empresa)
     datos_externos.actualizar()
 
     sys.exit(app.exec())

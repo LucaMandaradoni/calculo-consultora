@@ -78,13 +78,11 @@ def programar_prueba(app):
     if not nombre:
         return
     from PySide6.QtCore import QTimer
-    from PySide6.QtWidgets import QInputDialog
 
     def contestar():
         for ventana in app.topLevelWidgets():
-            if isinstance(ventana, QInputDialog) and ventana.isVisible():
-                ventana.setTextValue(nombre)
-                ventana.accept()
+            if hasattr(ventana, "responder_prueba") and ventana.isVisible():
+                ventana.responder_prueba(nombre)
                 return
         QTimer.singleShot(300, contestar)
 
