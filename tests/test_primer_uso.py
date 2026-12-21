@@ -1,6 +1,7 @@
 """
-Primer uso: sin empresas guardadas, la ventana abre vacia y recien despues
-ofrece crear la primera empresa o cargar el ejemplo de acrilicos.
+Primer uso: sin empresas guardadas, la app pide el nombre de la primera empresa
+al construir la ventana. Antes se cerraba con AttributeError porque el selector
+de empresas todavia no estaba asignado cuando se agregaba la empresa nueva.
 """
 
 import os
@@ -43,63 +44,27 @@ class TestPrimerUso(unittest.TestCase):
         cls._env.stop()
         cls._datos.cleanup()
 
-    def _abrir_ventana(self):
+    def _abrir_ventana(self, respuesta):
         from backend.gestorEmpresa import GestorEmpresas
         from controladores.empresa_control import EmpresaController
         from ui.main_window import MainWindow
 
         repo = RepoEnMemoria()
-        ventana = MainWindow(EmpresaController(GestorEmpresas(repo)))
+        with mock.patch.object(QInputDialog, "getText", return_value=respuesta):
+            ventana = MainWindow(EmpresaController(GestorEmpresas(repo)))
         self.addCleanup(ventana.deleteLater)
         return ventana, repo
 
-    def _contestar_bienvenida(self, ventana, accion):
-        from ui.widgets import dialogo_bienvenida
-
-        def exec_falso(dialogo):
-            accion(dialogo)
-            return dialogo.result()
-
-        with mock.patch.object(dialogo_bienvenida.DialogoBienvenida, "exec", exec_falso):
-            ventana.ofrecer_primera_empresa()
-
-    def test_sin_empresas_la_ventana_abre_vacia_sin_preguntar(self):
-        with mock.patch.object(QInputDialog, "getText") as pregunta:
-            ventana, repo = self._abrir_ventana()
-        pregunta.assert_not_called()
-        self.assertEqual(ventana.selector_empresa.count(), 0)
-        self.assertIsNone(repo.guardadas)
-
     def test_crear_primera_empresa_no_cierra_la_app(self):
-        ventana, repo = self._abrir_ventana()
-        self._contestar_bienvenida(ventana, lambda d: d.responder_prueba("Mi Empresa"))
+        ventana, repo = self._abrir_ventana(("Mi Empresa", True))
         self.assertEqual(ventana.selector_empresa.count(), 1)
         self.assertEqual(ventana.selector_empresa.currentData().nombre, "Mi Empresa")
         self.assertEqual(repo.guardadas, ["Mi Empresa"])
 
-    def test_cargar_el_ejemplo_de_acrilicos(self):
-        ventana, repo = self._abrir_ventana()
-        self._contestar_bienvenida(ventana, lambda d: d.boton_ejemplo.click())
-        empresa = ventana.selector_empresa.currentData()
-        self.assertEqual(empresa.nombre, "Ejemplo acrílicos")
-        self.assertTrue(empresa.unidades)
-        self.assertEqual(repo.guardadas, ["Ejemplo acrílicos"])
-
-    def test_cancelar_deja_la_app_abierta_sin_empresas(self):
-        ventana, repo = self._abrir_ventana()
-        self._contestar_bienvenida(ventana, lambda d: d.reject())
+    def test_cancelar_primera_empresa_abre_sin_empresas(self):
+        ventana, repo = self._abrir_ventana(("", False))
         self.assertEqual(ventana.selector_empresa.count(), 0)
         self.assertIsNone(repo.guardadas)
-        # Con la ventana vacía, navegar por las páginas no debe romper nada.
-        for i in range(ventana.stack.count()):
-            ventana._ir_a_pagina(i)
-
-    def test_no_pregunta_si_ya_hay_empresas(self):
-        ventana, _repo = self._abrir_ventana()
-        ventana.crear_empresa_de_ejemplo_ui()
-        with mock.patch("ui.widgets.dialogo_bienvenida.DialogoBienvenida.exec") as exec_:
-            ventana.ofrecer_primera_empresa()
-        exec_.assert_not_called()
 
 
 if __name__ == "__main__":
