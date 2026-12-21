@@ -185,6 +185,21 @@ class TestAplicarALaEmpresa(unittest.TestCase):
         # Aplicar otra vez no cambia nada.
         self.assertFalse(de.aplicar(e, self.datos))
 
+    def test_dolar_propio_no_se_pisa_y_se_puede_volver_al_automatico(self):
+        e = empresa()
+        de.aplicar(e, self.datos)
+        e.usar_dolar_propio(True)
+        self.assertFalse(e.es_externo("dolar"))       # candado abierto: se edita
+        e.cambiar_cotizacion(1500.0)
+        de.aplicar(e, self.datos)                     # volver a abrir la app
+        self.assertEqual(e.cotizacion_dolar, 1500.0)
+        self.assertEqual(e.dolar_automatico, 1690.0)
+        copia = Empresa(e.to_dict())
+        self.assertTrue(copia.dolar_propio)
+        e.usar_dolar_propio(False)
+        self.assertEqual(e.cotizacion_dolar, 1690.0)
+        self.assertTrue(e.es_externo("dolar"))
+
     def test_la_copia_de_la_consultora_puede_editar(self):
         datos = de.DatosExternos(self.datos.cache, dict(CONFIG, permitir_editar_inflacion=True))
         e = empresa()

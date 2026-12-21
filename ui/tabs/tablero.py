@@ -197,7 +197,7 @@ class TabTablero(QWidget):
 
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
-        self.tabs.addTab(self._crear_pagina_grafico(), "Gráfico")
+        # «En simple» va primero: es lo que se ve al entrar al tablero.
         self.en_simple = PaginaEnSimple()
         self.en_simple.venta_promedio_cambiada.connect(self._on_venta_promedio)
         self.en_simple.dias_venta_cambiados.connect(self._on_dias_venta)
@@ -209,6 +209,7 @@ class TabTablero(QWidget):
         scroll.setWidget(self.en_simple)
         scroll.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
         self.tabs.addTab(scroll, "En simple")
+        self.tabs.addTab(self._crear_pagina_grafico(), "Gráfico")
         self.tabla = self._crear_tabla()
         self.tabs.addTab(self.tabla, "Detalle mensual")
         lay.addWidget(self.tabs, stretch=1)
