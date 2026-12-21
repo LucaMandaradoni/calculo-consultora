@@ -99,8 +99,8 @@ class TabEconomica(QWidget):
     @staticmethod
     def _titulo_con_anio(titulo, anio):
         # El Resumen no lleva año: no es de un año puntual sino del conjunto.
-        # Los Parámetros tampoco: son de la empresa, no de un año.
-        if titulo.strip().endswith(("Resumen", "Parámetros")):
+        # «Metas y supuestos» tampoco: son de la empresa, no de un año.
+        if titulo.strip().endswith(("Resumen", "Metas y supuestos")):
             return titulo
         return f"{titulo} {anio}"
 

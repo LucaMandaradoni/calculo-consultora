@@ -863,7 +863,7 @@ class MainWindow(QMainWindow):
         QMessageBox.information(
             self, "Guía rápida",
             "1) Elegí o creá una empresa en el menú de arriba a la derecha.\n"
-            f"2) En «Datos {anio_pasado()}» cargá los parámetros (ganancia deseada, markup, "
+            f"2) En «Datos {anio_pasado()}» completá «Metas y supuestos» (ganancia deseada, markup, "
             "dólar) y las ventas, costos y gastos del año pasado.\n"
             "3) Mirá la proyección y compará contra los datos reales en «Presupuesto Real».\n"
             "4) En «Tablero» mirá ventas, márgenes, ganancia y punto de equilibrio, "
