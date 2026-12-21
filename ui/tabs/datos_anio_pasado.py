@@ -46,7 +46,7 @@ class TabDatosAnioPasado(TabAnioPasado):
             series_fn=lambda emp: self.controller.resumen_series(emp, "pasado"),
             descripcion=DESCRIPCION_RESUMEN,
         )
-        return ([("⚙️  Parámetros", self.pestania_parametros)] + tablas
+        return ([("⚙️  Metas y supuestos", self.pestania_parametros)] + tablas
                 + [("Resumen", self.seccion_resumen)])
 
     def al_refrescar(self, empresa):

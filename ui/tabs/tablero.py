@@ -33,7 +33,9 @@ from ui.helpers.formato import formatear_monto, formatear_porcentaje
 from ui.helpers.tablas import hacer_tabla_proporcional
 from ui.helpers.tema import tema
 from ui.tabs.graficos import _COLOR_PROY, _escala
-from ui.tabs.tablero_simple import PaginaEnSimple, pesos_de_100
+from ui.tabs.tablero_simple import (
+    ESTIMADO, MIXTO, REAL, PaginaCuantoVender, PaginaEnSimple, pesos_de_100,
+)
 from ui.widgets.boton_ayuda import BotonAyuda
 
 AYUDA = (
@@ -47,8 +49,12 @@ AYUDA = (
     "desde el primer mes elegido: cuando la línea de ventas pasa por encima, el "
     "período ya cubrió sus gastos.\n\n"
     "Pasá el mouse por el gráfico para ver cada valor.\n\n"
-    "«En simple» muestra adónde va la plata de las ventas y cuánto hay que vender "
-    "por día (y cuántas ventas) para llegar al punto de equilibrio."
+    "«En simple» responde en palabras si ganaste plata, cuánto te deja cada venta y "
+    "si cubriste los gastos, y muestra adónde va la plata de las ventas. Si el "
+    "período mezcla meses reales con proyectados, esas respuestas usan solo los "
+    "meses cerrados y el total del período va al pie como cierre estimado. "
+    "«¿Cuánto vender?» lleva el punto de equilibrio al día a día: cuánto hay que "
+    "vender por día (y cuántas ventas) para no perder plata."
 )
 
 PRESET_ANIO = "anio"
@@ -87,6 +93,13 @@ def _pct(fraccion):
     if fraccion is None:
         return "—"
     return formatear_porcentaje(fraccion * 100).replace("-", "−")
+
+
+def _nombrar_meses(meses):
+    """[0, 1, 2] -> 'Ene–mar'; si no son seguidos, 'Ene, mar'."""
+    if meses == list(range(meses[0], meses[-1] + 1)):
+        return _rango_meses(meses[0], meses[-1])
+    return ", ".join(nombre_mes(m) for m in meses).capitalize()
 
 
 def _rango_meses(desde, hasta):
@@ -197,27 +210,51 @@ class TabTablero(QWidget):
 
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
-        # «En simple» va primero: es lo que se ve al entrar al tablero.
+        # «En simple» va primero: es lo que se ve al entrar al tablero. Ahí y en
+        # «¿Cuánto vender?» no se muestran las seis tarjetas (es mucha
+        # información de golpe); quedan en «Gráfico» y «Detalle mensual».
         self.en_simple = PaginaEnSimple()
-        self.en_simple.venta_promedio_cambiada.connect(self._on_venta_promedio)
-        self.en_simple.dias_venta_cambiados.connect(self._on_dias_venta)
-        # Con zoom alto o en una notebook puede no entrar: mejor scroll que apretado.
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        scroll.setWidget(self.en_simple)
-        scroll.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
-        self.tabs.addTab(scroll, "En simple")
+        self.en_simple.ir_a_cuanto_vender.connect(
+            lambda: self.tabs.setCurrentWidget(self.scroll_cuanto))
+        self.tabs.addTab(self._con_scroll(self.en_simple), "En simple")
+        self.cuanto_vender = PaginaCuantoVender()
+        self.cuanto_vender.venta_promedio_cambiada.connect(self._on_venta_promedio)
+        self.cuanto_vender.dias_venta_cambiados.connect(self._on_dias_venta)
+        self.scroll_cuanto = self._con_scroll(self.cuanto_vender)
+        self.tabs.addTab(self.scroll_cuanto, "¿Cuánto vender?")
         self.tabs.addTab(self._crear_pagina_grafico(), "Gráfico")
         self.tabla = self._crear_tabla()
         self.tabs.addTab(self.tabla, "Detalle mensual")
+        self.tabs.currentChanged.connect(self._mostrar_tarjetas_segun_pestania)
+        self._mostrar_tarjetas_segun_pestania()
         lay.addWidget(self.tabs, stretch=1)
 
         tema.cambiado.connect(self._aplicar_tema)
         self._aplicar_tema()
 
     # ------------------------------------------------------------ armado
+
+    @staticmethod
+    def _con_scroll(pagina):
+        # Con zoom alto o en una notebook puede no entrar: mejor scroll que apretado.
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setWidget(pagina)
+        scroll.setStyleSheet(
+            "QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+        return scroll
+
+    def _pagina_en_palabras(self):
+        """True si la pestaña abierta es «En simple» o «¿Cuánto vender?»."""
+        return self.tabs.currentIndex() in (0, 1)
+
+    def _mostrar_tarjetas_segun_pestania(self, _indice=None):
+        for tarjeta in self.tarjetas:
+            tarjeta.setVisible(not self._pagina_en_palabras())
+        if self.empresa is not None and self.datos is not None:
+            self.lbl_origen.setText(self._texto_origen_completo())
 
     def _crear_encabezado(self):
         fila = QHBoxLayout()
@@ -323,6 +360,7 @@ class TabTablero(QWidget):
         for tarjeta in self.tarjetas:
             tarjeta.aplicar_tema()
         self.en_simple.aplicar_tema()
+        self.cuanto_vender.aplicar_tema()
         self.tabla.setStyleSheet(estilos_zoom_contenido() + (
             f"QHeaderView::section:vertical {{ padding: 0 {px(10)}px; }}"))
         self.tabla.verticalHeader().setDefaultSectionSize(px(30))
@@ -340,7 +378,7 @@ class TabTablero(QWidget):
         if empresa is None:
             return
         self.datos = self.controller.tablero(empresa)
-        self.en_simple.set_parametros(empresa.venta_promedio, empresa.dias_venta_mes)
+        self.cuanto_vender.set_parametros(empresa.venta_promedio, empresa.dias_venta_mes)
         if cambio:
             self.preset = PRESET_ANIO
         if self.preset is not None:
@@ -424,23 +462,83 @@ class TabTablero(QWidget):
         if self.empresa is None or self.datos is None:
             return
         self.encabezado.setText(f"{self.empresa.nombre} · {self.empresa.anio_base}")
-        texto = self._texto_origen()
-        ultimo = self._ultimo_mes()
-        if ultimo is not None and not (self.desde == self.hasta == ultimo):
-            texto += (f" Al pie de cada tarjeta, el último mes cargado "
-                      f"({nombre_mes(ultimo)}).")
-        self.lbl_origen.setText(texto)
+        self.lbl_origen.setText(self._texto_origen_completo())
         self._pintar_tarjetas()
-        self.en_simple.pintar(
-            kpi.indicadores_del_periodo(self.datos["series"], self.desde, self.hasta),
-            self.hasta - self.desde + 1, _rango_meses(self.desde, self.hasta),
+        series = self.datos["series"]
+        p = kpi.indicadores_del_periodo(series, self.desde, self.hasta)
+        ultimo = self._ultimo_mes()
+        u = None
+        if ultimo is not None and not (self.desde == self.hasta == ultimo):
+            u = kpi.indicadores_del_periodo(series, ultimo, ultimo)
+        self.en_simple.pintar(p, **self._contexto_en_simple(u))
+        self.cuanto_vender.pintar(
+            p, self.hasta - self.desde + 1, self._periodo(),
             self.empresa.dias_venta_mes, self.empresa.venta_promedio)
         self._pintar_tabla()
         self.chart_view.setChart(self._construir_chart())
 
+    def _anio(self):
+        """Año de los datos del tablero, para no confundirlo con el año pasado cargado."""
+        return self.empresa.anio_base if self.empresa is not None else ""
+
+    def _periodo(self):
+        """«Ene–dic 2026»."""
+        return f"{_rango_meses(self.desde, self.hasta)} {self._anio()}"
+
+    def _mes_con_anio(self, mes):
+        """«Mar 2026»."""
+        return f"{nombre_mes(mes).capitalize()} {self._anio()}"
+
+    def _meses_reales_del_periodo(self):
+        return [m for m in self.datos["meses_reales"] if self.desde <= m <= self.hasta]
+
+    def _tipo_periodo(self):
+        reales = self._meses_reales_del_periodo()
+        if not reales:
+            return ESTIMADO
+        return REAL if len(reales) == self.hasta - self.desde + 1 else MIXTO
+
+    def _contexto_en_simple(self, u):
+        """
+        Lo que «En simple» necesita para no afirmar como hecho lo proyectado:
+        con meses reales y proyectados mezclados, las respuestas se dan con los
+        reales y el total del período va al pie como cierre estimado.
+        """
+        tipo = self._tipo_periodo()
+        periodo = self._periodo()
+        contexto = {"tipo": tipo, "etiqueta_periodo": periodo, "nota_cascada": ""}
+        if tipo == REAL:
+            ultimo = self._ultimo_mes()
+            contexto.update(u=u, etiqueta_u=self._mes_con_anio(ultimo) if u else "")
+        elif tipo == MIXTO:
+            reales = self._meses_reales_del_periodo()
+            contexto.update(real=kpi.indicadores_de_meses(self.datos["series"], reales),
+                            etiqueta_real=f"{_nombrar_meses(reales)} {self._anio()}")
+            proyectados = self.hasta - self.desde + 1 - len(reales)
+            contexto["nota_cascada"] = (
+                f"{periodo}: {len(reales)} {'mes real' if len(reales) == 1 else 'meses reales'}"
+                f" + {proyectados} {'proyectado' if proyectados == 1 else 'proyectados'}.")
+        else:
+            contexto["nota_cascada"] = f"{periodo}: todo proyectado."
+        return contexto
+
+    def _texto_origen_completo(self):
+        texto = self._texto_origen()
+        ultimo = self._ultimo_mes()
+        if self._pagina_en_palabras():
+            tipo = self._tipo_periodo()
+            if tipo == MIXTO:
+                texto += (" Las respuestas usan solo los meses cerrados; al pie, "
+                          "cómo cerraría el período si se cumple la proyección.")
+            elif tipo == REAL and ultimo is not None and not (self.desde == self.hasta == ultimo):
+                texto += f" Al pie de cada respuesta, el último mes cargado ({nombre_mes(ultimo)} {self._anio()})."
+        elif ultimo is not None and not (self.desde == self.hasta == ultimo):
+            texto += f" Al pie de cada tarjeta, el último mes cargado ({nombre_mes(ultimo)} {self._anio()})."
+        return texto
+
     def _texto_origen(self):
         reales = [m for m in self.datos["meses_reales"] if self.desde <= m <= self.hasta]
-        periodo = _rango_meses(self.desde, self.hasta)
+        periodo = self._periodo()
         total = self.hasta - self.desde + 1
         if not reales:
             return f"{periodo}: todavía sin ventas reales cargadas, todo es proyección."
@@ -457,7 +555,7 @@ class TabTablero(QWidget):
         u = None
         if ultimo is not None and not (self.desde == self.hasta == ultimo):
             u = kpi.indicadores_del_periodo(series, ultimo, ultimo)
-        etiqueta_u = nombre_mes(ultimo).capitalize() if ultimo is not None else ""
+        etiqueta_u = self._mes_con_anio(ultimo) if ultimo is not None else ""
 
         def linea_u(texto):
             return f"{etiqueta_u}: {texto}" if u is not None else None
@@ -633,7 +731,7 @@ class TabTablero(QWidget):
         chart.setTitleBrush(QColor(c["texto"]))
         modo = "acumuladas" if self.vista_acumulada else "por mes"
         chart.setTitle(f"Ventas {modo} vs. punto de equilibrio · "
-                       f"{_rango_meses(self.desde, self.hasta)}")
+                       f"{self._periodo()}")
 
         eje_x = QBarCategoryAxis()
         eje_x.append([nombre_mes(m) for m in meses])

@@ -33,7 +33,7 @@ class SeccionParametrosEmpresa(QFrame):
         fila_titulo = QHBoxLayout()
         fila_titulo.setSpacing(9)
         self.lbl_icono_titulo = QLabel("⚙️")
-        self.titulo = QLabel("Parámetros de la empresa")
+        self.titulo = QLabel("Metas y supuestos")
         fila_titulo.addWidget(self.lbl_icono_titulo)
         fila_titulo.addWidget(self.titulo)
         fila_titulo.addStretch()

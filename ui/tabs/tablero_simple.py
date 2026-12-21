@@ -1,13 +1,17 @@
 """
-Página «En simple» del tablero: los mismos números dichos como los diría el
-dueño de una pyme, a pedido de la contadora (inspirado en las calculadoras de
-ganancia y de punto de equilibrio que le gustaron).
+Páginas «En simple» y «¿Cuánto vender?» del tablero: los mismos números
+dichos como los diría el dueño de una pyme, a pedido de la contadora
+(inspirado en las calculadoras de ganancia y de punto de equilibrio que le
+gustaron).
 
-    · A la izquierda, «¿Adónde va la plata?»: una cascada ventas → costos →
-      margen bruto → gastos → te queda, con cuánto es cada paso de cada $100.
-    · A la derecha, «¿Cuánto tenés que vender?»: el punto de equilibrio llevado
-      a un mes, a un día de venta y a cantidad de ventas, con la venta promedio
-      y los días que se vende por mes (se guardan en la empresa).
+    · «En simple»: arriba, tres preguntas respondidas en palabras (¿ganaste
+      plata?, ¿cuánto te deja cada venta?, ¿cubriste todos los gastos?), con el
+      período elegido y el último mes cargado. Debajo, «¿Adónde va la plata?»:
+      una cascada ventas → costos → margen bruto → gastos → te queda, con
+      cuánto es cada paso de cada $100.
+    · «¿Cuánto vender?»: el punto de equilibrio llevado a un mes, a un día de
+      venta y a cantidad de ventas, con la venta promedio y los días que se
+      vende por mes (se guardan en la empresa).
 
 No calcula nada por su cuenta: todo sale de backend/indicadores.py.
 """
@@ -231,8 +235,318 @@ def _tarjeta(titulo, subtitulo):
 # ---------------------------------------------------------------- página
 
 
+# ------------------------------------------------------- tres respuestas
+
+
+def _veces(cobertura):
+    """2.478 -> '2,5 veces'; 1.3 -> '30% más'."""
+    if cobertura >= 2:
+        return f"{cantidad(cobertura, 1)} veces lo necesario"
+    return f"{formatear_porcentaje((cobertura - 1) * 100)} más de lo necesario"
+
+
+SUBTITULO_CASCADA = ("De lo que vendiste se van primero los costos, después los gastos; "
+                     "lo que sobra es tu ganancia.")
+
+# Qué tan real es el período del filtro.
+REAL, MIXTO, ESTIMADO = "real", "mixto", "estimado"
+
+
+def _ganancia(p, estimado=False):
+    """Respuesta a «¿Ganaste plata?» con los KPIs `p`; en condicional si es estimado."""
+    de_100 = pesos_de_100(kpi.de_cada_100(abs(p["neta"]), p["ventas"]))
+    if p["neta"] >= 0:
+        if estimado:
+            return {"valor": f"Ganarías {monto(p['neta'])}", "color": "exito",
+                    "texto": f"Te quedarían {de_100} de cada $100 que vendas."}
+        return {"valor": f"Sí, {monto(p['neta'])}", "color": "exito",
+                "texto": f"Te quedan {de_100} de cada $100 que vendés."}
+    if estimado:
+        return {"valor": f"Perderías {monto(-p['neta'])}", "color": "peligro",
+                "texto": f"Perderías {de_100} de cada $100 que vendas."}
+    return {"valor": f"No, perdiste {monto(-p['neta'])}", "color": "peligro",
+            "texto": f"Perdés {de_100} de cada $100 que vendés."}
+
+
+def _margen(p, estimado=False):
+    if p["bruto"] <= 0:
+        return {"valor": "Nada", "color": "peligro",
+                "texto": ("Venderías" if estimado else "Vendés")
+                + " por debajo del costo: no queda nada para los gastos."}
+    pct = formatear_porcentaje(p["margen_bruto"] * 100)
+    lo_que = "lo que vendas" if estimado else "lo que vendés"
+    return {"valor": f"{pesos_de_100(kpi.de_cada_100(p['bruto'], p['ventas']))} de cada $100",
+            "color": "texto",
+            "texto": f"después de pagar los costos de {lo_que} (margen bruto {pct})."}
+
+
+def _equilibrio(p, estimado=False):
+    if p["equilibrio"] is None:
+        return {"valor": "No", "color": "peligro",
+                "texto": "Con este margen, ninguna venta alcanza a cubrir los gastos."}
+    if p["ventas"] >= p["equilibrio"]:
+        if estimado:
+            return {"valor": "Sí, cubrirías todo", "color": "exito",
+                    "texto": f"Necesitarías vender {monto(p['equilibrio'])}; "
+                             f"venderías {_veces(p['cobertura'])}."}
+        return {"valor": "Sí, y te sobró", "color": "exito",
+                "texto": f"Necesitabas vender {monto(p['equilibrio'])}; "
+                         f"vendiste {_veces(p['cobertura'])}."}
+    falta = monto(p["equilibrio"] - p["ventas"])
+    if estimado:
+        return {"valor": f"No, faltarían {falta}", "color": "peligro",
+                "texto": f"Necesitarías vender {monto(p['equilibrio'])} y "
+                         f"venderías {monto(p['ventas'])}."}
+    return {"valor": f"No, faltaron {falta}", "color": "peligro",
+            "texto": f"Necesitabas vender {monto(p['equilibrio'])} y "
+                     f"vendiste {monto(p['ventas'])}."}
+
+
+def _resumen_estimado(p):
+    """Lo estimado de cada pregunta en una línea corta, para el pie."""
+    if not p["ventas"]:
+        return dict.fromkeys(("ganancia", "margen", "equilibrio"), "sin ventas")
+    de_100 = pesos_de_100(kpi.de_cada_100(abs(p["neta"]), p["ventas"]))
+    if p["neta"] >= 0:
+        ganancia = f"ganarías {monto(p['neta'])} ({de_100} de cada $100)"
+    else:
+        ganancia = f"perderías {monto(-p['neta'])} ({de_100} de cada $100)"
+    if p["bruto"] > 0:
+        margen = f"{pesos_de_100(kpi.de_cada_100(p['bruto'], p['ventas']))} de cada $100"
+    else:
+        margen = "venderías por debajo del costo"
+    if p["equilibrio"] is None:
+        equilibrio = "ninguna venta cubriría los gastos"
+    elif p["ventas"] >= p["equilibrio"]:
+        equilibrio = f"cubrirías los gastos ({_veces(p['cobertura'])})"
+    else:
+        equilibrio = f"te faltarían {monto(p['equilibrio'] - p['ventas'])}"
+    return {"ganancia": ganancia, "margen": margen, "equilibrio": equilibrio}
+
+
+def respuestas(p, tipo=REAL, real=None, etiqueta_real="", etiqueta_periodo="", u=None,
+               etiqueta_u=""):
+    """
+    Las tres preguntas de arriba de «En simple», respondidas en palabras.
+
+    Lo que se afirma («Sí, ganaste») sale SOLO de meses con datos reales; lo
+    proyectado se dice en condicional y rotulado como estimado, como separan
+    los sistemas de gestión el «real a la fecha» del «cierre estimado».
+
+    - `p`: KPIs del período elegido (real donde hay, proyección donde no).
+    - `tipo`: REAL (todos los meses del período tienen datos reales), MIXTO
+      (algunos) o ESTIMADO (ninguno: todo es proyección).
+    - `real`: con MIXTO, los KPIs de los meses del período con datos reales;
+      `etiqueta_real` los nombra («Ene–mar») y `etiqueta_periodo` al período
+      entero («Ene–dic»).
+    - `u`: KPIs del último mes cargado, para el pie cuando el período es REAL.
+
+    Devuelve {"ganancia" | "margen" | "equilibrio": {"valor", "texto", "pie",
+    "color"}}, con color = clave del tema para el valor.
+    """
+    claves = ("ganancia", "margen", "equilibrio")
+    armar = {"ganancia": _ganancia, "margen": _margen, "equilibrio": _equilibrio}
+
+    if not p["ventas"]:
+        return {k: {"valor": "Sin ventas", "texto": "Todavía no hay ventas en el período.",
+                    "pie": "", "color": "texto_sec"} for k in claves}
+
+    if tipo == MIXTO:
+        # Período mezclado: arriba lo real, al pie el cierre estimado.
+        estimado = _resumen_estimado(p)
+        r = {}
+        for k in claves:
+            if real["ventas"]:
+                r[k] = armar[k](real)
+                r[k]["texto"] = f"{etiqueta_real}, meses cerrados: " + _primera_minuscula(
+                    r[k]["texto"])
+            else:
+                r[k] = {"valor": "Sin ventas", "color": "texto_sec",
+                        "texto": f"{etiqueta_real}: los meses cerrados no tienen ventas."}
+            r[k]["pie"] = (f"Cierre estimado {etiqueta_periodo.lower()} "
+                           f"(real + proyección): {estimado[k]}")
+        return r
+
+    if tipo == ESTIMADO:
+        # Ningún mes real en el período: todo es proyección, en condicional.
+        r = {k: armar[k](p, estimado=True) for k in claves}
+        for k in claves:
+            donde = f" {etiqueta_periodo.lower()}" if etiqueta_periodo else ""
+            r[k]["texto"] = f"Estimado{donde} (proyección): " + _primera_minuscula(r[k]["texto"])
+            r[k]["pie"] = ""
+        return r
+
+    # Todo el período con datos reales.
+    r = {k: armar[k](p) for k in claves}
+    pies = dict.fromkeys(claves, "")
+    if u is not None and u["ventas"]:
+        ru = _resumen_real_corto(u)
+        pies = {k: f"{etiqueta_u}: {ru[k]}" for k in claves}
+    for k in claves:
+        r[k]["pie"] = pies[k]
+        if etiqueta_periodo:
+            r[k]["texto"] = f"{etiqueta_periodo}: " + _primera_minuscula(r[k]["texto"])
+    return r
+
+
+def _primera_minuscula(texto):
+    return texto[:1].lower() + texto[1:]
+
+
+def _resumen_real_corto(u):
+    """El último mes en una línea corta por pregunta (pie de un período real)."""
+    de_100 = pesos_de_100(kpi.de_cada_100(abs(u["neta"]), u["ventas"]))
+    signo = "" if u["neta"] >= 0 else "perdiste "
+    ganancia = f"{signo}{monto(abs(u['neta']))} ({de_100} de cada $100)"
+    if u["bruto"] > 0:
+        margen = f"{pesos_de_100(kpi.de_cada_100(u['bruto'], u['ventas']))} de cada $100"
+    else:
+        margen = "vendiste por debajo del costo"
+    if u["equilibrio"] is None:
+        equilibrio = "ninguna venta cubría los gastos"
+    else:
+        equilibrio = f"necesitabas {monto(u['equilibrio'])}, vendiste {monto(u['ventas'])}"
+    return {"ganancia": ganancia, "margen": margen, "equilibrio": equilibrio}
+
+
+class _Respuesta(QFrame):
+    """Una de las tres preguntas: pregunta, respuesta grande, explicación, último mes."""
+
+    def __init__(self, pregunta, color_borde):
+        super().__init__()
+        self.setObjectName("RespuestaSimple")
+        self.color_borde = color_borde
+        self.color_valor = "texto"
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 12, 16, 12)
+        lay.setSpacing(4)
+        self.lbl_pregunta = QLabel(pregunta.upper())
+        self.lbl_valor = QLabel("—")
+        self.lbl_texto = QLabel()
+        self.lbl_pie = QLabel()
+        for lbl in (self.lbl_pregunta, self.lbl_valor, self.lbl_texto, self.lbl_pie):
+            lbl.setWordWrap(True)
+            lay.addWidget(lbl)
+
+    def set_datos(self, datos):
+        self.lbl_valor.setText(datos["valor"])
+        self.lbl_texto.setText(datos["texto"])
+        self.lbl_pie.setText(datos["pie"])
+        self.lbl_pie.setVisible(bool(datos["pie"]))
+        self.color_valor = datos["color"]
+        self.aplicar_tema()
+
+    def aplicar_tema(self):
+        c = tema.c
+        px = escala.px
+        self.setStyleSheet(
+            f"#RespuestaSimple {{ background: {c['superficie']}; border: 1px solid {c['borde']};"
+            f" border-top: {px(4)}px solid {c[self.color_borde]}; border-radius: 14px; }}")
+        self.lbl_pregunta.setStyleSheet(
+            f"color: {c['texto_sec']}; font-size: {px(11)}px; font-weight: 700;")
+        self.lbl_valor.setStyleSheet(
+            f"color: {c[self.color_valor]}; font-size: {px(20)}px; font-weight: 800;")
+        self.lbl_texto.setStyleSheet(f"color: {c['texto']}; font-size: {px(13)}px;")
+        self.lbl_pie.setStyleSheet(
+            f"color: {c['texto_sec']}; font-size: {px(12)}px; padding-top: {px(4)}px;"
+            f" border-top: 1px solid {c['borde_suave']};")
+
+
+# ---------------------------------------------------------------- páginas
+
+
 class PaginaEnSimple(QWidget):
-    """«¿Adónde va la plata?» y «¿Cuánto tenés que vender?» del período elegido."""
+    """
+    Tres preguntas respondidas en palabras (¿ganaste plata?, ¿cuánto te deja
+    cada venta?, ¿cubriste los gastos?) y debajo «¿Adónde va la plata?».
+    """
+
+    ir_a_cuanto_vender = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self._ultimo = None   # (p, u, etiqueta_u)
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 8, 0, 0)
+        lay.setSpacing(12)
+
+        fila = QHBoxLayout()
+        fila.setSpacing(12)
+        fila.setAlignment(Qt.AlignTop)
+        self.r_ganancia = _Respuesta("¿Ganaste plata?", "exito")
+        self.r_margen = _Respuesta("¿Cuánto te deja cada venta?", "primario")
+        self.r_equilibrio = _Respuesta("¿Cubriste todos los gastos?", "ambar")
+        self.respuestas = {"ganancia": self.r_ganancia, "margen": self.r_margen,
+                           "equilibrio": self.r_equilibrio}
+        for r in self.respuestas.values():
+            fila.addWidget(r, stretch=1)
+        lay.addLayout(fila)
+
+        self.card_plata, lay_plata = _tarjeta("¿Adónde va la plata?", SUBTITULO_CASCADA)
+        self.btn_cuanto = QPushButton("¿Cuánto tengo que vender por día? →")
+        self.btn_cuanto.setCursor(Qt.PointingHandCursor)
+        self.btn_cuanto.setFlat(True)
+        self.btn_cuanto.setToolTip("Abre la pestaña «¿Cuánto vender?»")
+        self.btn_cuanto.clicked.connect(self.ir_a_cuanto_vender.emit)
+        # El título comparte fila con el atajo a «¿Cuánto vender?».
+        lay_plata.removeWidget(self.card_plata.lbl_titulo)
+        cabecera = QHBoxLayout()
+        cabecera.addWidget(self.card_plata.lbl_titulo)
+        cabecera.addStretch()
+        cabecera.addWidget(self.btn_cuanto)
+        lay_plata.insertLayout(0, cabecera)
+        self.cascada = Cascada()
+        lay_plata.addWidget(self.cascada)
+        lay.addWidget(self.card_plata)
+        lay.addStretch()
+
+        tema.cambiado.connect(self.aplicar_tema)
+        self.aplicar_tema()
+
+    def pintar(self, p, nota_cascada="", **contexto):
+        """
+        `p` = KPIs del período; `contexto` = lo que sigue a `p` en respuestas()
+        (tipo, real, etiquetas, último mes). `nota_cascada` aclara qué parte de
+        la cascada es real y qué parte proyectada.
+        """
+        self._ultimo = (p, nota_cascada, contexto)
+        for clave, datos in respuestas(p, **contexto).items():
+            self.respuestas[clave].set_datos(datos)
+        self.cascada.set_pasos(kpi.cascada(p), p["ventas"])
+        self.card_plata.lbl_sub.setText(
+            SUBTITULO_CASCADA + (f" <b>{nota_cascada}</b>" if nota_cascada else ""))
+
+    def aplicar_tema(self):
+        c = tema.c
+        px = escala.px
+        _estilo_tarjeta(self.card_plata)
+        self.btn_cuanto.setStyleSheet(
+            f"QPushButton {{ color: {c['primario']}; font-size: {px(13)}px; font-weight: 700;"
+            f" border: none; background: transparent; padding: 2px 4px; }}"
+            f"QPushButton:hover {{ text-decoration: underline; }}")
+        for r in self.respuestas.values():
+            r.aplicar_tema()
+        self.cascada.aplicar_zoom()
+        if self._ultimo is not None:
+            p, nota, contexto = self._ultimo
+            self.pintar(p, nota, **contexto)
+
+
+def _estilo_tarjeta(card):
+    c = tema.c
+    px = escala.px
+    card.setStyleSheet(
+        f"#TarjetaSimple {{ background: {c['superficie']}; border: 1px solid {c['borde']};"
+        f" border-radius: 14px; }}")
+    card.lbl_titulo.setStyleSheet(
+        f"color: {c['texto']}; font-size: {px(15)}px; font-weight: 800;")
+    card.lbl_sub.setStyleSheet(f"color: {c['texto_sec']}; font-size: {px(12)}px;")
+
+
+class PaginaCuantoVender(QWidget):
+    """«¿Cuánto tenés que vender?»: el punto de equilibrio llevado al día a día."""
 
     venta_promedio_cambiada = Signal(float)
     dias_venta_cambiados = Signal(int)
@@ -242,23 +556,9 @@ class PaginaEnSimple(QWidget):
         self._actualizando = False
         self._ultimo = None   # (p, meses, periodo, dias, venta_promedio)
 
-        lay = QHBoxLayout(self)
+        lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 8, 0, 0)
         lay.setSpacing(12)
-
-        # ---- ¿Adónde va la plata?
-        self.card_plata, lay_plata = _tarjeta(
-            "¿Adónde va la plata?",
-            "De lo que vendiste se van primero los costos, después los gastos; "
-            "lo que sobra es tu ganancia.")
-        self.cascada = Cascada()
-        lay_plata.addWidget(self.cascada)
-        self.lbl_resultado = QLabel()
-        self.lbl_resultado.setWordWrap(True)
-        lay_plata.addWidget(self.lbl_resultado)
-        lay_plata.addStretch()
-        lay.addWidget(self.card_plata, stretch=11)
-
         # ---- ¿Cuánto tenés que vender?
         self.card_eq, lay_eq = _tarjeta(
             "¿Cuánto tenés que vender para no perder plata?",
@@ -325,7 +625,10 @@ class PaginaEnSimple(QWidget):
         self.lbl_cuentas.setWordWrap(True)
         lay_eq.addWidget(self.lbl_cuentas)
         lay_eq.addStretch()
-        lay.addWidget(self.card_eq, stretch=10)
+        # A lo ancho de toda la pantalla los números quedan muy separados.
+        self.card_eq.setMaximumWidth(escala.px(980))
+        lay.addWidget(self.card_eq)
+        lay.addStretch()
 
         tema.cambiado.connect(self.aplicar_tema)
         self.aplicar_tema()
@@ -361,8 +664,6 @@ class PaginaEnSimple(QWidget):
         """
         self._ultimo = (p, meses, periodo, dias, venta_promedio)
         c = tema.c
-        self.cascada.set_pasos(kpi.cascada(p), p["ventas"])
-        self.lbl_resultado.setText(self._texto_resultado(p, periodo))
 
         eq = kpi.equilibrio_en_el_dia_a_dia(p, meses, dias, venta_promedio)
         un_mes = meses == 1
@@ -411,40 +712,13 @@ class PaginaEnSimple(QWidget):
                           f"promedio = {cantidad(ventas_redondeadas(eq['ventas_mes']))} ventas")
         self.lbl_cuentas.setText("<br>".join(lineas))
 
-    @staticmethod
-    def _texto_resultado(p, periodo):
-        if not p["ventas"]:
-            return f"{periodo}: todavía no hay ventas."
-        neta = p["neta"]
-        if neta >= 0:
-            texto = (f"Cubriste costos y gastos y el negocio te dejó <b>{monto(neta)}</b>: "
-                     f"{pesos_de_100(kpi.de_cada_100(neta, p['ventas']))} de cada $100 "
-                     f"que vendiste.")
-        else:
-            texto = (f"Las ventas no alcanzaron a cubrir costos y gastos: perdiste "
-                     f"<b>{monto(-neta)}</b>.")
-        if p["equilibrio"] is not None:
-            diferencia = p["ventas"] - p["equilibrio"]
-            arriba = "por encima" if diferencia >= 0 else "por debajo"
-            texto += (f" Tu punto de equilibrio en {periodo.lower()} es "
-                      f"{monto(p['equilibrio'])}: vendiste {monto(abs(diferencia))} {arriba}.")
-        return texto
-
     # ------------------------------------------------------------ tema
 
     def aplicar_tema(self):
         c = tema.c
         px = escala.px
-        for card in (self.card_plata, self.card_eq):
-            card.setStyleSheet(
-                f"#TarjetaSimple {{ background: {c['superficie']}; border: 1px solid {c['borde']};"
-                f" border-radius: 14px; }}")
-            card.lbl_titulo.setStyleSheet(
-                f"color: {c['texto']}; font-size: {px(15)}px; font-weight: 800;")
-            card.lbl_sub.setStyleSheet(f"color: {c['texto_sec']}; font-size: {px(12)}px;")
-        self.lbl_resultado.setStyleSheet(
-            f"color: {c['texto']}; font-size: {px(13)}px; padding-top: {px(4)}px;"
-            f" border-top: 1px solid {c['borde_suave']};")
+        _estilo_tarjeta(self.card_eq)
+        self.card_eq.setMaximumWidth(px(980))
         etiqueta = f"color: {c['texto']}; font-size: {px(12)}px; font-weight: 600;"
         self.lbl_venta_prom.setStyleSheet(etiqueta)
         self.lbl_dias.setStyleSheet(etiqueta)
@@ -473,6 +747,5 @@ class PaginaEnSimple(QWidget):
         self.lbl_cuentas.setStyleSheet(
             f"color: {c['texto_ter']}; font-size: {px(11)}px; padding-top: {px(4)}px;"
             f" border-top: 1px solid {c['borde_suave']};")
-        self.cascada.aplicar_zoom()
         if self._ultimo is not None:
             self.pintar(*self._ultimo)

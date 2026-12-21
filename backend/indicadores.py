@@ -62,6 +62,12 @@ def indicadores_del_periodo(series, desde, hasta):
                          for clave in ("ventas", "costos", "gastos")))
 
 
+def indicadores_de_meses(series, meses):
+    """KPIs sumando solo los meses `meses` (índices 0..11, no hace falta que sean seguidos)."""
+    return indicadores(*(sum(series[clave][m] for m in meses)
+                         for clave in ("ventas", "costos", "gastos")))
+
+
 def indicadores_por_mes(series):
     """Lista de 12 dicts de KPIs, uno por mes."""
     return [indicadores_del_periodo(series, m, m) for m in range(MESES_DEL_ANIO)]
