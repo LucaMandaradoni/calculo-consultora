@@ -81,8 +81,9 @@ def programar_prueba(app):
 
     def contestar():
         for ventana in app.topLevelWidgets():
-            if hasattr(ventana, "responder_prueba") and ventana.isVisible():
-                ventana.responder_prueba(nombre)
+            if hasattr(ventana, "setTextValue") and ventana.isVisible():
+                ventana.setTextValue(nombre)
+                ventana.accept()
                 return
         QTimer.singleShot(300, contestar)
 
