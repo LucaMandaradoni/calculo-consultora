@@ -204,6 +204,10 @@ class EmpresaController(QObject):
         empresa.cambiar_cotizacion(valor)
 
     @recalcula_proyeccion
+    def usar_dolar_propio(self, empresa, propio):
+        empresa.usar_dolar_propio(propio)
+
+    @recalcula_proyeccion
     def actualizar_ganancia(self, empresa, valor):
         empresa.cambiar_renta_deseada(valor)
 
@@ -623,14 +627,19 @@ class EmpresaController(QObject):
                        for c in empresa.componentes_costo])
         return [(c.nombre, ref(simulacion.TIPO_CUENTA, c.id)) for c in empresa.cuentas_contables]
 
-    def describir_ajuste(self, empresa, ajuste):
-        nombre = None
+    def _nombre_item_de_ajuste(self, empresa, ajuste):
         if ajuste.item is not None:
             for texto, ref in self.opciones_de_items(empresa, ajuste.que):
                 if ref == ajuste.item:
-                    nombre = texto
-                    break
-        return ajuste.describir(nombre)
+                    return texto
+        return None
+
+    def describir_ajuste(self, empresa, ajuste):
+        return ajuste.describir(self._nombre_item_de_ajuste(empresa, ajuste))
+
+    def explicar_ajuste(self, empresa, ajuste):
+        """El ajuste en lenguaje simple («Las ventas suben un 5 % todo el año»)."""
+        return ajuste.explicar(self._nombre_item_de_ajuste(empresa, ajuste))
 
     def comparar_escenario(self, empresa, escenario):
         """Estado de resultados de la base y del escenario, para mostrarlos lado a lado."""

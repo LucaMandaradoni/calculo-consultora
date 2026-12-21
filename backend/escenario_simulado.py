@@ -141,6 +141,38 @@ class Ajuste:
             que = f"{que} de «{nombre_item or 'un ítem que ya no existe'}»"
         return f"{que} {self.texto_valor()} {self.texto_meses()}"
 
+    def explicar(self, nombre_item=None):
+        """
+        El ajuste dicho en criollo, para quien no sabe qué es «−10 %»:
+        «Los gastos de estructura bajan un 10 % desde abril».
+        """
+        numero = _formatear_numero(abs(self.valor))
+        meses = self.texto_meses()
+        if self.que == INFLACION:
+            if self.valor == 0:
+                return f"La inflación queda igual que la proyectada {meses}"
+            mas = "más alta" if self.valor > 0 else "más baja"
+            unidad = "punto" if abs(self.valor) == 1 else "puntos"
+            return (f"La inflación es {numero} {unidad} {mas} cada mes {meses} "
+                    f"(si se esperaba 3 %, sería {_formatear_numero(max(0, 3 + self.valor))} %)")
+        sujetos = {
+            VENTAS: ("Las ventas", "Las ventas de «{}»"),
+            COSTOS: ("Los costos", "Los costos de «{}»"),
+            GASTOS: ("Los gastos de estructura", "El gasto «{}»"),
+        }
+        general, de_item = sujetos[self.que]
+        sujeto = general if self.item is None else de_item.format(
+            nombre_item or "un ítem que ya no existe")
+        plural = self.item is None or self.que != GASTOS
+        if self.valor == 0:
+            verbo = "quedan igual" if plural else "queda igual"
+            return f"{sujeto} {verbo} {meses}"
+        if self.valor > 0:
+            verbo = "suben" if plural else "sube"
+        else:
+            verbo = "bajan" if plural else "baja"
+        return f"{sujeto} {verbo} un {numero} % {meses}"
+
     def __repr__(self):
         return f"Ajuste({self.describir()})"
 

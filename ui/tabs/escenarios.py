@@ -7,8 +7,8 @@ muestra, para el escenario elegido, cómo cambian las ventas, los costos, los
 gastos y la renta neta comparados contra la proyección de siempre.
 """
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
     QFormLayout, QFrame, QHBoxLayout, QHeaderView, QInputDialog, QLabel,
@@ -42,6 +42,11 @@ SIN_ESCENARIOS = (
     "Todavía no hay escenarios.\n\n"
     "Creá uno con «➕ Nuevo» (Ctrl+Shift+N) para probar, por ejemplo, qué pasa "
     "si bajan los gastos de estructura o si suben las ventas."
+)
+
+QUE_ES_UN_AJUSTE = (
+    "Son cambios de prueba: «¿qué pasaría si…?». Tus datos cargados no se tocan; "
+    "abajo ves cómo quedaría el año si pasara esto."
 )
 
 SIN_AJUSTES = (
@@ -78,6 +83,255 @@ def _variacion(base, nuevo):
     if abs(pct) < 0.05:
         return "0,0 %"
     return f"{pct:+.1f} %".replace(".", ",").replace("-", "−")
+
+
+def resumen_en_palabras(base, esc):
+    """
+    Lo que significa el escenario, dicho para el dueño de una pyme. Devuelve
+    (titular, tono, frases): tono es "exito", "peligro" o None (no cambia).
+    """
+    dif_neta = esc["neta"] - base["neta"]
+    if abs(dif_neta) < 0.5:
+        titular, tono = "Con estos cambios, la ganancia del año no se mueve.", None
+    elif esc["neta"] < 0 <= base["neta"]:
+        titular = f"Con estos cambios pasarías a perder plata: {_monto(-esc['neta'])} en el año."
+        tono = "peligro"
+    elif esc["neta"] >= 0 > base["neta"]:
+        titular = f"Con estos cambios dejarías de perder plata y ganarías {_monto(esc['neta'])}."
+        tono = "exito"
+    elif dif_neta > 0:
+        titular = f"Con estos cambios ganarías {_monto(dif_neta)} más en el año."
+        tono = "exito"
+    else:
+        titular = f"Con estos cambios ganarías {_monto(-dif_neta)} menos en el año."
+        tono = "peligro"
+
+    frases = []
+    if esc["neta"] >= 0:
+        frases.append(f"Al final del año te quedarían <b>{_monto(esc['neta'])}</b> "
+                      f"(con la proyección de hoy: {_monto(base['neta'])}).")
+    else:
+        frases.append(f"Al final del año perderías <b>{_monto(-esc['neta'])}</b> "
+                      f"(con la proyección de hoy: {_monto(base['neta'])}).")
+    if esc["ventas"] and base["ventas"]:
+        de_100_esc = esc["neta"] / esc["ventas"] * 100
+        de_100_base = base["neta"] / base["ventas"] * 100
+        if abs(de_100_esc - de_100_base) >= 0.05:
+            frases.append(f"De cada $100 que vendas te quedarían {_pesos(de_100_esc)}, "
+                          f"en vez de {_pesos(de_100_base)}.")
+    dif_ventas = esc["ventas"] - base["ventas"]
+    if abs(dif_ventas) >= 0.5:
+        cuanto = "más" if dif_ventas > 0 else "menos"
+        frases.append(f"Venderías {_monto(abs(dif_ventas))} {cuanto} en el año.")
+    dif_salidas = (esc["costos"] + esc["gastos"]) - (base["costos"] + base["gastos"])
+    if abs(dif_salidas) >= 0.5:
+        cuanto = "más" if dif_salidas > 0 else "menos"
+        frases.append(f"Entre costos y gastos se irían {_monto(abs(dif_salidas))} {cuanto}.")
+    frases.append("Es sólo una simulación: para que pase de verdad, hay que lograr esos "
+                  "cambios en el negocio.")
+    return titular, tono, frases
+
+
+def _pesos(valor):
+    """«$12» de cada $100 (con un decimal si es menos de $10)."""
+    signo = "−" if valor < 0 else ""
+    valor = abs(valor)
+    if valor >= 9.95:
+        return f"{signo}${round(valor)}"
+    return f"{signo}${valor:.1f}".replace(".", ",")
+
+
+# ---------------------------------------------------------------- gráfico
+
+
+class ComparacionBarras(QWidget):
+    """
+    Antes y después, renglón por renglón: una barra gris con la proyección de
+    hoy y una de color con el escenario, a la misma escala. Dibujada a mano
+    (como la cascada del tablero) para que siga el tema y el zoom.
+    """
+
+    # (etiqueta, clave, mas_es_mejor)
+    FILAS = [
+        ("Ventas", "ventas", True),
+        ("Costos", "costos", False),
+        ("Gastos de estructura", "gastos", False),
+        ("Te queda", "neta", True),
+    ]
+
+    def __init__(self):
+        super().__init__()
+        self.base = None
+        self.esc = None
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.aplicar_zoom()
+
+    def _alto_fila(self):
+        return escala.px(46)
+
+    def _alto_leyenda(self):
+        return escala.px(24)
+
+    def aplicar_zoom(self):
+        self.setFixedHeight(self._alto_leyenda() + self._alto_fila() * len(self.FILAS))
+        self.update()
+
+    def set_datos(self, base, esc):
+        self.base, self.esc = base, esc
+        self.update()
+
+    def paintEvent(self, _evento):
+        if self.base is None:
+            return
+        c = tema.c
+        px = escala.px
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        fuente = QFont(self.font())
+        fuente.setPixelSize(px(13))
+        negrita = QFont(fuente)
+        negrita.setBold(True)
+        chica = QFont(fuente)
+        chica.setPixelSize(px(11))
+
+        # Leyenda
+        p.setFont(chica)
+        x = 0
+        for texto, color in (("Proyección de hoy", c["texto_ter"]),
+                             ("Con el escenario", c["primario"])):
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(color))
+            p.drawRoundedRect(QRectF(x, px(6), px(12), px(10)), 2, 2)
+            p.setPen(QColor(c["texto_sec"]))
+            ancho = QFontMetrics(chica).horizontalAdvance(texto)
+            p.drawText(QRectF(x + px(16), 0, ancho + px(4), px(22)),
+                       Qt.AlignVCenter | Qt.AlignLeft, texto)
+            x += px(16) + ancho + px(18)
+
+        ancho_etiqueta = px(150)
+        ancho_valor = px(190)
+        x0 = ancho_etiqueta
+        ancho_barras = max(self.width() - ancho_etiqueta - ancho_valor - px(12), px(40))
+        valores = [v for _e, clave, _m in self.FILAS for v in (self.base[clave], self.esc[clave])]
+        minimo = min([0.0] + valores)
+        maximo = max([1.0] + valores)
+        rango = maximo - minimo
+
+        def xv(valor):
+            return x0 + (valor - minimo) / rango * ancho_barras
+
+        cero = xv(0.0)
+        alto = self._alto_fila()
+        alto_barra = alto * 0.26
+        for i, (etiqueta, clave, mas_es_mejor) in enumerate(self.FILAS):
+            y = self._alto_leyenda() + i * alto
+            b, e = self.base[clave], self.esc[clave]
+            dif = e - b
+            resaltada = clave == "neta"
+            p.setFont(negrita if resaltada else fuente)
+            p.setPen(QColor(c["texto"] if resaltada else c["texto_sec"]))
+            p.drawText(QRectF(0, y, ancho_etiqueta - px(8), alto),
+                       Qt.AlignVCenter | Qt.AlignLeft, etiqueta)
+            color_esc = QColor(c["primario"])
+            if resaltada:
+                color_esc = QColor(c["exito"] if e >= 0 else c["peligro"])
+            for j, (valor, color) in enumerate(((b, QColor(c["texto_ter"])), (e, color_esc))):
+                izquierda, derecha = sorted((cero, xv(valor)))
+                barra = QRectF(izquierda, y + alto * 0.18 + j * (alto_barra + px(3)),
+                               max(derecha - izquierda, 2.0), alto_barra)
+                p.setPen(Qt.NoPen)
+                p.setBrush(color)
+                p.drawRoundedRect(barra, px(3), px(3))
+            # Valor con el escenario y diferencia
+            p.setFont(negrita)
+            p.setPen(QColor(c["texto"]))
+            p.drawText(QRectF(self.width() - ancho_valor, y, ancho_valor, alto * 0.55),
+                       Qt.AlignRight | Qt.AlignBottom, _monto(e))
+            if abs(dif) < 0.5:
+                texto, color = "igual que hoy", c["texto_ter"]
+            else:
+                texto = f"{_diferencia(dif)} ({_variacion(b, e)})"
+                color = c["exito"] if (dif > 0) == mas_es_mejor else c["peligro"]
+            p.setFont(chica)
+            p.setPen(QColor(color))
+            p.drawText(QRectF(self.width() - ancho_valor, y + alto * 0.55, ancho_valor,
+                              alto * 0.45),
+                       Qt.AlignRight | Qt.AlignTop, texto)
+        # Línea del cero si hay negativos
+        if minimo < 0:
+            pen = QPen(QColor(c["borde"]))
+            pen.setStyle(Qt.DashLine)
+            p.setPen(pen)
+            p.drawLine(int(cero), self._alto_leyenda(), int(cero), self.height())
+        p.end()
+
+
+class ResumenEscenario(QWidget):
+    """Sub-pestaña «En simple»: qué significa el escenario, en palabras y en un gráfico."""
+
+    def __init__(self):
+        super().__init__()
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(0, 8, 0, 0)
+        lay.setSpacing(12)
+
+        self.card_texto = QFrame()
+        self.card_texto.setObjectName("TarjetaResumen")
+        lt = QVBoxLayout(self.card_texto)
+        lt.setContentsMargins(16, 12, 16, 12)
+        lt.setSpacing(6)
+        self.lbl_titulo_texto = QLabel("¿Qué significa este escenario?")
+        self.lbl_supuestos = QLabel()
+        self.lbl_supuestos.setWordWrap(True)
+        self.lbl_titular = QLabel()
+        self.lbl_titular.setWordWrap(True)
+        self.lbl_frases = QLabel()
+        self.lbl_frases.setWordWrap(True)
+        for lbl in (self.lbl_titulo_texto, self.lbl_supuestos, self.lbl_titular, self.lbl_frases):
+            lt.addWidget(lbl)
+        lt.addStretch()
+        lay.addWidget(self.card_texto, stretch=10)
+
+        self.card_grafico = QFrame()
+        self.card_grafico.setObjectName("TarjetaResumen")
+        lg = QVBoxLayout(self.card_grafico)
+        lg.setContentsMargins(16, 12, 16, 12)
+        lg.setSpacing(6)
+        self.lbl_titulo_grafico = QLabel("Antes y después, en el año")
+        self.grafico = ComparacionBarras()
+        lg.addWidget(self.lbl_titulo_grafico)
+        lg.addWidget(self.grafico)
+        lg.addStretch()
+        lay.addWidget(self.card_grafico, stretch=11)
+        self._tono = None
+
+    def pintar(self, base, esc, explicaciones):
+        titular, self._tono, frases = resumen_en_palabras(base, esc)
+        if explicaciones:
+            self.lbl_supuestos.setText(
+                "Imaginamos que:<br>" + "<br>".join(f"•&nbsp;{e}." for e in explicaciones))
+        else:
+            self.lbl_supuestos.setText("Todavía no hay cambios: es igual a la proyección de hoy.")
+        self.lbl_titular.setText(titular)
+        self.lbl_frases.setText("<br>".join(frases))
+        self.grafico.set_datos(base, esc)
+        self.aplicar_tema()
+
+    def aplicar_tema(self):
+        c = tema.c
+        px = escala.px
+        for card in (self.card_texto, self.card_grafico):
+            card.setStyleSheet(
+                f"#TarjetaResumen {{ background: {c['superficie']}; border: 1px solid {c['borde']};"
+                f" border-radius: 14px; }}")
+        for lbl in (self.lbl_titulo_texto, self.lbl_titulo_grafico):
+            lbl.setStyleSheet(f"color: {c['texto']}; font-size: {px(15)}px; font-weight: 800;")
+        self.lbl_supuestos.setStyleSheet(f"color: {c['texto_sec']}; font-size: {px(13)}px;")
+        color = c[self._tono] if self._tono else c["texto"]
+        self.lbl_titular.setStyleSheet(
+            f"color: {color}; font-size: {px(15)}px; font-weight: 700; padding-top: {px(4)}px;")
+        self.lbl_frases.setStyleSheet(f"color: {c['texto']}; font-size: {px(13)}px;")
+        self.grafico.aplicar_zoom()
 
 
 # ---------------------------------------------------------------- diálogo
@@ -403,6 +657,9 @@ class TabEscenarios(QWidget):
         cab.addWidget(self.lbl_ajustes, stretch=1)
         cab.addWidget(self.btn_agregar)
         pa.addLayout(cab)
+        self.lbl_que_es = QLabel(QUE_ES_UN_AJUSTE)
+        self.lbl_que_es.setWordWrap(True)
+        pa.addWidget(self.lbl_que_es)
         self.lbl_sin_ajustes = QLabel(SIN_AJUSTES)
         self.lbl_sin_ajustes.setWordWrap(True)
         pa.addWidget(self.lbl_sin_ajustes)
@@ -443,6 +700,9 @@ class TabEscenarios(QWidget):
         self.tabs.setDocumentMode(True)
         self.lbl_tabla = QLabel()      # (se conserva para el estilo de títulos)
         self.lbl_mensual = QLabel()
+        # Primero, el escenario explicado en palabras y en un gráfico.
+        self.resumen = ResumenEscenario()
+        self.tabs.addTab(self.resumen, "En simple")
         self.tabla = self._tabla_solo_lectura(
             len(FILAS_COMPARACION) + 1,
             ["Base", "Escenario", "Diferencia", "Variación"])
@@ -465,6 +725,11 @@ class TabEscenarios(QWidget):
         # los doce meses no entran a lo ancho en una notebook.
         self.selector_periodo = SelectorPeriodo()
         self.tabs.setCornerWidget(self.selector_periodo, Qt.TopRightCorner)
+        # En «En simple» no hay meses que elegir: el selector sólo confunde.
+        self.tabs.currentChanged.connect(
+            lambda _i: self.selector_periodo.setVisible(
+                self.tabs.currentWidget() is not self.resumen))
+        self.selector_periodo.setVisible(False)
         periodo.cambiado.connect(self._aplicar_periodo)
         self._aplicar_periodo()
         cont.addWidget(self.tabs)
@@ -533,6 +798,9 @@ class TabEscenarios(QWidget):
         self.lbl_vacio.setStyleSheet(f"color: {c['texto_sec']}; font-size: {escala.px(14)}px;")
         self.lbl_sin_ajustes.setStyleSheet(
             f"color: {c['texto_sec']}; font-size: {escala.px(13)}px;")
+        self.lbl_que_es.setStyleSheet(
+            f"color: {c['texto_sec']}; font-size: {escala.px(12)}px;")
+        self.resumen.aplicar_tema()
         for card in self.tarjetas:
             card.aplicar_tema()
         # Fuentes de las tablas a la escala del zoom, y el encabezado vertical
@@ -602,7 +870,8 @@ class TabEscenarios(QWidget):
                 f"#FilaAjuste {{ background: {c['superficie_alt']}; border-radius: 9px; }}")
             fl = QHBoxLayout(fila)
             fl.setContentsMargins(12, 6, 6, 6)
-            texto = QLabel(f"•  {self.controller.describir_ajuste(self.empresa, ajuste)}")
+            texto = QLabel(f"•  {self.controller.explicar_ajuste(self.empresa, ajuste)}")
+            texto.setToolTip(self.controller.describir_ajuste(self.empresa, ajuste))
             texto.setWordWrap(True)
             texto.setStyleSheet(
                 f"color: {c['texto']}; font-size: {escala.px(14)}px; background: transparent;")
@@ -635,6 +904,8 @@ class TabEscenarios(QWidget):
             return
         comp = self.controller.comparar_escenario(self.empresa, escenario)
         base, esc = comp["base"], comp["escenario"]
+        self.resumen.pintar(base, esc, [self.controller.explicar_ajuste(self.empresa, a)
+                                        for a in escenario.ajustes])
 
         def tarjeta(card, clave, mas_es_mejor=True, base_v=None, esc_v=None):
             b = base[clave] if base_v is None else base_v
