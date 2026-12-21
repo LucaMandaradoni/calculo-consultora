@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
 )
 
 from helpers.calendario import anio_actual, anio_pasado
+from ui.helpers.formato import formatear_monto
 from ui.helpers.tema import tema
 from ui.helpers.escala import escala
 
@@ -82,6 +83,20 @@ class SeccionParametrosEmpresa(QFrame):
         self._grupo_gasto.addButton(self.btn_gasto_manual, 1)
         self.btn_gasto_auto.setChecked(True)
 
+        # Toggle Automático / Propia (dólar): el candado del dólar blue
+        self.btn_dolar_auto = self._boton_pill("🔒 Automático")
+        self.btn_dolar_propio = self._boton_pill("🔓 Propia")
+        self.btn_dolar_auto.setToolTip(
+            "Usa el dólar blue que la app trae sola cada vez que se abre.")
+        self.btn_dolar_propio.setToolTip(
+            "Desbloquea el valor para cargar la cotización que quieras. "
+            "No se pisa al abrir la app; volvé a «Automático» cuando quieras.")
+        self._grupo_dolar = QButtonGroup(self)
+        self._grupo_dolar.setExclusive(True)
+        self._grupo_dolar.addButton(self.btn_dolar_auto, 0)
+        self._grupo_dolar.addButton(self.btn_dolar_propio, 1)
+        self.btn_dolar_auto.setChecked(True)
+
         # Fila 0: Ganancia (+toggle moneda) | Markup
         col_ganancia = QVBoxLayout()
         col_ganancia.setSpacing(5)
@@ -94,9 +109,13 @@ class SeccionParametrosEmpresa(QFrame):
         grid.addWidget(self.lbl_markup, 0, 2)
         grid.addLayout(self._con_boton(self.input_margen, self.btn_info_markup), 0, 3)
 
-        # Fila 1: Dólar | Gasto mensual (+toggle auto/manual)
-        self.lbl_dolar = self._lbl("Cotización dólar")
-        grid.addWidget(self.lbl_dolar, 1, 0)
+        # Fila 1: Dólar (+candado auto/propia) | Gasto mensual (+toggle auto/manual)
+        col_dolar = QVBoxLayout()
+        col_dolar.setSpacing(5)
+        self.lbl_dolar = self._lbl("Cotización dólar blue")
+        col_dolar.addWidget(self.lbl_dolar)
+        col_dolar.addLayout(self._toggle(self.btn_dolar_auto, self.btn_dolar_propio))
+        grid.addLayout(col_dolar, 1, 0)
         grid.addWidget(self.input_dolar, 1, 1)
         col_gasto = QVBoxLayout()
         col_gasto.setSpacing(5)
@@ -123,6 +142,8 @@ class SeccionParametrosEmpresa(QFrame):
 
         self.btn_usd.clicked.connect(lambda: self._cambiar_moneda("USD"))
         self.btn_ars.clicked.connect(lambda: self._cambiar_moneda("ARS"))
+        self.btn_dolar_auto.clicked.connect(lambda: self._usar_dolar_propio(False))
+        self.btn_dolar_propio.clicked.connect(lambda: self._usar_dolar_propio(True))
         self.btn_gasto_auto.clicked.connect(lambda: self._cambiar_modo_gasto("auto"))
         self.btn_gasto_manual.clicked.connect(lambda: self._cambiar_modo_gasto("manual"))
 
@@ -215,6 +236,7 @@ class SeccionParametrosEmpresa(QFrame):
 
         self._estilizar_toggle(self.btn_usd, self.btn_ars)
         self._estilizar_toggle(self.btn_gasto_auto, self.btn_gasto_manual)
+        self._estilizar_toggle(self.btn_dolar_auto, self.btn_dolar_propio)
 
         self.lbl_hint_gasto.setStyleSheet(f"color: {c['texto_sec']}; font-size: {escala.px(11)}px;")
         self._actualizar_hint_gasto()
@@ -265,16 +287,44 @@ class SeccionParametrosEmpresa(QFrame):
             sp.blockSignals(False)
 
     def _bloquear_dolar(self, empresa):
-        """El dólar blue se trae solo al abrir la app: si vino de afuera no se edita."""
+        """
+        Por defecto se usa el dólar blue que se trae solo al abrir la app, con
+        candado. «Propia» lo desbloquea para cargar otra cotización.
+        """
+        propio = empresa.dolar_propio
+        for btn, marcado in ((self.btn_dolar_auto, not propio),
+                             (self.btn_dolar_propio, propio)):
+            btn.blockSignals(True)
+            btn.setChecked(marcado)
+            btn.blockSignals(False)
         bloqueado = empresa.es_externo("dolar")
         self.input_dolar.setReadOnly(bloqueado)
         self.input_dolar.setFocusPolicy(Qt.NoFocus if bloqueado else Qt.StrongFocus)
-        self.lbl_dolar.setText("Cotización dólar blue 🔒" if bloqueado else "Cotización dólar")
         origen = empresa.origen_externo.get("dolar")
-        tooltip = (origen.describir() + ". Se actualiza solo cada vez que se abre la app."
-                   if origen else "")
+        automatico = empresa.dolar_automatico
+        if propio:
+            tooltip = "Cotización propia: no se pisa al abrir la app."
+            if automatico is not None:
+                tooltip += f" El dólar blue de hoy es $ {formatear_monto(automatico)}."
+        elif origen:
+            tooltip = origen.describir() + ". Se actualiza solo cada vez que se abre la app."
+        else:
+            tooltip = ("Todavía no se pudo traer el dólar blue (¿sin internet?): "
+                       "podés cargarlo a mano mientras tanto.")
         self.input_dolar.setToolTip(tooltip)
         self.lbl_dolar.setToolTip(tooltip)
+
+    def _usar_dolar_propio(self, propio):
+        if not self.empresa:
+            return
+        self.controller.usar_dolar_propio(self.empresa, propio)
+        self.input_dolar.blockSignals(True)
+        self.input_dolar.setValue(self.empresa.cotizacion_dolar)
+        self.input_dolar.blockSignals(False)
+        self._bloquear_dolar(self.empresa)
+        if propio:
+            self.input_dolar.setFocus()
+            self.input_dolar.selectAll()
 
     def _cambiar_moneda(self, moneda):
         if not self.empresa:

@@ -58,6 +58,12 @@ class Empresa(ItemIdentificable):
         self.inflacion_rubro_consultora = data.get("inflacion_rubro_consultora", 0.0)
         self.anio_inflacion_rubro_consultora = data.get("anio_inflacion_rubro_consultora", "")
         self.cotizacion_dolar = data.get("cotizacion_dolar", 0.0)
+        # False = se usa el dolar blue que se trae solo al abrir la app; True = el
+        # cliente desbloqueo el candado y carga su propia cotizacion (no se pisa).
+        self.dolar_propio = data.get("dolar_propio", False)
+        # Ultimo dolar blue traido de afuera (None si nunca se pudo traer). No se
+        # guarda: lo pone `datos_externos.aplicar`. Sirve para volver al automatico.
+        self.dolar_automatico = None
         # Que valores vinieron de afuera (IPC, dolar, rubro) y de que fuente. No se
         # guarda: lo arma `datos_externos.aplicar` cada vez que abre la app.
         self.origen_externo = {}
@@ -110,6 +116,7 @@ class Empresa(ItemIdentificable):
             "inflacion_rubro_consultora": self.inflacion_rubro_consultora,
             "anio_inflacion_rubro_consultora": self.anio_inflacion_rubro_consultora,
             "cotizacion_dolar": self.cotizacion_dolar,
+            "dolar_propio": self.dolar_propio,
             "moneda_ganancia": self.moneda_ganancia,
             "modo_gasto_mensual": self.modo_gasto_mensual,
             "gasto_mensual_manual": self.gasto_mensual_manual,
@@ -147,6 +154,16 @@ class Empresa(ItemIdentificable):
     def cambiar_cotizacion(self, valor):
         self.cotizacion_dolar = valor
 
+    def usar_dolar_propio(self, propio):
+        """
+        Candado del dolar: True deja cargar una cotizacion propia (la que ya
+        estaba queda como punto de partida); False vuelve al dolar blue traido
+        de afuera, si alguna vez se pudo traer.
+        """
+        self.dolar_propio = bool(propio)
+        if not self.dolar_propio and self.dolar_automatico is not None:
+            self.cotizacion_dolar = self.dolar_automatico
+
     def cambiar_renta_deseada(self, valor):
         self.rent_neta_deseada_mensual = valor
 
@@ -162,6 +179,8 @@ class Empresa(ItemIdentificable):
 
     def es_externo(self, clave):
         """True si el valor `clave` vino de afuera y el usuario no lo puede editar."""
+        if clave == "dolar" and self.dolar_propio:
+            return False
         return clave in self.origen_externo and not self.edicion_externa_permitida
 
     def cambiar_inflacion_rubro_manual(self, valor):

@@ -540,8 +540,11 @@ def aplicar(empresa, datos):
     poner("inflaciones_mensuales", proyectadas)
 
     if datos.dolar_blue:
-        poner("cotizacion_dolar", datos.dolar_blue[0])
+        empresa.dolar_automatico = datos.dolar_blue[0]
         origenes["dolar"] = datos.dolar_blue[1]
+        # Con el candado abierto el cliente usa su propia cotizacion: no se pisa.
+        if not empresa.dolar_propio:
+            poner("cotizacion_dolar", datos.dolar_blue[0])
 
     if empresa.modo_inflacion_rubro == "consultora":
         encontrado = datos.inflacion_de_rubro(empresa.rubro_actividad, anio)

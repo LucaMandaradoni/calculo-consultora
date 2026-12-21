@@ -205,5 +205,16 @@ class TestDescripcion(unittest.TestCase):
                          "Costos de «Servicios» −3 % solo en julio")
 
 
+    def test_explicacion_en_lenguaje_simple(self):
+        self.assertEqual(Ajuste(GASTOS, -10, desde_mes=3).explicar(),
+                         "Los gastos de estructura bajan un 10 % desde abril")
+        self.assertEqual(Ajuste(VENTAS, 5.5).explicar(), "Las ventas suben un 5,5 % todo el año")
+        self.assertEqual(Ajuste(GASTOS, 20, item="cuenta:2").explicar("Alquiler"),
+                         "El gasto «Alquiler» sube un 20 % todo el año")
+        self.assertEqual(Ajuste(INFLACION, 2, 2, 5).explicar(),
+                         "La inflación es 2 puntos más alta cada mes de marzo a junio "
+                         "(si se esperaba 3 %, sería 5 %)")
+
+
 if __name__ == "__main__":
     unittest.main()
