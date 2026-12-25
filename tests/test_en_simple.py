@@ -5,8 +5,13 @@ import unittest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtWidgets import QApplication
+
 from backend import indicadores as kpi
-from ui.tabs.tablero_simple import ESTIMADO, MIXTO, respuestas
+from controladores.empresa_control import EmpresaController
+from ui.tabs.tablero_simple import (
+    ESTIMADO, MIXTO, REAL, PaginaEnSimple, datos_cascada, respuestas,
+)
 
 
 class TestRespuestas(unittest.TestCase):
@@ -77,6 +82,82 @@ class TestRespuestas(unittest.TestCase):
         r = respuestas(kpi.indicadores(0, 0, 50))
         for clave in ("ganancia", "margen", "equilibrio"):
             self.assertEqual(r[clave]["valor"], "Sin ventas")
+
+
+class TestCascadaRealOEstimada(unittest.TestCase):
+    """«¿Adónde va la plata?» no mezcla real y proyectado sin decirlo."""
+
+    def setUp(self):
+        self.real = kpi.indicadores(300, 100, 150)    # neta 50
+        self.anio = kpi.indicadores(1200, 400, 600)   # neta 200
+        self.contexto = dict(tipo=MIXTO, real=self.real, etiqueta_real="Ene–mar 2026",
+                             etiqueta_periodo="Ene–dic 2026",
+                             mezcla="3 meses reales + 9 proyectados")
+
+    def test_mixto_real_usa_solo_los_meses_cerrados(self):
+        d = datos_cascada(self.anio, REAL, **self.contexto)
+        self.assertEqual(d["p"]["neta"], 50)
+        self.assertFalse(d["estimado"])
+        self.assertIn("Ene–mar 2026, meses cerrados", d["subtitulo"])
+
+    def test_mixto_estimado_usa_todo_y_lo_rotula(self):
+        d = datos_cascada(self.anio, ESTIMADO, **self.contexto)
+        self.assertEqual(d["p"]["neta"], 200)
+        self.assertTrue(d["estimado"])
+        self.assertIn("Ene–dic 2026, estimado (3 meses reales + 9 proyectados)", d["subtitulo"])
+        self.assertNotEqual(d["titulo"],
+                            datos_cascada(self.anio, REAL, **self.contexto)["titulo"])
+
+    def test_con_una_sola_vista_posible_manda_el_periodo(self):
+        d = datos_cascada(self.anio, REAL, ESTIMADO, etiqueta_periodo="Ene–dic 2026")
+        self.assertTrue(d["estimado"])
+        self.assertIn("todo proyectado", d["subtitulo"])
+        self.assertFalse(datos_cascada(self.anio, ESTIMADO, REAL)["estimado"])
+
+    def test_avisa_si_un_mes_cerrado_se_completo_con_proyeccion(self):
+        aviso = "Faltan datos de gastos (mar): se completaron con la proyección."
+        d = datos_cascada(self.anio, REAL, aviso_completado=aviso, **self.contexto)
+        self.assertIn(aviso, d["subtitulo"])
+
+    def test_botones_y_vuelta_a_lo_real(self):
+        QApplication.instance() or QApplication([])
+        pagina = PaginaEnSimple()
+        pagina.show()
+        pagina.pintar(self.anio, **self.contexto)
+        real, estimado = pagina.botones_vista[REAL], pagina.botones_vista[ESTIMADO]
+        self.assertTrue(real.isVisible() and real.isChecked())
+        self.assertEqual(pagina.cascada.ventas, 300)
+        estimado.click()
+        self.assertTrue(estimado.isChecked() and not real.isChecked())
+        self.assertEqual(pagina.cascada.ventas, 1200)
+        # Al irse y volver, abre de nuevo en lo real.
+        pagina.hide()
+        pagina.show()
+        self.assertEqual(pagina.cascada.ventas, 300)
+        # Con todo real o todo proyectado no hay nada que elegir.
+        pagina.pintar(self.anio, tipo=ESTIMADO, etiqueta_periodo="Ene–dic 2026")
+        self.assertFalse(real.isVisible() or estimado.isVisible())
+        self.assertTrue(pagina.cascada.estimado)
+
+
+class TestMesesCompletadosConProyeccion(unittest.TestCase):
+
+    def test_marca_la_categoria_que_falta_en_un_mes_con_ventas(self):
+        class Control(EmpresaController):
+            def __init__(self):
+                pass
+
+            def resumen_series(self, empresa, modo):
+                return {"ventas": [100] * 12, "costos": [40] * 12, "gastos": [30] * 12}
+
+            def serie_real_total(self, empresa, categoria):
+                cargados = {"ventas": 2, "costos": 2, "gastos": 1}[str(categoria)]
+                valor = {"ventas": 100, "costos": 40, "gastos": 30}[str(categoria)]
+                return [valor] * cargados + [0] * (12 - cargados)
+
+        datos = Control().tablero(None)
+        self.assertEqual(datos["meses_reales"], [0, 1])
+        self.assertEqual(datos["completados"], {1: ["gastos"]})
 
 
 if __name__ == "__main__":

@@ -673,12 +673,24 @@ class EmpresaController(QObject):
         y la proyección donde todavía no (igual que la tabla Resumen real), y qué
         meses ya tienen ventas reales. El último de esos es el «último mes» de
         los indicadores; None si todavía no se cargó ninguno.
+
+        `completados`: {mes real: [categorías]} donde faltaba cargar algún dato y
+        la serie se completó con la proyección (p. ej. marzo con las ventas
+        cargadas pero sin los gastos), para avisarlo al mostrar «lo que pasó».
         """
         series = self.resumen_series(empresa, "real")
         ventas_reales = self.serie_real_total(empresa, "ventas")
         meses_reales = [m for m in range(MESES_DEL_ANIO) if ventas_reales[m]]
+        reales = {clave: self.serie_real_total(empresa, clave) for clave in series}
+        completados = {}
+        for m in meses_reales:
+            faltan = [clave for clave in series
+                      if abs(series[clave][m] - reales[clave][m]) >= 0.5]
+            if faltan:
+                completados[m] = faltan
         return {
             "series": series,
             "meses_reales": meses_reales,
             "ultimo_mes_real": meses_reales[-1] if meses_reales else None,
+            "completados": completados,
         }
