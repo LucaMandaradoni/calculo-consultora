@@ -52,7 +52,9 @@ AYUDA = (
     "«En simple» responde en palabras si ganaste plata, cuánto te deja cada venta y "
     "si cubriste los gastos, y muestra adónde va la plata de las ventas. Si el "
     "período mezcla meses reales con proyectados, esas respuestas usan solo los "
-    "meses cerrados y el total del período va al pie como cierre estimado. "
+    "meses cerrados y el total del período va al pie como cierre estimado; el "
+    "gráfico abre en «Lo que pasó» y con «Cierre estimado» muestra el período "
+    "completo con la proyección. "
     "«¿Cuánto vender?» lleva el punto de equilibrio al día a día: cuánto hay que "
     "vender por día (y cuántas ventas) para no perder plata."
 )
@@ -381,6 +383,7 @@ class TabTablero(QWidget):
         self.cuanto_vender.set_parametros(empresa.venta_promedio, empresa.dias_venta_mes)
         if cambio:
             self.preset = PRESET_ANIO
+            self.en_simple.mostrar_lo_real()
         if self.preset is not None:
             self._aplicar_preset(self.preset, pintar=False)
         self._pintar()
@@ -506,7 +509,8 @@ class TabTablero(QWidget):
         """
         tipo = self._tipo_periodo()
         periodo = self._periodo()
-        contexto = {"tipo": tipo, "etiqueta_periodo": periodo, "nota_cascada": ""}
+        contexto = {"tipo": tipo, "etiqueta_periodo": periodo,
+                    "aviso_completado": self._aviso_completado()}
         if tipo == REAL:
             ultimo = self._ultimo_mes()
             contexto.update(u=u, etiqueta_u=self._mes_con_anio(ultimo) if u else "")
@@ -515,12 +519,27 @@ class TabTablero(QWidget):
             contexto.update(real=kpi.indicadores_de_meses(self.datos["series"], reales),
                             etiqueta_real=f"{_nombrar_meses(reales)} {self._anio()}")
             proyectados = self.hasta - self.desde + 1 - len(reales)
-            contexto["nota_cascada"] = (
-                f"{periodo}: {len(reales)} {'mes real' if len(reales) == 1 else 'meses reales'}"
-                f" + {proyectados} {'proyectado' if proyectados == 1 else 'proyectados'}.")
-        else:
-            contexto["nota_cascada"] = f"{periodo}: todo proyectado."
+            contexto["mezcla"] = (
+                f"{len(reales)} {'mes real' if len(reales) == 1 else 'meses reales'}"
+                f" + {proyectados} {'proyectado' if proyectados == 1 else 'proyectados'}")
         return contexto
+
+    def _aviso_completado(self):
+        """
+        «Faltan datos de gastos (mar): se completaron con la proyección.» si algún mes
+        cerrado del período tiene ventas reales pero no todos sus datos.
+        """
+        completados = self.datos["completados"]
+        partes = []
+        for clave in ("ventas", "costos", "gastos"):
+            meses = [m for m in self._meses_reales_del_periodo()
+                     if clave in completados.get(m, ())]
+            if meses:
+                partes.append(f"{clave} ({', '.join(nombre_mes(m) for m in meses)})")
+        if not partes:
+            return ""
+        lista = " y ".join([", ".join(partes[:-1])] * (len(partes) > 1) + partes[-1:])
+        return f"Faltan datos de {lista}: se completaron con la proyección."
 
     def _texto_origen_completo(self):
         texto = self._texto_origen()
@@ -543,6 +562,9 @@ class TabTablero(QWidget):
         if not reales:
             return f"{periodo}: todavía sin ventas reales cargadas, todo es proyección."
         if len(reales) == total:
+            if self._aviso_completado():
+                return (f"{periodo}: con ventas reales; los costos o gastos sin cargar "
+                        f"se completan con la proyección.")
             return f"{periodo}: todo con datos reales."
         nombres = ", ".join(nombre_mes(m) for m in reales)
         return (f"{periodo}: datos reales de {nombres}; el resto de los meses, "

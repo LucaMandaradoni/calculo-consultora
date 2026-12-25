@@ -8,7 +8,8 @@ gustaron).
       plata?, ¿cuánto te deja cada venta?, ¿cubriste todos los gastos?), con el
       período elegido y el último mes cargado. Debajo, «¿Adónde va la plata?»:
       una cascada ventas → costos → margen bruto → gastos → te queda, con
-      cuánto es cada paso de cada $100.
+      cuánto es cada paso de cada $100. Si el período mezcla meses reales y
+      proyectados abre en «Lo que pasó» y un botón la pasa a «Cierre estimado».
     · «¿Cuánto vender?»: el punto de equilibrio llevado a un mes, a un día de
       venta y a cantidad de ventas, con la venta promedio y los días que se
       vende por mes (se guardan en la empresa).
@@ -29,6 +30,12 @@ from backend import indicadores as kpi
 from ui.helpers.escala import escala
 from ui.helpers.formato import formatear_monto, formatear_porcentaje
 from ui.helpers.tema import tema
+from ui.tabs.graficos import _COLOR_PROY
+
+# Lo estimado, en el gris azulado de lo proyectado en los gráficos; el del botón
+# es más oscuro para que se lea el texto blanco.
+COLOR_ESTIMADO = _COLOR_PROY
+COLOR_ESTIMADO_BOTON = "#64748b"
 
 LOCALE_AR = QLocale(QLocale.Spanish, QLocale.Argentina)
 
@@ -37,8 +44,9 @@ ETIQUETAS_CASCADA = {
     "costos": "Costos",
     "bruto": "Margen bruto",
     "gastos": "Gastos de estructura",
-    "neta": "Te queda",
 }
+# Cómo se llama el último paso según lo que muestra la cascada.
+ETIQUETA_NETA = {"real": "Te quedó", "estimado": "Te quedaría"}
 ETIQUETAS_DIAS = {20: "Lun a vie", 26: "Lun a sáb", 30: "Todos los días"}
 
 
@@ -72,17 +80,21 @@ class Cascada(QWidget):
     """
     Cascada horizontal: una fila por paso, la barra de cada resta arranca donde
     terminó la anterior. Dibujada a mano para que siga el tema y el zoom.
+    Lo estimado va en gris y con borde punteado (el gris de lo proyectado en
+    los gráficos), para que no se confunda con lo real.
     """
 
     def __init__(self):
         super().__init__()
         self.pasos = []
         self.ventas = 0.0
+        self.estimado = False
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
-    def set_pasos(self, pasos, ventas):
+    def set_pasos(self, pasos, ventas, estimado=False):
         self.pasos = pasos
         self.ventas = ventas
+        self.estimado = estimado
         self.setFixedHeight(self._alto_fila() * max(len(pasos), 1))
         self.update()
 
@@ -106,10 +118,17 @@ class Cascada(QWidget):
                 acumulado = valor
         return tramos
 
+    def _etiqueta(self, clave):
+        if clave == "neta":
+            return ETIQUETA_NETA["estimado" if self.estimado else "real"]
+        return ETIQUETAS_CASCADA[clave]
+
     def _color(self, clave, valor):
         c = tema.c
         if clave == "neta":
             return c["exito"] if valor >= 0 else c["peligro"]
+        if self.estimado:
+            return COLOR_ESTIMADO
         return {"ventas": c["primario"], "costos": c["texto_ter"],
                 "bruto": c["primario"], "gastos": c["ambar"]}[clave]
 
@@ -150,7 +169,7 @@ class Cascada(QWidget):
             p.setPen(QColor(c["texto"] if resaltada else c["texto_sec"]))
             signo = "− " if tipo == "resta" else ("= " if tipo == "subtotal" else "")
             p.drawText(QRectF(0, y, ancho_etiqueta - px(8), alto),
-                       Qt.AlignVCenter | Qt.AlignLeft, signo + ETIQUETAS_CASCADA[clave])
+                       Qt.AlignVCenter | Qt.AlignLeft, signo + self._etiqueta(clave))
             # Línea guía desde el final de la barra anterior
             if anterior is not None:
                 pen = QPen(QColor(c["borde"]))
@@ -160,11 +179,15 @@ class Cascada(QWidget):
                            int(y + alto * 0.22))
             # Barra
             color = QColor(self._color(clave, valor))
-            if clave == "bruto":
+            if self.estimado:
+                borde = QPen(color, max(px(1), 1))
+                borde.setStyle(Qt.DashLine)
+                color.setAlpha(70)
+            elif clave == "bruto":
                 color.setAlpha(150)
             izquierda, derecha = sorted((x(ini), x(fin)))
             barra = QRectF(izquierda, y + alto * 0.22, max(derecha - izquierda, 2.0), alto * 0.56)
-            p.setPen(Qt.NoPen)
+            p.setPen(borde if self.estimado else Qt.NoPen)
             p.setBrush(color)
             p.drawRoundedRect(barra, px(4), px(4))
             anterior = fin if tipo != "resta" else ini
@@ -245,11 +268,36 @@ def _veces(cobertura):
     return f"{formatear_porcentaje((cobertura - 1) * 100)} más de lo necesario"
 
 
-SUBTITULO_CASCADA = ("De lo que vendiste se van primero los costos, después los gastos; "
-                     "lo que sobra es tu ganancia.")
-
-# Qué tan real es el período del filtro.
+# Qué tan real es el período del filtro. REAL y ESTIMADO son también las dos
+# vistas de la cascada.
 REAL, MIXTO, ESTIMADO = "real", "mixto", "estimado"
+
+
+def datos_cascada(p, vista=REAL, tipo=REAL, real=None, etiqueta_real="", etiqueta_periodo="",
+                  mezcla="", aviso_completado=""):
+    """
+    Qué muestra «¿Adónde va la plata?»: {"p", "estimado", "titulo", "subtitulo"}.
+
+    Nunca mezcla real y proyectado sin decirlo. Con el período MIXTO manda la
+    `vista` elegida: REAL usa solo los meses cerrados (los mismos números que
+    las tres respuestas) y ESTIMADO el período entero. Si el período es todo
+    real o todo proyectado hay una sola vista posible y `vista` no cuenta.
+    `mezcla` = «3 meses reales + 9 proyectados»; `aviso_completado` avisa si a
+    un mes cerrado le faltaban datos y se completaron con la proyección.
+    """
+    estimado = tipo == ESTIMADO or (tipo == MIXTO and vista == ESTIMADO)
+    if estimado:
+        detalle = mezcla if tipo == MIXTO else "todo proyectado"
+        return {"p": p, "estimado": True, "titulo": "¿Adónde iría la plata?",
+                "subtitulo": f"<b>{etiqueta_periodo}, estimado ({detalle}).</b> "
+                             "Así cerraría el período si se cumple la proyección."}
+    etiqueta = f"{etiqueta_real}, meses cerrados" if tipo == MIXTO else etiqueta_periodo
+    subtitulo = (f"<b>{etiqueta}.</b> De lo que vendiste salieron primero los costos y "
+                 "después los gastos; lo que sobró es tu ganancia.")
+    if aviso_completado:
+        subtitulo += f" <b style='color:{tema.c['ambar']}'>{aviso_completado}</b>"
+    return {"p": real if tipo == MIXTO else p, "estimado": False,
+            "titulo": "¿Adónde fue la plata?", "subtitulo": subtitulo}
 
 
 def _ganancia(p, estimado=False):
@@ -466,7 +514,8 @@ class PaginaEnSimple(QWidget):
 
     def __init__(self):
         super().__init__()
-        self._ultimo = None   # (p, u, etiqueta_u)
+        self._ultimo = None   # (p, mezcla, aviso_completado, contexto)
+        self._vista = REAL    # lo que muestra la cascada si el período es MIXTO
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 8, 0, 0)
@@ -484,16 +533,33 @@ class PaginaEnSimple(QWidget):
             fila.addWidget(r, stretch=1)
         lay.addLayout(fila)
 
-        self.card_plata, lay_plata = _tarjeta("¿Adónde va la plata?", SUBTITULO_CASCADA)
+        self.card_plata, lay_plata = _tarjeta("¿Adónde fue la plata?", "")
         self.btn_cuanto = QPushButton("¿Cuánto tengo que vender por día? →")
         self.btn_cuanto.setCursor(Qt.PointingHandCursor)
         self.btn_cuanto.setFlat(True)
         self.btn_cuanto.setToolTip("Abre la pestaña «¿Cuánto vender?»")
         self.btn_cuanto.clicked.connect(self.ir_a_cuanto_vender.emit)
-        # El título comparte fila con el atajo a «¿Cuánto vender?».
+        # Real o estimado: solo se ven si el período tiene de los dos.
+        self.botones_vista = {}
+        for vista, texto, tip in (
+            (REAL, "Lo que pasó", "Solo los meses cerrados, con datos reales"),
+            (ESTIMADO, "Cierre estimado",
+             "Todo el período: los meses reales más la proyección del resto"),
+        ):
+            btn = QPushButton(texto)
+            btn.setCheckable(True)
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.setToolTip(tip)
+            btn.clicked.connect(lambda _c=False, v=vista: self._elegir_vista(v))
+            self.botones_vista[vista] = btn
+        # El título comparte fila con esos botones y el atajo a «¿Cuánto vender?».
         lay_plata.removeWidget(self.card_plata.lbl_titulo)
         cabecera = QHBoxLayout()
+        cabecera.setSpacing(6)
         cabecera.addWidget(self.card_plata.lbl_titulo)
+        cabecera.addSpacing(8)
+        for btn in self.botones_vista.values():
+            cabecera.addWidget(btn)
         cabecera.addStretch()
         cabecera.addWidget(self.btn_cuanto)
         lay_plata.insertLayout(0, cabecera)
@@ -505,22 +571,61 @@ class PaginaEnSimple(QWidget):
         tema.cambiado.connect(self.aplicar_tema)
         self.aplicar_tema()
 
-    def pintar(self, p, nota_cascada="", **contexto):
+    def mostrar_lo_real(self):
+        """Vuelve la cascada a «Lo que pasó», que es como abre siempre."""
+        self._elegir_vista(REAL)
+
+    def hideEvent(self, evento):
+        # Al volver a la página (no al restaurar la ventana) se arranca en lo real.
+        super().hideEvent(evento)
+        if not evento.spontaneous():
+            self.mostrar_lo_real()
+
+    def _elegir_vista(self, vista):
+        self._vista = vista
+        self._pintar_cascada()
+
+    def _pintar_cascada(self):
+        if self._ultimo is None:
+            return
+        p, mezcla, aviso, contexto = self._ultimo
+        tipo = contexto.get("tipo", REAL)
+        datos = datos_cascada(
+            p, self._vista, tipo, real=contexto.get("real"),
+            etiqueta_real=contexto.get("etiqueta_real", ""),
+            etiqueta_periodo=contexto.get("etiqueta_periodo", ""),
+            mezcla=mezcla, aviso_completado=aviso)
+        for vista, btn in self.botones_vista.items():
+            btn.setVisible(tipo == MIXTO)
+            btn.setChecked(vista == self._vista)
+        self.cascada.set_pasos(kpi.cascada(datos["p"]), datos["p"]["ventas"], datos["estimado"])
+        self.card_plata.lbl_titulo.setText(datos["titulo"])
+        self.card_plata.lbl_sub.setText(datos["subtitulo"])
+        _estilo_tarjeta(self.card_plata, estimado=datos["estimado"])
+
+    def pintar(self, p, mezcla="", aviso_completado="", **contexto):
         """
         `p` = KPIs del período; `contexto` = lo que sigue a `p` en respuestas()
-        (tipo, real, etiquetas, último mes). `nota_cascada` aclara qué parte de
-        la cascada es real y qué parte proyectada.
+        (tipo, real, etiquetas, último mes). `mezcla` y `aviso_completado` van a
+        datos_cascada().
         """
-        self._ultimo = (p, nota_cascada, contexto)
+        self._ultimo = (p, mezcla, aviso_completado, contexto)
         for clave, datos in respuestas(p, **contexto).items():
             self.respuestas[clave].set_datos(datos)
-        self.cascada.set_pasos(kpi.cascada(p), p["ventas"])
-        self.card_plata.lbl_sub.setText(
-            SUBTITULO_CASCADA + (f" <b>{nota_cascada}</b>" if nota_cascada else ""))
+        self._pintar_cascada()
 
     def aplicar_tema(self):
         c = tema.c
         px = escala.px
+        for vista, btn in self.botones_vista.items():
+            activo = COLOR_ESTIMADO_BOTON if vista == ESTIMADO else c["primario"]
+            btn.setStyleSheet(
+                f"QPushButton {{ background: {c['superficie']}; color: {c['texto_sec']};"
+                f" border: 1px solid {c['borde']}; border-radius: 9px; padding: 4px 10px;"
+                f" font-size: {px(12)}px; font-weight: 600; }}"
+                f"QPushButton:hover {{ border-color: {activo}; }}"
+                f"QPushButton:checked {{ background: {activo}; color: #ffffff;"
+                f" border-color: {activo}; }}")
         _estilo_tarjeta(self.card_plata)
         self.btn_cuanto.setStyleSheet(
             f"QPushButton {{ color: {c['primario']}; font-size: {px(13)}px; font-weight: 700;"
@@ -530,15 +635,16 @@ class PaginaEnSimple(QWidget):
             r.aplicar_tema()
         self.cascada.aplicar_zoom()
         if self._ultimo is not None:
-            p, nota, contexto = self._ultimo
-            self.pintar(p, nota, **contexto)
+            p, mezcla, aviso, contexto = self._ultimo
+            self.pintar(p, mezcla, aviso, **contexto)
 
 
-def _estilo_tarjeta(card):
+def _estilo_tarjeta(card, estimado=False):
     c = tema.c
     px = escala.px
     card.setStyleSheet(
-        f"#TarjetaSimple {{ background: {c['superficie']}; border: 1px solid {c['borde']};"
+        f"#TarjetaSimple {{ background: {c['superficie']};"
+        f" border: 1px {f'dashed {COLOR_ESTIMADO}' if estimado else 'solid ' + c['borde']};"
         f" border-radius: 14px; }}")
     card.lbl_titulo.setStyleSheet(
         f"color: {c['texto']}; font-size: {px(15)}px; font-weight: 800;")
