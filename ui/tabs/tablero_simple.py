@@ -557,12 +557,10 @@ class PaginaEnSimple(QWidget):
             self.botones_vista[vista] = btn
         # El título comparte fila con esos botones y el atajo a «¿Cuánto vender?».
         lay_plata.removeWidget(self.card_plata.lbl_titulo)
-        izquierda = QWidget()
-        cabecera = QHBoxLayout(izquierda)
+        botones = QWidget()
+        cabecera = QHBoxLayout(botones)
         cabecera.setContentsMargins(0, 0, 0, 0)
         cabecera.setSpacing(6)
-        cabecera.addWidget(self.card_plata.lbl_titulo)
-        cabecera.addSpacing(8)
         for btn in self.botones_vista.values():
             cabecera.addWidget(btn)
         cabecera.addStretch()
@@ -571,7 +569,8 @@ class PaginaEnSimple(QWidget):
         lay_atajo.setContentsMargins(0, 0, 0, 0)
         lay_atajo.addStretch()
         lay_atajo.addWidget(self.btn_cuanto)
-        lay_plata.insertWidget(0, FilaFluida((izquierda, derecha), espacio=6))
+        lay_plata.insertWidget(0, FilaFluida(
+            (self.card_plata.lbl_titulo, botones, derecha), espacio=10))
         self.cascada = Cascada()
         lay_plata.addWidget(self.cascada)
         lay.addWidget(self.card_plata)

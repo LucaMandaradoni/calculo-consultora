@@ -64,6 +64,7 @@ class TestTableroConZoom(_ConZoom):
         tab.resize(ANCHO, ALTO)
         tab.show()
         tab.refrescar(_Empresa())
+        columnas = {}
         for zoom in (1.0, 1.5, 2.0, 2.2, 1.0):
             escala.factor = zoom
             tab._aplicar_zoom()
@@ -72,7 +73,11 @@ class TestTableroConZoom(_ConZoom):
                 self.asentar()
                 with self.subTest(zoom=zoom, pestania=tab.tabs.tabText(i)):
                     self.assertEqual(_cortados(tab), [])
-        self.assertEqual(tab.panel_tarjetas.columnas, 6)   # al 100 %, una sola fila
+            columnas.setdefault(zoom, []).append(tab.panel_tarjetas.columnas)
+        # Con más zoom, menos tarjetas por fila; al volver al 100 %, las del principio.
+        # (Cuántas son depende de la letra de cada sistema.)
+        self.assertLess(columnas[2.2][0], columnas[1.0][0])
+        self.assertEqual(columnas[1.0][0], columnas[1.0][1])
 
 
 class TestGrillas(_ConZoom):
