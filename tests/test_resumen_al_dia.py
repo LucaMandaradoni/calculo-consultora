@@ -14,6 +14,7 @@ from backend.empresa import Empresa
 from backend.gestorEmpresa import GestorEmpresas
 from controladores.empresa_control import EmpresaController
 from helpers.calendario import MES_NOVIEMBRE, anio_actual
+from ui.helpers.formato import formatear_monto
 from ui.main_window import NAV, MainWindow
 from ui.tablas.columnas import ColumnaCrecimiento, ColumnaPorcentajeCosto
 
@@ -73,7 +74,6 @@ class TestResumenAlDia(unittest.TestCase):
         return [modelo.index(f, COL_TOTAL).data() for f in range(modelo.rowCount())]
 
     def _resumen_esperado(self, modo):
-        from ui.helpers.formato import formatear_monto
         s = self.control.resumen_series(self.empresa, modo)
         v, c, g = (list(s[k]) for k in ("ventas", "costos", "gastos"))
         return [formatear_monto(x) for x in (
@@ -137,6 +137,21 @@ class TestResumenAlDia(unittest.TestCase):
         self._abrir("tab_datos", "seccion_costos")
         item = self.empresa.items_costo()[fila]
         self.assertAlmostEqual(modelo.valores_de(item)[0], item.obtener_costos()[0])
+
+    def test_costos_reales_en_porcentaje_siguen_a_las_ventas_reales(self):
+        fila, unidad = next((i, u) for i, u in enumerate(self.empresa.unidades)
+                            if u.modo_costos_reales == "porcentaje")
+        pagina = self._abrir("tab_presupuesto_real", "seccion_costos")
+        costos = pagina.seccion_costos.model
+        columna = self._mes(5)(costos)
+        antes = costos.index(fila, columna).data()
+        pagina.tabs.setCurrentWidget(pagina.seccion_ventas)
+        self._editar(pagina.seccion_ventas, fila,
+                     self._mes(5)(pagina.seccion_ventas.model), 5_000_000)
+        pagina.tabs.setCurrentWidget(pagina.seccion_costos)
+        self.assertNotEqual(costos.index(fila, columna).data(), antes)
+        self.assertEqual(costos.index(fila, columna).data(),
+                         formatear_monto(unidad.obtener_costos_reales()[5]))
 
     def test_eliminar_una_cuenta_actualiza_el_objetivo(self):
         """El objetivo de las tarjetas sale de los gastos: baja si se borra una cuenta."""
