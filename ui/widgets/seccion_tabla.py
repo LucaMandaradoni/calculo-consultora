@@ -240,6 +240,8 @@ class SeccionTablaMensual(QWidget):
         self.tabla.verticalHeader().setDefaultSectionSize(escala.px(ALTO_DE_FILA))
         self.tabla.horizontalHeader().setMinimumSectionSize(escala.px(ANCHO_MINIMO_COLUMNA))
         self._aplicar_tema()          # los títulos también escalan
+        if hasattr(self.acciones, "_aplicar_tema"):
+            self.acciones._aplicar_tema()
         self._ajustador.programar()
         self._ajustar_altura()
         # La columna congelada se resincroniza DESPUÉS de fijar el alto de fila

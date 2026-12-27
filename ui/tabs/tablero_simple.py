@@ -22,7 +22,7 @@ import math
 from PySide6.QtCore import QLocale, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import (
-    QAbstractSpinBox, QDoubleSpinBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
+    QAbstractSpinBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel,
     QPushButton, QSizePolicy, QSpinBox, QVBoxLayout, QWidget,
 )
 
@@ -31,6 +31,7 @@ from ui.helpers.escala import escala
 from ui.helpers.formato import formatear_monto, formatear_porcentaje
 from ui.helpers.tema import tema
 from ui.tabs.graficos import _COLOR_PROY
+from ui.widgets.grilla_fluida import FilaFluida, GrillaFluida
 
 # Lo estimado, en el gris azulado de lo proyectado en los gráficos; el del botón
 # es más oscuro para que se lea el texto blanco.
@@ -66,6 +67,11 @@ def pesos_de_100(valor):
 def cantidad(valor, decimales=0):
     """Cantidad con punto de miles y coma decimal: 1254 -> '1.254'."""
     return LOCALE_AR.toString(float(valor), "f", decimales)
+
+
+def sin_gastos(p):
+    """Sin gastos cargados no hay punto de equilibrio que calcular (daría $0)."""
+    return p["gastos"] <= 0
 
 
 def ventas_redondeadas(valor):
@@ -465,7 +471,7 @@ class _Respuesta(QFrame):
         self.setObjectName("RespuestaSimple")
         self.color_borde = color_borde
         self.color_valor = "texto"
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(16, 12, 16, 12)
         lay.setSpacing(4)
@@ -476,6 +482,7 @@ class _Respuesta(QFrame):
         for lbl in (self.lbl_pregunta, self.lbl_valor, self.lbl_texto, self.lbl_pie):
             lbl.setWordWrap(True)
             lay.addWidget(lbl)
+        lay.addStretch()
 
     def set_datos(self, datos):
         self.lbl_valor.setText(datos["valor"])
@@ -521,17 +528,13 @@ class PaginaEnSimple(QWidget):
         lay.setContentsMargins(0, 8, 0, 0)
         lay.setSpacing(12)
 
-        fila = QHBoxLayout()
-        fila.setSpacing(12)
-        fila.setAlignment(Qt.AlignTop)
         self.r_ganancia = _Respuesta("¿Ganaste plata?", "exito")
         self.r_margen = _Respuesta("¿Cuánto te deja cada venta?", "primario")
         self.r_equilibrio = _Respuesta("¿Cubriste todos los gastos?", "ambar")
         self.respuestas = {"ganancia": self.r_ganancia, "margen": self.r_margen,
                            "equilibrio": self.r_equilibrio}
-        for r in self.respuestas.values():
-            fila.addWidget(r, stretch=1)
-        lay.addLayout(fila)
+        # Con zoom alto, una debajo de la otra.
+        lay.addWidget(GrillaFluida(self.respuestas.values(), (3, 1), ancho_minimo=250))
 
         self.card_plata, lay_plata = _tarjeta("¿Adónde fue la plata?", "")
         self.btn_cuanto = QPushButton("¿Cuánto tengo que vender por día? →")
@@ -554,15 +557,20 @@ class PaginaEnSimple(QWidget):
             self.botones_vista[vista] = btn
         # El título comparte fila con esos botones y el atajo a «¿Cuánto vender?».
         lay_plata.removeWidget(self.card_plata.lbl_titulo)
-        cabecera = QHBoxLayout()
+        botones = QWidget()
+        cabecera = QHBoxLayout(botones)
+        cabecera.setContentsMargins(0, 0, 0, 0)
         cabecera.setSpacing(6)
-        cabecera.addWidget(self.card_plata.lbl_titulo)
-        cabecera.addSpacing(8)
         for btn in self.botones_vista.values():
             cabecera.addWidget(btn)
         cabecera.addStretch()
-        cabecera.addWidget(self.btn_cuanto)
-        lay_plata.insertLayout(0, cabecera)
+        derecha = QWidget()
+        lay_atajo = QHBoxLayout(derecha)
+        lay_atajo.setContentsMargins(0, 0, 0, 0)
+        lay_atajo.addStretch()
+        lay_atajo.addWidget(self.btn_cuanto)
+        lay_plata.insertWidget(0, FilaFluida(
+            (self.card_plata.lbl_titulo, botones, derecha), espacio=10))
         self.cascada = Cascada()
         lay_plata.addWidget(self.cascada)
         lay.addWidget(self.card_plata)
@@ -660,7 +668,7 @@ class PaginaCuantoVender(QWidget):
     def __init__(self):
         super().__init__()
         self._actualizando = False
-        self._ultimo = None   # (p, meses, periodo, dias, venta_promedio)
+        self._ultimo = None   # (p, meses, periodo, dias, venta_promedio, vendido)
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 8, 0, 0)
@@ -668,13 +676,10 @@ class PaginaCuantoVender(QWidget):
         # ---- ¿Cuánto tenés que vender?
         self.card_eq, lay_eq = _tarjeta(
             "¿Cuánto tenés que vender para no perder plata?",
-            "Tu punto de equilibrio llevado al día a día. Cargá cuánto te compra en "
-            "promedio cada cliente y cuántos días por mes vendés.")
+            "Es lo que tiene que facturar la empresa en total para pagar justo los "
+            "costos y los gastos: con menos perdés, con más ganás.")
 
-        entradas = QGridLayout()
-        entradas.setHorizontalSpacing(12)
-        entradas.setVerticalSpacing(4)
-        self.lbl_venta_prom = QLabel("Tu venta promedio")
+        self.lbl_venta_prom = QLabel("Importe promedio de cada venta")
         self.lbl_dias = QLabel("Días que vendés por mes")
         self.spin_venta = QDoubleSpinBox()
         self.spin_venta.setLocale(LOCALE_AR)
@@ -685,13 +690,19 @@ class PaginaCuantoVender(QWidget):
         self.spin_venta.setButtonSymbols(QAbstractSpinBox.NoButtons)
         self.spin_venta.setSpecialValueText("sin cargar")
         self.spin_venta.setToolTip("Cuánto te compra, en promedio, cada cliente (sin IVA).")
+        self.lbl_ayuda_venta = QLabel(
+            "Lo que te compra un cliente cada vez. No es el total ÷ 12: si facturaste "
+            "$1.000.000 en 50 ventas, son $20.000.")
+        self.lbl_ayuda_venta.setWordWrap(True)
         self.spin_venta.editingFinished.connect(self._on_venta)
         self.spin_dias = QSpinBox()
         self.spin_dias.setRange(1, 31)
         self.spin_dias.setButtonSymbols(QAbstractSpinBox.NoButtons)
         self.spin_dias.setAlignment(Qt.AlignCenter)
         self.spin_dias.valueChanged.connect(self._on_dias)
-        fila_dias = QHBoxLayout()
+        self.fila_dias = QWidget()
+        fila_dias = QHBoxLayout(self.fila_dias)
+        fila_dias.setContentsMargins(0, 0, 0, 0)
         fila_dias.setSpacing(6)
         fila_dias.addWidget(self.spin_dias)
         self.botones_dias = {}
@@ -703,29 +714,23 @@ class PaginaCuantoVender(QWidget):
             self.botones_dias[dias] = btn
             fila_dias.addWidget(btn)
         fila_dias.addStretch()
-        entradas.addWidget(self.lbl_venta_prom, 0, 0)
-        entradas.addWidget(self.lbl_dias, 0, 1)
-        entradas.addWidget(self.spin_venta, 1, 0)
-        entradas.addLayout(fila_dias, 1, 1)
-        entradas.setColumnStretch(1, 1)
-        lay_eq.addLayout(entradas)
+        lay_eq.addWidget(GrillaFluida(
+            (self._columna(self.lbl_venta_prom, self.spin_venta, self.lbl_ayuda_venta),
+             self._columna(self.lbl_dias, self.fila_dias)),
+            (2, 1), espacio=18))
 
         self.lbl_eq_mes = QLabel()
         self.lbl_eq_mes.setWordWrap(True)
         lay_eq.addWidget(self.lbl_eq_mes)
 
-        grilla = QGridLayout()
-        grilla.setHorizontalSpacing(18)
-        grilla.setVerticalSpacing(10)
         self.d_por_dia = _Dato()
         self.d_ventas_mes = _Dato()
         self.d_ventas_dia = _Dato()
         self.d_hoy = _Dato()
-        grilla.addWidget(self.d_por_dia, 0, 0)
-        grilla.addWidget(self.d_hoy, 0, 1)
-        grilla.addWidget(self.d_ventas_mes, 1, 0)
-        grilla.addWidget(self.d_ventas_dia, 1, 1)
-        lay_eq.addLayout(grilla)
+        self.panel_datos = GrillaFluida(
+            (self.d_por_dia, self.d_hoy, self.d_ventas_mes, self.d_ventas_dia),
+            (2, 1), espacio=14)
+        lay_eq.addWidget(self.panel_datos)
 
         self.lbl_cuentas = QLabel()
         self.lbl_cuentas.setWordWrap(True)
@@ -738,6 +743,17 @@ class PaginaCuantoVender(QWidget):
 
         tema.cambiado.connect(self.aplicar_tema)
         self.aplicar_tema()
+
+    @staticmethod
+    def _columna(*widgets):
+        columna = QWidget()
+        lay = QVBoxLayout(columna)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(4)
+        for widget in widgets:
+            lay.addWidget(widget)
+        lay.addStretch()
+        return columna
 
     # ------------------------------------------------------------ entradas
 
@@ -763,44 +779,46 @@ class PaginaCuantoVender(QWidget):
 
     # ------------------------------------------------------------ datos
 
-    def pintar(self, p, meses, periodo, dias, venta_promedio):
+    def pintar(self, p, meses, periodo, dias, venta_promedio, vendido):
         """
         `p` = KPIs del período (backend.indicadores.indicadores), `meses` =
-        cantidad de meses del período, `periodo` = su nombre («Ene–dic»).
+        cantidad de meses del período, `periodo` = su nombre («Ene–dic 2026»).
+        `vendido` = {"ventas", "meses", "etiqueta", "estimado"}: lo vendido en los
+        meses cerrados, para comparar (o la proyección, si no hay ninguno).
         """
-        self._ultimo = (p, meses, periodo, dias, venta_promedio)
+        self._ultimo = (p, meses, periodo, dias, venta_promedio, vendido)
         c = tema.c
 
         eq = kpi.equilibrio_en_el_dia_a_dia(p, meses, dias, venta_promedio)
         un_mes = meses == 1
-        if eq is None:
+        self.panel_datos.setVisible(eq is not None and not sin_gastos(p))
+        self.lbl_cuentas.setVisible(eq is not None and not sin_gastos(p))
+        if eq is None or sin_gastos(p):
             motivo = ("Todavía no hay ventas en el período." if not p["ventas"] else
+                      "Todavía no hay gastos de estructura cargados: sin ellos no se "
+                      "puede calcular cuánto tenés que vender." if sin_gastos(p) else
                       "Con este margen bruto ningún nivel de venta cubre los gastos: "
                       "primero hay que mejorar precios o costos.")
             self.lbl_eq_mes.setText(motivo)
-            for dato in (self.d_por_dia, self.d_hoy, self.d_ventas_mes, self.d_ventas_dia):
-                dato.setVisible(False)
-            self.lbl_cuentas.setText("")
             return
-        for dato in (self.d_por_dia, self.d_hoy, self.d_ventas_mes, self.d_ventas_dia):
-            dato.setVisible(True)
 
-        cuando = "en el mes" if un_mes else "por mes (promedio del período)"
+        cuando = f"en {periodo.lower()}" if un_mes else f"por mes, promedio de {periodo.lower()}"
         self.lbl_eq_mes.setText(
             f"<span style='font-size:{escala.px(22)}px; font-weight:800; color:{c['ambar']}'>"
             f"{monto(eq['por_mes'])}</span>&nbsp;&nbsp;"
-            f"<span style='color:{c['texto_sec']}'>en ventas {cuando} para cubrir "
-            f"costos y gastos.</span>")
+            f"<span style='color:{c['texto_sec']}'>de ventas en total ({cuando}).</span>")
 
-        self.d_por_dia.set_datos(monto(eq["por_dia"]), "a facturar por día")
-        alcanza = eq["actual_por_dia"] >= eq["por_dia"]
+        self.d_por_dia.set_datos(monto(eq["por_dia"]), "en total, por cada día que vendés")
+        actual = vendido["ventas"] / vendido["meses"] / dias
+        alcanza = actual >= eq["por_dia"]
+        que_es = ("venderías por día, según la proyección" if vendido["estimado"]
+                  else f"vendiste por día en {vendido['etiqueta'].lower()}")
         self.d_hoy.set_datos(
-            monto(eq["actual_por_dia"]),
-            "es lo que vendés hoy por día" + (" ✓" if alcanza else
-                                              f": te faltan {monto(eq['por_dia'] - eq['actual_por_dia'])}"))
+            monto(actual),
+            que_es + (" ✓" if alcanza else f": faltan {monto(eq['por_dia'] - actual)}"))
         self.d_hoy.aplicar_tema("exito" if alcanza else "peligro")
         if eq["ventas_mes"] is None:
-            self.d_ventas_mes.set_datos("¿?", "ventas en el mes: cargá tu venta promedio")
+            self.d_ventas_mes.set_datos("¿?", "ventas en el mes: cargá arriba el importe promedio")
             self.d_ventas_dia.set_datos("¿?", "ventas por día")
         else:
             self.d_ventas_mes.set_datos(
@@ -810,12 +828,16 @@ class PaginaCuantoVender(QWidget):
                 f"ventas por día ({cantidad(eq['ventas_dia'], 1)} en promedio)")
 
         pct = formatear_porcentaje(p["margen_bruto"] * 100)
-        lineas = [f"{monto(eq['gastos_por_mes'])} de gastos ÷ {pct} de margen bruto = "
+        de_100 = pesos_de_100(kpi.de_cada_100(p["bruto"], p["ventas"]))
+        lineas = [f"<b>De dónde sale:</b> tenés {monto(eq['gastos_por_mes'])} de gastos de "
+                  f"estructura {'en el mes' if un_mes else 'por mes'} y de cada $100 que "
+                  f"vendés te quedan {de_100} para pagarlos.",
+                  f"{monto(eq['gastos_por_mes'])} de gastos ÷ {pct} de margen bruto = "
                   f"{monto(eq['por_mes'])} {'en el mes' if un_mes else 'por mes'}",
                   f"{monto(eq['por_mes'])} ÷ {dias} días = {monto(eq['por_dia'])} por día"]
         if eq["ventas_mes"] is not None:
-            lineas.append(f"{monto(eq['por_mes'])} ÷ {monto(venta_promedio)} de venta "
-                          f"promedio = {cantidad(ventas_redondeadas(eq['ventas_mes']))} ventas")
+            lineas.append(f"{monto(eq['por_mes'])} ÷ {monto(venta_promedio)} por "
+                          f"venta = {cantidad(ventas_redondeadas(eq['ventas_mes']))} ventas")
         self.lbl_cuentas.setText("<br>".join(lineas))
 
     # ------------------------------------------------------------ tema
@@ -834,9 +856,12 @@ class PaginaCuantoVender(QWidget):
         self.spin_venta.setStyleSheet(f"QDoubleSpinBox {{ {entrada} }}"
                                       f"QDoubleSpinBox:focus {{ border-color: {c['primario']}; }}")
         self.spin_venta.setMinimumWidth(px(150))
+        self.spin_venta.setMaximumWidth(px(220))
+        self.lbl_ayuda_venta.setStyleSheet(
+            f"color: {c['texto_sec']}; font-size: {px(12)}px;")
         self.spin_dias.setStyleSheet(f"QSpinBox {{ {entrada} }}"
                                      f"QSpinBox:focus {{ border-color: {c['primario']}; }}")
-        self.spin_dias.setFixedWidth(px(52))
+        self.spin_dias.setFixedWidth(max(44, px(52)))
         pill = (
             f"QPushButton {{ background: {c['superficie']}; color: {c['texto_sec']};"
             f" border: 1px solid {c['borde']}; border-radius: 9px; padding: 5px 9px;"
@@ -851,7 +876,7 @@ class PaginaCuantoVender(QWidget):
             dato.aplicar_tema()
         self.d_hoy.aplicar_tema()
         self.lbl_cuentas.setStyleSheet(
-            f"color: {c['texto_ter']}; font-size: {px(11)}px; padding-top: {px(4)}px;"
+            f"color: {c['texto_sec']}; font-size: {px(12)}px; padding-top: {px(4)}px;"
             f" border-top: 1px solid {c['borde_suave']};")
         if self._ultimo is not None:
             self.pintar(*self._ultimo)

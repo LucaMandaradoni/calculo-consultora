@@ -14,13 +14,13 @@ del período, no con el markup (ver backend/indicadores.py).
 """
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QCursor, QFont, QPainter, QPen
+from PySide6.QtGui import QColor, QCursor, QPainter, QPen
 from PySide6.QtCharts import (
     QBarCategoryAxis, QBarSet, QChart, QChartView, QLineSeries,
     QStackedBarSeries, QValueAxis,
 )
 from PySide6.QtWidgets import (
-    QAbstractItemView, QComboBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
+    QAbstractItemView, QComboBox, QFrame, QHBoxLayout, QHeaderView,
     QLabel, QPushButton, QScrollArea, QSizePolicy, QTableWidget, QTableWidgetItem, QTabWidget,
     QToolTip, QVBoxLayout, QWidget,
 )
@@ -30,13 +30,16 @@ from helpers.calendario import MESES_DEL_ANIO, MESES_NOMBRES, nombre_mes
 from ui.helpers.escala import escala
 from ui.helpers.estilos import estilo_combo, estilos_zoom_contenido
 from ui.helpers.formato import formatear_monto, formatear_porcentaje
+from ui.helpers.graficos import escalar_letra
 from ui.helpers.tablas import hacer_tabla_proporcional
 from ui.helpers.tema import tema
 from ui.tabs.graficos import _COLOR_PROY, _escala
 from ui.tabs.tablero_simple import (
     ESTIMADO, MIXTO, REAL, PaginaCuantoVender, PaginaEnSimple, pesos_de_100,
+    sin_gastos,
 )
 from ui.widgets.boton_ayuda import BotonAyuda
+from ui.widgets.grilla_fluida import FilaFluida, GrillaFluida
 
 AYUDA = (
     "Los números son los reales de cada mes; donde todavía no se cargaron, se usa "
@@ -188,14 +191,12 @@ class TabTablero(QWidget):
         lay.setContentsMargins(12, 12, 12, 12)
         lay.setSpacing(10)
 
-        lay.addLayout(self._crear_encabezado())
+        lay.addWidget(self._crear_encabezado())
 
         self.lbl_origen = QLabel()
         self.lbl_origen.setWordWrap(True)
         lay.addWidget(self.lbl_origen)
 
-        self.grilla = QGridLayout()
-        self.grilla.setSpacing(12)
         self.t_ventas = _Tarjeta("Ventas", "Ventas del período (A + B, todas las unidades).")
         self.t_costos = _Tarjeta("Costos", "Costos variables del período.")
         self.t_bruto = _Tarjeta("Margen bruto", "Ventas − costos, y su % sobre las ventas.")
@@ -206,9 +207,8 @@ class TabTablero(QWidget):
             "Venta necesaria para cubrir los gastos con el margen bruto del período.")
         self.tarjetas = [self.t_ventas, self.t_costos, self.t_bruto,
                          self.t_gastos, self.t_neta, self.t_equilibrio]
-        for i, tarjeta in enumerate(self.tarjetas):
-            self.grilla.addWidget(tarjeta, 0, i)
-        lay.addLayout(self.grilla)
+        # Con zoom alto pasan de una fila a dos o tres, para que no se corten.
+        self.panel_tarjetas = GrillaFluida(self.tarjetas, (6, 3, 2, 1), ancho_minimo=170)
 
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
@@ -224,9 +224,16 @@ class TabTablero(QWidget):
         self.cuanto_vender.dias_venta_cambiados.connect(self._on_dias_venta)
         self.scroll_cuanto = self._con_scroll(self.cuanto_vender)
         self.tabs.addTab(self.scroll_cuanto, "¿Cuánto vender?")
-        self.tabs.addTab(self._crear_pagina_grafico(), "Gráfico")
+        self.pagina_grafico = self._crear_pagina_grafico()
+        self.tabs.addTab(self._con_scroll(self.pagina_grafico), "Gráfico")
         self.tabla = self._crear_tabla()
-        self.tabs.addTab(self.tabla, "Detalle mensual")
+        self.pagina_detalle = QWidget()
+        lay_detalle = QVBoxLayout(self.pagina_detalle)
+        lay_detalle.setContentsMargins(0, 8, 0, 0)
+        lay_detalle.setSpacing(10)
+        lay_detalle.addWidget(self.tabla)
+        lay_detalle.addStretch()
+        self.tabs.addTab(self._con_scroll(self.pagina_detalle), "Detalle mensual")
         self.tabs.currentChanged.connect(self._mostrar_tarjetas_segun_pestania)
         self._mostrar_tarjetas_segun_pestania()
         lay.addWidget(self.tabs, stretch=1)
@@ -253,18 +260,29 @@ class TabTablero(QWidget):
         return self.tabs.currentIndex() in (0, 1)
 
     def _mostrar_tarjetas_segun_pestania(self, _indice=None):
-        for tarjeta in self.tarjetas:
-            tarjeta.setVisible(not self._pagina_en_palabras())
+        # Las tarjetas son las mismas en «Gráfico» y «Detalle mensual»: van arriba
+        # de la página abierta, debajo de las pestañas, y scrollean con ella.
+        pagina = self.pagina_detalle if self.tabs.currentIndex() == 3 else self.pagina_grafico
+        if pagina.layout().indexOf(self.panel_tarjetas) < 0:
+            pagina.layout().insertWidget(0, self.panel_tarjetas)
         if self.empresa is not None and self.datos is not None:
             self.lbl_origen.setText(self._texto_origen_completo())
 
     def _crear_encabezado(self):
-        fila = QHBoxLayout()
+        izquierda = QWidget()
+        fila = QHBoxLayout(izquierda)
+        fila.setContentsMargins(0, 0, 0, 0)
         fila.setSpacing(8)
         self.encabezado = QLabel()
         self.ayuda = BotonAyuda(AYUDA)
         fila.addWidget(self.encabezado)
         fila.addWidget(self.ayuda)
+        fila.addStretch()
+
+        derecha = QWidget()
+        fila = QHBoxLayout(derecha)
+        fila.setContentsMargins(0, 0, 0, 0)
+        fila.setSpacing(8)
         fila.addStretch()
 
         self.lbl_periodo = QLabel("Meses:")
@@ -294,7 +312,8 @@ class TabTablero(QWidget):
             btn.clicked.connect(lambda _c=False, p=clave: self._aplicar_preset(p))
             self.botones_preset[clave] = btn
             fila.addWidget(btn)
-        return fila
+        # Con zoom alto o un nombre largo, el filtro de meses baja de renglón.
+        return FilaFluida((izquierda, derecha), espacio=8)
 
     def _crear_pagina_grafico(self):
         pagina = QWidget()
@@ -319,7 +338,8 @@ class TabTablero(QWidget):
 
         self.chart_view = QChartView()
         self.chart_view.setRenderHint(QPainter.Antialiasing)
-        self.chart_view.setMinimumHeight(escala.px(220))
+        # El alto lo da la pantalla: su tamaño «preferido» obligaba a scrollear.
+        self.chart_view.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
         lay.addWidget(self.chart_view, stretch=1)
         return pagina
 
@@ -330,6 +350,7 @@ class TabTablero(QWidget):
         tabla.setEditTriggers(QAbstractItemView.NoEditTriggers)
         tabla.setSelectionMode(QAbstractItemView.ContiguousSelection)
         tabla.verticalHeader().setSectionResizeMode(QHeaderView.Fixed)
+        tabla.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         return tabla
 
     # ------------------------------------------------------------ tema / zoom
@@ -359,6 +380,7 @@ class TabTablero(QWidget):
             btn.setStyleSheet(pill)
         self.chart_view.setStyleSheet(
             f"background: {c['superficie']}; border: 1px solid {c['borde']}; border-radius: 14px;")
+        self.chart_view.setMinimumHeight(escala.px(220))
         for tarjeta in self.tarjetas:
             tarjeta.aplicar_tema()
         self.en_simple.aplicar_tema()
@@ -476,7 +498,7 @@ class TabTablero(QWidget):
         self.en_simple.pintar(p, **self._contexto_en_simple(u))
         self.cuanto_vender.pintar(
             p, self.hasta - self.desde + 1, self._periodo(),
-            self.empresa.dias_venta_mes, self.empresa.venta_promedio)
+            self.empresa.dias_venta_mes, self.empresa.venta_promedio, self._vendido(p))
         self._pintar_tabla()
         self.chart_view.setChart(self._construir_chart())
 
@@ -523,6 +545,19 @@ class TabTablero(QWidget):
                 f"{len(reales)} {'mes real' if len(reales) == 1 else 'meses reales'}"
                 f" + {proyectados} {'proyectado' if proyectados == 1 else 'proyectados'}")
         return contexto
+
+    def _vendido(self, p):
+        """
+        Contra qué se compara «¿Cuánto vender?»: lo vendido en los meses cerrados.
+        Sin ninguno en el período, lo que dice la proyección (y se aclara).
+        """
+        reales = self._meses_reales_del_periodo()
+        if not reales:
+            return {"ventas": p["ventas"], "meses": self.hasta - self.desde + 1,
+                    "etiqueta": self._periodo(), "estimado": True}
+        return {"ventas": kpi.indicadores_de_meses(self.datos["series"], reales)["ventas"],
+                "meses": len(reales), "estimado": False,
+                "etiqueta": f"{_nombrar_meses(reales)} {self._anio()}"}
 
     def _aviso_completado(self):
         """
@@ -642,6 +677,9 @@ class TabTablero(QWidget):
             frases["neta"] = f"Después de pagar todo, ganás {de_100(p['neta'])} de cada $100."
         else:
             frases["neta"] = f"Perdés {de_100(-p['neta'])} de cada $100 que vendés."
+        if sin_gastos(p):
+            frases["equilibrio"] = "Cargá los gastos de estructura para calcularlo."
+            return frases
         eq = kpi.equilibrio_en_el_dia_a_dia(
             p, meses, self.empresa.dias_venta_mes, self.empresa.venta_promedio)
         if eq is None:
@@ -723,6 +761,16 @@ class TabTablero(QWidget):
             self._ajustador = hacer_tabla_proporcional(self.tabla)
         else:
             self._ajustador.programar()
+        self._ajustar_alto_tabla()
+
+    def _ajustar_alto_tabla(self):
+        """Todas las filas a la vista: el scroll vertical es uno solo, el de la página."""
+        t = self.tabla
+        t.horizontalHeader().ensurePolished()
+        t.setFixedHeight(
+            t.horizontalHeader().sizeHint().height()
+            + t.rowCount() * t.verticalHeader().defaultSectionSize()
+            + t.horizontalScrollBar().sizeHint().height() + 2 * t.frameWidth())
 
     # ------------------------------------------------------------ gráfico
 
@@ -746,10 +794,6 @@ class TabTablero(QWidget):
         chart = QChart()
         chart.setBackgroundVisible(False)
         chart.setAnimationOptions(QChart.NoAnimation)
-        fuente = QFont()
-        fuente.setPointSize(12)
-        fuente.setBold(True)
-        chart.setTitleFont(fuente)
         chart.setTitleBrush(QColor(c["texto"]))
         modo = "acumuladas" if self.vista_acumulada else "por mes"
         chart.setTitle(f"Ventas {modo} vs. punto de equilibrio · "
@@ -834,6 +878,7 @@ class TabTablero(QWidget):
         leyenda.setVisible(True)
         leyenda.setAlignment(Qt.AlignBottom)
         leyenda.setLabelColor(QColor(c["texto_sec"]))
+        escalar_letra(chart)
         return chart
 
     def _tooltip_barra(self, estado, indice, meses, ventas, equilibrio):
