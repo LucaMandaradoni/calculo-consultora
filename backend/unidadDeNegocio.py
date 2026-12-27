@@ -1,5 +1,5 @@
 from backend.item_costo import ItemDeCosto
-from backend.serie_mensual import CampoSerie
+from backend.pasado_y_real import PasadoYReal
 
 
 class UnidadDeNegocio(ItemDeCosto):
@@ -15,29 +15,25 @@ class UnidadDeNegocio(ItemDeCosto):
     ETIQUETA = "Unidad"
     TIPO = "unidad"
 
-    ventas_pasadas = CampoSerie()
-    ventas_reales = CampoSerie()
-
     def __init__(self, data):
         super().__init__(data)
-        self.ventas_pasadas = data.get("ventas_pasadas")
-        self.ventas_reales = data.get("ventas_reales")
+        self.ventas = PasadoYReal(data.get("ventas_pasadas"), data.get("ventas_reales"))
 
     def to_dict(self):
         datos = super().to_dict()
         datos.update({
-            "ventas_pasadas": self.ventas_pasadas.lista(),
-            "ventas_reales": self.ventas_reales.lista(),
+            "ventas_pasadas": self.ventas.pasado.lista(),
+            "ventas_reales": self.ventas.real.lista(),
         })
         return datos
 
     # -- el % de costo de una unidad se aplica sobre sus propias ventas --
 
     def base_ventas_pasadas(self):
-        return self.ventas_pasadas
+        return self.ventas.pasado
 
     def base_ventas_reales(self):
-        return self.ventas_reales
+        return self.ventas.real
 
     def base_ventas_proyectadas(self, proyector):
         return proyector.ventas(self)
@@ -45,7 +41,7 @@ class UnidadDeNegocio(ItemDeCosto):
     # ------------------------------ ventas ------------------------------
 
     def ventas_total(self):
-        return self.ventas_pasadas.total()
+        return self.ventas.pasado.total()
 
     def calcular_porcentaje_costo_sobre_ventas(self):
         ventas = self.ventas_total()

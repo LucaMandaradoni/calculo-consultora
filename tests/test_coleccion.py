@@ -84,8 +84,8 @@ class TestAltasYBajas(unittest.TestCase):
         self.control.crear_unidad(self.empresa.id, "A", [100] * 12, [], [])
         self.control.crear_unidad(self.empresa.id, "B", [200] * 12, [], [])
         flete = self.control.crear_componente_costo(self.empresa.id, "Flete")
-        flete.usar_costos_porcentaje(10)
-        self.assertEqual(flete.obtener_costos()[0], 30)
+        flete.costos.carga_pasada.usar_porcentaje(10)
+        self.assertEqual(flete.costos.pasado[0], 30)
 
     def test_duplicar_un_escenario_no_comparte_ajustes(self):
         original = self.control.crear_escenario(self.empresa, "Uno")

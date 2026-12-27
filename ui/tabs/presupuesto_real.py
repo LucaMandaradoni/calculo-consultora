@@ -1,5 +1,6 @@
 """Tab «Presupuesto Real»: lo proyectado con los datos reales encima."""
 
+from backend.pasado_y_real import REAL
 from helpers.calendario import anio_actual
 from ui.helpers.avisos import (
     texto_aviso_datos_reales_corto, texto_aviso_datos_reales_detallado,
@@ -62,9 +63,9 @@ class TabPresupuestoEconomicoReal(TabEconomica):
                 controller=controller,
                 get_items_fn=lambda emp: emp.unidades,
                 get_nombre_fn=lambda uni: uni.nombre,
-                get_reales_fn=lambda uni: uni.ventas_reales,
+                get_reales_fn=lambda uni: uni.ventas.real,
                 set_real_fn=lambda emp, uni, mes, val:
-                    controller.actualizar_valor_generico(emp, uni, "ventas_reales", mes, val),
+                    controller.actualizar_mes(emp, uni.ventas, REAL, mes, val),
                 proyeccion_fn=controller.obtener_venta_proyectada_real,
                 nombre_columna_0="Unidad",
                 facturacion_fn=controller.facturacion_anual_real,
@@ -78,9 +79,9 @@ class TabPresupuestoEconomicoReal(TabEconomica):
             model=TablaCostosRealesModel(
                 get_items_fn=lambda emp: emp.items_costo(),
                 get_nombre_fn=lambda it: it.nombre,
-                get_valores_fn=lambda it: it.obtener_costos_reales(),
+                get_valores_fn=lambda it: it.costos.real,
                 set_valor_fn=lambda emp, it, mes, val:
-                    controller.actualizar_costo_real(emp, it, mes, val),
+                    controller.actualizar_mes(emp, it.costos, REAL, mes, val),
                 set_nombre_fn=lambda emp, it, nombre:
                     controller.renombrar_item(it, nombre),
                 proyeccion_fn=controller.obtener_costo_proyectado_real,
@@ -97,9 +98,9 @@ class TabPresupuestoEconomicoReal(TabEconomica):
                 controller=controller,
                 get_items_fn=lambda emp: emp.cuentas_contables,
                 get_nombre_fn=lambda cta: cta.nombre,
-                get_reales_fn=lambda cta: cta.gastos_reales,
+                get_reales_fn=lambda cta: cta.gastos.real,
                 set_real_fn=lambda emp, cta, mes, val:
-                    controller.actualizar_valor_generico(emp, cta, "gastos_reales", mes, val),
+                    controller.actualizar_mes(emp, cta.gastos, REAL, mes, val),
                 proyeccion_fn=controller.obtener_gasto_proyectado_real,
                 nombre_columna_0="Cuenta Contable",
                 porcentaje_sobre_total=True,

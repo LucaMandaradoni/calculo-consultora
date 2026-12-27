@@ -8,6 +8,7 @@ suma el panel de parametros, la de Ventas suma el Resumen del año.
 """
 
 from backend.componenteCosto import ComponenteCosto
+from backend.pasado_y_real import PASADO
 from helpers.calendario import anio_pasado
 from ui.tablas.costos import TablaCostosModel
 from ui.tablas.mensual import TablaMensualModel
@@ -71,9 +72,9 @@ class TabAnioPasado(TabEconomica):
             model=TablaMensualModel(
                 get_items_fn=lambda emp: emp.unidades,
                 get_nombre_fn=lambda uni: uni.nombre,
-                get_valores_fn=lambda uni: uni.ventas_pasadas,
+                get_valores_fn=lambda uni: uni.ventas.pasado,
                 set_valor_fn=lambda emp, item, mes, val:
-                    controller.actualizar_valor_generico(emp, item, "ventas_pasadas", mes, val),
+                    controller.actualizar_mes(emp, item.ventas, PASADO, mes, val),
                 set_nombre_fn=lambda emp, item, nombre:
                     controller.renombrar_item(item, nombre),
                 nombre_columna_0="Unidad",
@@ -91,9 +92,9 @@ class TabAnioPasado(TabEconomica):
             model=TablaCostosModel(
                 get_items_fn=lambda emp: emp.items_costo(),
                 get_nombre_fn=lambda it: it.nombre,
-                get_valores_fn=lambda it: it.obtener_costos(),
+                get_valores_fn=lambda it: it.costos.pasado,
                 set_valor_fn=lambda emp, it, mes, val:
-                    controller.actualizar_valor_generico(emp, it, "costos", mes, val),
+                    controller.actualizar_mes(emp, it.costos, PASADO, mes, val),
                 set_modo_fn=lambda emp, it, modo:
                     controller.actualizar_modo_costos(emp, it, modo),
                 set_porcentaje_fn=lambda emp, it, pct:
@@ -115,9 +116,9 @@ class TabAnioPasado(TabEconomica):
             model=TablaMensualModel(
                 get_items_fn=lambda emp: emp.cuentas_contables,
                 get_nombre_fn=lambda cta: cta.nombre,
-                get_valores_fn=lambda cta: cta.gastos_mes_a_mes,
+                get_valores_fn=lambda cta: cta.gastos.pasado,
                 set_valor_fn=lambda emp, item, mes, val:
-                    controller.actualizar_valor_generico(emp, item, "gastos_mes_a_mes", mes, val),
+                    controller.actualizar_mes(emp, item.gastos, PASADO, mes, val),
                 set_nombre_fn=lambda emp, item, nombre:
                     controller.renombrar_item(item, nombre),
                 nombre_columna_0="Cuenta Contable",

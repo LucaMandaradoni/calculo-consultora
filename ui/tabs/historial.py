@@ -94,14 +94,14 @@ class TabHistorial(TabEconomica):
         controller = self.controller
         self.seccion_ventas = self._seccion_historica(
             "Ventas", lambda emp: emp.unidades, lambda uni: uni.nombre,
-            lambda uni: uni.ventas_reales, controller.obtener_venta_proyectada, "Unidad")
+            lambda uni: uni.ventas.real, controller.obtener_venta_proyectada, "Unidad")
         self.seccion_costos = self._seccion_historica(
             "Costos", lambda emp: emp.items_costo(), lambda item: item.nombre,
-            lambda item: item.obtener_costos_reales(),
+            lambda item: item.costos.real,
             controller.obtener_costo_proyectado, "Unidad")
         self.seccion_gastos = self._seccion_historica(
             "Gastos", lambda emp: emp.cuentas_contables, lambda cta: cta.nombre,
-            lambda cta: cta.gastos_reales,
+            lambda cta: cta.gastos.real,
             controller.obtener_gasto_proyectado, "Cuenta Contable")
         self.seccion_resumen = SeccionResumen(
             controller,

@@ -1,5 +1,6 @@
 from copy import deepcopy
 
+from backend.categoria import COSTOS, GASTOS, VENTAS
 from backend.coleccion import Coleccion
 from backend.componenteCosto import ComponenteCosto
 from backend.cuentaContable import CuentaContable
@@ -82,8 +83,8 @@ class Empresa(ItemIdentificable):
         self.dias_venta_mes = data.get("dias_venta_mes", DIAS_VENTA_POR_DEFECTO)
 
         # Calendario de la empresa:
-        # anio_base = año que representan las columnas "reales" (ventas/costos/gastos).
-        # anio_base - 1 = año de ventas_pasadas / costos / gastos_mes_a_mes.
+        # anio_base = año de los datos reales (`real` en ventas, costos y gastos).
+        # anio_base - 1 = año de los datos pasados (`pasado`).
         self.anio_base = data.get("anio_base", anio_actual())
         # historial: lista de fotos inmutables de años ya cerrados ({"anio": int, ...}).
         self.historial = data.get("historial", [])
@@ -101,7 +102,7 @@ class Empresa(ItemIdentificable):
         # (trae "anio") se lee tal como se guardo: sus numeros no cambian mas.
         if "anio" not in data:
             for item in self.items_costo():
-                item.unificar_porcentaje_con_datos()
+                item.costos.unificar_porcentaje_con_datos()
         # Escenarios de simulacion: solo guardan ajustes sobre la proyeccion base.
         self.escenarios = Coleccion(EscenarioSimulado(e) for e in data.get("escenarios", []))
 
@@ -199,13 +200,13 @@ class Empresa(ItemIdentificable):
     # ------------------------------- totales -------------------------------
 
     def total_mensual_ventas_pasadas(self):
-        return SerieMensual.sumatoria(self.unidades, lambda u: u.ventas_pasadas)
+        return SerieMensual.sumatoria(self.unidades, lambda u: u.ventas.pasado)
 
     def total_mensual_ventas_reales(self):
-        return SerieMensual.sumatoria(self.unidades, lambda u: u.ventas_reales)
+        return SerieMensual.sumatoria(self.unidades, lambda u: u.ventas.real)
 
     def total_gastos_fijos(self):
-        return SerieMensual.sumatoria(self.cuentas_contables, lambda c: c.gastos_mes_a_mes)
+        return SerieMensual.sumatoria(self.cuentas_contables, lambda c: c.gastos.pasado)
 
     def total_anio_pasado(self):
         return sum(u.ventas_total() for u in self.unidades)
@@ -308,16 +309,9 @@ class Empresa(ItemIdentificable):
         self.historial.append(self.snapshot_anual())
 
         # Primero los costos: los que van en % necesitan las ventas reales.
-        for item in self.items_costo():
-            item.heredar_costos_reales()
-
-        for unidad in self.unidades:
-            unidad.ventas_pasadas = unidad.ventas_reales
-            unidad.ventas_reales = SerieMensual.cero()
-
-        for cuenta in self.cuentas_contables:
-            cuenta.gastos_mes_a_mes = cuenta.gastos_reales
-            cuenta.gastos_reales = SerieMensual.cero()
+        for categoria in (COSTOS, VENTAS, GASTOS):
+            for item in categoria.items(self):
+                categoria.datos(item).cerrar_anio()
 
         # La inflacion de diciembre del año cerrado es la semilla de enero del nuevo.
         inflaciones = self.inflaciones_mensuales or []

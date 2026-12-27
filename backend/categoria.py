@@ -23,13 +23,17 @@ class CategoriaEconomica:
         """Filas que componen la categoria."""
         raise NotImplementedError
 
+    def datos(self, item):
+        """El par pasado/real de ese item (ver `backend/pasado_y_real.py`)."""
+        raise NotImplementedError
+
     def serie_pasada(self, item):
         """Valor del año pasado (la base sobre la que se proyecta)."""
-        raise NotImplementedError
+        return self.datos(item).pasado
 
     def serie_real(self, item):
         """Valor real cargado del año en curso."""
-        raise NotImplementedError
+        return self.datos(item).real
 
     def proyectar(self, proyector, item):
         """Valor proyectado del año en curso, segun ese `Proyector`."""
@@ -46,11 +50,8 @@ class Ventas(CategoriaEconomica):
     def items(self, empresa):
         return empresa.unidades
 
-    def serie_pasada(self, unidad):
-        return unidad.ventas_pasadas
-
-    def serie_real(self, unidad):
-        return unidad.ventas_reales
+    def datos(self, unidad):
+        return unidad.ventas
 
     def proyectar(self, proyector, unidad):
         return proyector.ventas(unidad)
@@ -64,12 +65,8 @@ class Costos(CategoriaEconomica):
         # La tabla de costos mezcla unidades de negocio y componentes de costo.
         return empresa.items_costo()
 
-    def serie_pasada(self, item):
-        return item.obtener_costos()
-
-    def serie_real(self, item):
-        # Respeta el modo del costo real (mes a mes o % de las ventas reales).
-        return item.obtener_costos_reales()
+    def datos(self, item):
+        return item.costos
 
     def proyectar(self, proyector, item):
         return proyector.costos(item)
@@ -82,11 +79,8 @@ class Gastos(CategoriaEconomica):
     def items(self, empresa):
         return empresa.cuentas_contables
 
-    def serie_pasada(self, cuenta):
-        return cuenta.gastos_mes_a_mes
-
-    def serie_real(self, cuenta):
-        return cuenta.gastos_reales
+    def datos(self, cuenta):
+        return cuenta.gastos
 
     def proyectar(self, proyector, cuenta):
         return proyector.gastos(cuenta)
