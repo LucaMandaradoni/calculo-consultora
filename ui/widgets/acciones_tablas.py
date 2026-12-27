@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton
 )
+from ui.helpers.escala import escala
 from ui.helpers.tema import tema
 
 
@@ -23,18 +24,20 @@ class BarraAccionesTabla(QWidget):
 
         layout.addWidget(self.btn_crear)
         layout.addSpacing(8)
-        layout.addWidget(self.lbl_pista)
-        layout.addStretch()
+        self.lbl_pista.setWordWrap(True)
+        layout.addWidget(self.lbl_pista, stretch=1)
 
         tema.cambiado.connect(self._aplicar_tema)
         self._aplicar_tema()
 
     def _aplicar_tema(self):
         c = tema.c
-        comun = "padding: 8px 15px; border-radius: 8px; font-weight: 600;"
+        px = escala.px
+        comun = (f"padding: {px(8)}px {px(15)}px; border-radius: 8px; font-weight: 600; "
+                 f"font-size: {px(13)}px;")
         self.btn_crear.setStyleSheet(
             f"QPushButton {{ background: {c['exito_suave']}; color: {c['exito']}; "
             f"border: 1px solid {c['exito']}; {comun} }}"
             f"QPushButton:hover {{ background: {c['exito']}; color: #ffffff; }}"
         )
-        self.lbl_pista.setStyleSheet(f"color: {c['texto_ter']}; font-size: 12px;")
+        self.lbl_pista.setStyleSheet(f"color: {c['texto_ter']}; font-size: {px(12)}px;")

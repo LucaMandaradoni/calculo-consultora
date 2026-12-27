@@ -45,7 +45,7 @@ class TabHistorial(TabEconomica):
 
         self.lbl_anio = QLabel("Año:")
         self.combo_anios = QComboBox()
-        self.combo_anios.setFixedWidth(160)
+        self.combo_anios.setMinimumWidth(160)
         selector = QWidget()
         fila = QHBoxLayout(selector)
         fila.setContentsMargins(0, 0, 0, 0)
@@ -65,7 +65,8 @@ class TabHistorial(TabEconomica):
     def _aplicar_tema(self):
         c = tema.c
         self.titulo.setStyleSheet(f"font-size: {escala.px(16)}px; font-weight: 700; color: {c['texto']};")
-        self.lbl_anio.setStyleSheet(f"font-weight: 600; color: {c['texto']};")
+        self.lbl_anio.setStyleSheet(f"font-weight: 600; color: {c['texto']}; font-size: {escala.px(13)}px;")
+        self.combo_anios.setStyleSheet(f"font-size: {escala.px(13)}px;")
         self.lbl_vacio.setStyleSheet(f"color: {c['texto_sec']}; font-size: {escala.px(14)}px;")
 
     # ------------------------------- secciones -------------------------------
@@ -95,8 +96,8 @@ class TabHistorial(TabEconomica):
             "Ventas", lambda emp: emp.unidades, lambda uni: uni.nombre,
             lambda uni: uni.ventas_reales, controller.obtener_venta_proyectada, "Unidad")
         self.seccion_costos = self._seccion_historica(
-            "Costos", lambda emp: emp.unidades, lambda uni: uni.nombre,
-            lambda uni: uni.obtener_costos_reales(),
+            "Costos", lambda emp: emp.items_costo(), lambda item: item.nombre,
+            lambda item: item.obtener_costos_reales(),
             controller.obtener_costo_proyectado, "Unidad")
         self.seccion_gastos = self._seccion_historica(
             "Gastos", lambda emp: emp.cuentas_contables, lambda cta: cta.nombre,

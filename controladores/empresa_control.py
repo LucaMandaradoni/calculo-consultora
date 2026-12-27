@@ -1,15 +1,16 @@
 from contextlib import contextmanager
+from copy import deepcopy
 from functools import wraps
 
 from PySide6.QtCore import QObject, Signal
 
-from backend.categoria import TODAS, categoria_economica
+from backend.categoria import GASTOS, TODAS, categoria_economica
 from backend.empresa import Empresa
 from backend.helpers_json import leer_empresa_de_ejemplo
 from backend import escenario_simulado as simulacion
 from backend.serie_mensual import SerieMensual
 from helpers.calendario import (
-    MESES_DEL_ANIO, anio_actual, indices_meses_finalizados,
+    MES_NOVIEMBRE, MESES_DEL_ANIO, anio_actual, indices_meses_finalizados,
 )
 
 
@@ -87,6 +88,9 @@ class EmpresaController(QObject):
         if self._lote is not None:
             self._lote["estructura"] = True
             return
+        # Borrar una cuenta cambia el gasto mensual, y con el el objetivo de venta.
+        for empresa in self.gestor.empresas:
+            empresa.calcular_proyeccion()
         self.estructura_empresa_cambiada.emit()
 
     @contextmanager
@@ -554,11 +558,26 @@ class EmpresaController(QObject):
         """
         Archiva el año en el historial, mueve los reales a 'año pasado', deja los
         reales en blanco y avanza el año base.
+
+        Primero se ensaya sobre una copia: si algo falla, el error salta ahi y la
+        empresa queda como estaba, en vez de con el año cerrado a medias.
         """
+        ensayo = Empresa(deepcopy(empresa.to_dict()))
+        ensayo.cerrar_anio()
+        Empresa(deepcopy(ensayo.to_dict()))     # lo cerrado se puede volver a abrir
+
         empresa.cerrar_anio()
         # Cambio el año: el IPC que corresponde ahora es el del año nuevo.
         self._aplicar_datos_externos(empresa)
         self.gestor.guardar_estado()
+
+    def cierre_deja_gastos_en_cero(self, empresa):
+        """
+        True si, al cerrar, los gastos proyectados del año nuevo quedarian en cero:
+        se proyectan desde noviembre y ese mes no tiene gastos reales.
+        """
+        return (bool(empresa.cuentas_contables)
+                and not self._categoria_cargada(empresa, GASTOS, MES_NOVIEMBRE))
 
     def _aplicar_datos_externos(self, empresa):
         if self.datos_externos is not None:

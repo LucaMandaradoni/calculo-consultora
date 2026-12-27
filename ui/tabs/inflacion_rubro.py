@@ -7,7 +7,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QLabel,
     QTableView,
-    QHeaderView,
     QPushButton,
     QScrollArea,
     QInputDialog,
@@ -15,6 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from ui.widgets.widget_rubro import WidgetRubro
+from ui.helpers.tablas import hacer_tabla_proporcional
 from ui.helpers.tema import tema
 from ui.helpers.escala import escala
 
@@ -96,7 +96,7 @@ class PanelResumenInflacion(QFrame):
         self.model = _ResumenModel()
         self.tabla = QTableView()
         self.tabla.setModel(self.model)
-        self.tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self._ajustador = hacer_tabla_proporcional(self.tabla)
         self.tabla.verticalHeader().setVisible(False)
         self.tabla.setEditTriggers(QTableView.NoEditTriggers)
         self.tabla.setSelectionMode(QTableView.NoSelection)
@@ -136,12 +136,20 @@ class PanelResumenInflacion(QFrame):
                 font-weight: 600; font-size: {escala.px(12)}px; padding: 6px; border: none;
                 border-bottom: 1px solid {c['borde']}; }}
         """)
+        self._ajustar_alto_tabla()
+
+    def _ajustar_alto_tabla(self):
+        px = escala.px
+        self.tabla.verticalHeader().setDefaultSectionSize(px(28))
+        encabezado = self.tabla.horizontalHeader()
+        encabezado.ensurePolished()
+        altura = encabezado.sizeHint().height() + self.model.rowCount() * px(28) + 8
+        self.tabla.setFixedHeight(min(max(60, altura), px(230)))
+        self._ajustador.programar()
 
     def refrescar(self, rubros):
-        n = len(rubros)
-        altura = max(60, 30 + n * 28 + 8)
-        self.tabla.setFixedHeight(min(altura, 230))
         self.model.actualizar(rubros)
+        self._ajustar_alto_tabla()
         total = sum(r.aporte_ponderado() for r in rubros)
         self.lbl_total_valor.setText(f"{total:.2f} %".replace(".", ","))
 
@@ -208,6 +216,7 @@ class TabInflacionRubro(QWidget):
             "QScrollArea { background: transparent; border: none; }"
         )
         self.scroll_area.viewport().setStyleSheet("background: transparent;")
+        self.scroll_area.setMinimumHeight(escala.px(120))
         self.contenedor.setStyleSheet("#ContRubros { background: transparent; }")
         self.lbl_aviso_consultora.setStyleSheet(
             f"background: {c['primario_suave']}; color: {c['primario']}; border-radius: 10px; "
@@ -216,7 +225,7 @@ class TabInflacionRubro(QWidget):
         self.btn_ayuda.setStyleSheet(f"""
             QPushButton {{ background: {c['primario_suave']}; color: {c['primario']};
                 border: 1px solid {c['primario']}; border-radius: 8px;
-                padding: 8px 14px; font-weight: 600; }}
+                padding: 8px 14px; font-weight: 600; font-size: {escala.px(13)}px; }}
             QPushButton:hover {{ background: {c['primario']}; color: #ffffff; }}
         """)
         self.btn_crear_rubro.setStyleSheet(f"""

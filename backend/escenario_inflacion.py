@@ -17,11 +17,13 @@ from backend.serie_mensual import SerieMensual
 
 def a_fraccion(valor):
     """
-    Normaliza un porcentaje a fraccion. Acepta 10 (=10%) o 0.10 indistintamente,
-    porque el usuario carga los dos formatos segun la pantalla.
+    Pasa un porcentaje a fraccion: 10 -> 0.10, 0.5 -> 0.005, -10 -> -0.10.
+
+    TODOS los porcentajes de la app se cargan, se guardan y se muestran en puntos
+    (10 = 10 %). Antes los valores menores a 1 se tomaban como si ya fueran una
+    fraccion: un -10 % se leia como -1000 % y una inflacion de 0,9 % como 90 %.
     """
-    valor = valor or 0
-    return valor / 100 if valor >= 1 else valor
+    return (valor or 0) / 100
 
 
 class EscenarioInflacion:
@@ -60,10 +62,10 @@ class EscenarioInflacion:
         Escenario nuevo con `puntos` (12 valores, en puntos porcentuales: 2 = 2 %)
         sumados a la inflacion de cada mes. Lo usan los escenarios de simulacion.
 
-        Se suma sobre la fraccion ya normalizada, y no sobre el numero cargado,
-        para no depender de la ambiguedad de `a_fraccion` (0,5 % vs 50 %).
+        Se suma sobre la fraccion ya normalizada, y no sobre el numero cargado.
         """
-        nuevo = EscenarioInflacion([], self._dic_anterior, nombre=f"{self.nombre}+ajuste")
+        nuevo = EscenarioInflacion([], 0, nombre=f"{self.nombre}+ajuste")
+        nuevo._dic_anterior = self._dic_anterior      # ya es fraccion
         puntos = SerieMensual.desde(puntos)
         nuevo._mensuales = SerieMensual([
             self._mensuales[mes] + puntos[mes] / 100 for mes in range(len(puntos))

@@ -49,14 +49,13 @@ class SeccionControlesProyeccion(PanelInflacionMensual):
         self.combo_modo = QComboBox()
         self.combo_modo.addItem("Calculada (pestaña Inflación del Rubro)", MODO_CALCULADA)
         self.combo_modo.addItem("Valor manual", MODO_MANUAL)
-        self.combo_modo.setMinimumWidth(280)
         self.combo_modo.currentIndexChanged.connect(self._cambio_modo)
 
         self.spin_manual = QDoubleSpinBox()
         self.spin_manual.setRange(-100.0, 10000.0)
         self.spin_manual.setDecimals(2)
         self.spin_manual.setSuffix(" %")
-        self.spin_manual.setFixedWidth(120)
+        self.spin_manual.setButtonSymbols(QDoubleSpinBox.NoButtons)
         self.spin_manual.editingFinished.connect(self._cambio_manual)
 
         self.lbl_calculada = QLabel("0.00 %")
@@ -64,7 +63,12 @@ class SeccionControlesProyeccion(PanelInflacionMensual):
 
     def aplicar_tema_propio(self):
         c = tema.c
-        self.lbl_rubro.setStyleSheet(f"font-weight: 600; color: {c['texto']};")
+        px = escala.px
+        self.lbl_rubro.setStyleSheet(
+            f"font-weight: 600; font-size: {px(12)}px; color: {c['texto']};")
+        self.combo_modo.setStyleSheet(f"font-size: {px(12)}px;")
+        self.spin_manual.setStyleSheet(f"font-size: {px(12)}px;")
+        self.spin_manual.setFixedWidth(max(100, px(120)))
         self.lbl_calculada.setStyleSheet(
             f"color: {c['primario']}; font-weight: 700; font-size: {escala.px(14)}px; "
             f"background: {c['primario_suave']}; border-radius: 7px; padding: 4px 10px;")

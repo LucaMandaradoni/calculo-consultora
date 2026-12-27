@@ -3,11 +3,14 @@
 from PySide6.QtCore import QEvent, QObject, QTimer
 from PySide6.QtWidgets import QHeaderView
 
+from ui.helpers.escala import escala
+
 
 #: Ancho máximo de la primera columna (nombres): un nombre largo se corta con
 #: «…» (el nombre completo queda en el tooltip) en vez de robarles lugar a los
-#: doce meses.
+#: doce meses. Crece con el zoom, pero sin pasar de esta parte de la tabla.
 MAX_COLUMNA_NOMBRE = 190
+MAX_PARTE_COLUMNA_NOMBRE = 0.3
 
 
 def ajustar_anchos_proporcionales(tabla, padding=10, min_col=46):
@@ -34,9 +37,11 @@ def ajustar_anchos_proporcionales(tabla, padding=10, min_col=46):
         for i in visibles:
             anchos[i] = max(anchos[i], vista.sizeHintForColumn(i))
     anchos = {i: max(a + padding, min_col) for i, a in anchos.items()}
-    if 0 in anchos:
-        anchos[0] = min(anchos[0], MAX_COLUMNA_NOMBRE)
     disponible = tabla.viewport().width()
+    if 0 in anchos:
+        tope = max(MAX_COLUMNA_NOMBRE, min(escala.px(MAX_COLUMNA_NOMBRE),
+                                           int(disponible * MAX_PARTE_COLUMNA_NOMBRE)))
+        anchos[0] = min(anchos[0], tope)
     total = sum(anchos.values())
 
     # Las columnas ocultas (meses fuera del semestre elegido) no reciben espacio.

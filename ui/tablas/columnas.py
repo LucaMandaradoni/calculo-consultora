@@ -179,11 +179,16 @@ class ColumnaCrecimiento(Columna):
 
     titulo = "Crec. %"
 
+    #: Una venta puede caer hasta desaparecer (-100 %), no quedar en negativo.
+    MINIMO = -100.0
+
     def texto(self, tabla, item):
         return formatear_porcentaje(tabla.get_crecimiento(item))
 
     def valor_edicion(self, tabla, item):
-        return tabla.get_crecimiento(item)
+        # float siempre: con el 0 entero de una unidad nueva, Qt abre un editor
+        # que no acepta decimales.
+        return float(tabla.get_crecimiento(item) or 0)
 
     def es_editable(self, tabla, item):
         return tabla.crecimiento_editable
@@ -192,6 +197,8 @@ class ColumnaCrecimiento(Columna):
         try:
             crecimiento = float(valor)
         except (TypeError, ValueError):
+            return False
+        if crecimiento < self.MINIMO:
             return False
         return bool(tabla.set_crecimiento(tabla.empresa, item, crecimiento))
 
