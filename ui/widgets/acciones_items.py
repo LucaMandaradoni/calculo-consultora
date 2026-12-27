@@ -59,11 +59,11 @@ class AccionesDeItems:
         return alta(self._empresa.id, nombre)
 
     def eliminar(self, item, coleccion, titulo):
-        """Baja de `item` (pide confirmación). La llama el menú de clic derecho."""
+        """Baja de `item` de su colección (pide confirmación). La llama el menú de clic derecho."""
         if not self._empresa or item is None:
             return
         if self.confirmar_eliminacion(item.nombre, titulo):
-            self._tab.controller.eliminar_de_empresa(self._empresa.id, coleccion, item.id)
+            self._tab.controller.eliminar_item(coleccion, item)
 
     def barra(self, texto_crear, al_crear):
         """Botonera de la tabla, ya conectada. Las bajas van por clic derecho."""

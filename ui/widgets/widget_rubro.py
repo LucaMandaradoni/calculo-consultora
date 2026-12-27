@@ -231,21 +231,19 @@ class WidgetRubro(QFrame):
     def _guardar_incidencia(self):
         nueva = self.spin_incidencia.value()
         if nueva != self.rubro.incidencia:
-            self.controller.actualizar_incidencia_rubro(
-                self.empresa.id, self.rubro.id, nueva
-            )
+            self.controller.actualizar_campo(self.rubro, "incidencia", nueva)
 
     def _guardar_nombre(self):
         nuevo = self.edit_nombre.text().strip()
         if nuevo and nuevo != self.rubro.nombre:
-            self.controller.renombrar_item(self.rubro.id, nuevo, self.empresa, self.empresa.rubros)
+            self.controller.renombrar_item(self.rubro, nuevo)
 
     def crear_elemento_ui(self):
         # Los diálogos se parentan a la ventana principal (no a este widget), porque
         # este QFrame tiene stylesheet propio y el diálogo lo heredaría (fondo negro).
         nombre, ok = QInputDialog.getText(self.window(), "Nuevo Elemento", "Nombre:")
         if ok and nombre:
-            self.controller.crear_elemento(self.empresa, self.rubro.id, nombre, 0.0, 0.0, 0.0)
+            self.controller.crear_elemento(self.rubro, nombre, 0.0, 0.0, 0.0)
 
     def eliminar_rubro_ui(self):
         confirmacion = QMessageBox.question(
@@ -254,7 +252,7 @@ class WidgetRubro(QFrame):
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         )
         if confirmacion == QMessageBox.Yes:
-            self.controller.eliminar_de_empresa(self.empresa.id, "rubros", self.rubro.id)
+            self.controller.eliminar_item(self.empresa.rubros, self.rubro)
 
     def _manejar_doble_clic_elemento(self, index):
         if index.column() != 0:
@@ -265,7 +263,7 @@ class WidgetRubro(QFrame):
             self.window(), "Renombrar Elemento", "Nuevo nombre:", text=nombre_actual
         )
         if ok and nombre and nombre != nombre_actual:
-            self.controller.renombrar_elemento(self.empresa, self.rubro.id, elemento.id, nombre)
+            self.controller.renombrar_item(elemento, nombre)
 
     def eliminar_elemento_ui(self, fila):
         if not 0 <= fila < len(self.rubro.elementos):
@@ -276,4 +274,4 @@ class WidgetRubro(QFrame):
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No
         )
         if confirmacion == QMessageBox.Yes:
-            self.controller.eliminar_elemento(self.rubro.id, elemento.id, self.empresa.id)
+            self.controller.eliminar_item(self.rubro.elementos, elemento)

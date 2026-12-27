@@ -82,7 +82,7 @@ class TabPresupuestoEconomicoReal(TabEconomica):
                 set_valor_fn=lambda emp, it, mes, val:
                     controller.actualizar_costo_real(emp, it, mes, val),
                 set_nombre_fn=lambda emp, it, nombre:
-                    controller.renombrar_item(it.id, nombre, emp, emp.coleccion_de_costo(it)),
+                    controller.renombrar_item(it, nombre),
                 proyeccion_fn=controller.obtener_costo_proyectado_real,
                 nombre_columna_0="Unidad / Componente",
                 facturacion_fn=controller.facturacion_anual_real,

@@ -5,10 +5,14 @@ from functools import wraps
 from PySide6.QtCore import QObject, Signal
 
 from backend.categoria import GASTOS, TODAS, categoria_economica
+from backend.componenteCosto import ComponenteCosto
+from backend.cuentaContable import CuentaContable
 from backend.empresa import Empresa
 from backend.helpers_json import leer_empresa_de_ejemplo
 from backend import escenario_simulado as simulacion
+from backend.rubro import ElementoRubro, Rubro
 from backend.serie_mensual import SerieMensual
+from backend.unidadDeNegocio import UnidadDeNegocio
 from helpers.calendario import (
     MES_NOVIEMBRE, MESES_DEL_ANIO, anio_actual, indices_meses_finalizados,
 )
@@ -143,76 +147,81 @@ class EmpresaController(QObject):
         self.empresa_lista_cambiada.emit()
         return nueva
 
+    # Cada alta arma su item con sus propios datos; agregarlo es igual para todos.
+
     @notifica_cambio_de_estructura
     def crear_unidad(self, id_empresa, nombre, ventas_pasadas, costos, ventas_reales):
-        return self.gestor.crear_unidad_para_empresa(
-            id_empresa, nombre or "Sin nombre", ventas_pasadas, costos, ventas_reales)
+        empresa = self.gestor.buscar_empresa(id_empresa)
+        return self.gestor.agregar(empresa.unidades, UnidadDeNegocio({
+            "nombre": nombre or "Sin nombre",
+            "ventas_pasadas": ventas_pasadas,
+            "costos": costos,
+            "ventas_reales": ventas_reales,
+        }))
 
     @notifica_cambio_de_estructura
     def crear_cuenta_contable(self, id_empresa, nombre, gastos):
-        return self.gestor.crear_cuenta_contable_para_empresa(
-            id_empresa, nombre or "Sin nombre", gastos)
+        empresa = self.gestor.buscar_empresa(id_empresa)
+        return self.gestor.agregar(empresa.cuentas_contables, CuentaContable({
+            "nombre": nombre or "Sin nombre",
+            "gastos_mensuales": gastos,
+        }))
 
     @notifica_cambio_de_estructura
     def crear_componente_costo(self, id_empresa, nombre):
-        return self.gestor.crear_componente_costo_para_empresa(
-            id_empresa, nombre or "Componente")
+        empresa = self.gestor.buscar_empresa(id_empresa)
+        return self.gestor.agregar(empresa.componentes_costo, ComponenteCosto(
+            {"nombre": nombre or "Componente"}, empresa))
 
     @notifica_cambio_de_estructura
     def crear_rubro(self, id_empresa, nombre, incidencia):
-        return self.gestor.crear_rubro_para_empresa(
-            id_empresa, nombre or "Sin nombre", incidencia or 0.0)
+        empresa = self.gestor.buscar_empresa(id_empresa)
+        return self.gestor.agregar(empresa.rubros, Rubro({
+            "nombre": nombre or "Sin nombre",
+            "incidencia": incidencia or 0.0,
+        }))
 
     @notifica_cambio_de_estructura
-    def crear_elemento(self, empresa, id_rubro, nombre, incidencia, costo_ene, costo_dic):
-        return self.gestor.crear_elemento_para_rubro(
-            empresa, id_rubro, nombre or "Sin nombre",
-            incidencia or 0.0, costo_ene or 0.0, costo_dic or 0.0)
+    def crear_elemento(self, rubro, nombre, incidencia, costo_ene, costo_dic):
+        return self.gestor.agregar(rubro.elementos, ElementoRubro({
+            "nombre": nombre or "Sin nombre",
+            "incidencia": incidencia or 0.0,
+            "precio_enero": costo_ene or 0.0,
+            "precio_diciembre": costo_dic or 0.0,
+        }))
 
     # ------------------------------- eliminacion ------------------------------
 
     def eliminar_empresa(self, id):
-        self.gestor.eliminar_empresa(id)
+        self.gestor.eliminar(self.gestor.empresas, id)
 
     @notifica_cambio_de_estructura
-    def eliminar_de_empresa(self, id_empresa, coleccion, id_item):
-        return self.gestor.eliminar_item_de_empresa(id_empresa, coleccion, id_item)
+    def eliminar_item(self, coleccion, item):
+        """Saca `item` de la coleccion donde vive (`empresa.unidades`, `rubro.elementos`, ...)."""
+        return self.gestor.eliminar(coleccion, item.id)
 
-    @notifica_cambio_de_estructura
-    def eliminar_elemento(self, id_rubro, id_elemento, id_empresa):
-        return self.gestor.eliminar_elemento_de_rubro(id_rubro, id_elemento, id_empresa)
-
-    # -------------------------------- renombrar -------------------------------
+    # ---------------------------- renombrar y editar ---------------------------
 
     def renombrar_empresa(self, id_empresa, nombre):
         if not (nombre or "").strip():
             return False
-        self.gestor.renombrar_empresa(id_empresa, nombre.strip())
+        self.gestor.renombrar(self.gestor.buscar_empresa(id_empresa), nombre.strip())
         self.empresa_lista_cambiada.emit()
         return True
 
     @notifica_cambio_de_estructura
-    def renombrar_item(self, id_item, nuevo_nombre, empresa, lista_item):
-        """`lista_item` es la coleccion donde vive el item (unidades, cuentas, ...)."""
-        if not (nuevo_nombre or "").strip():
-            return False
-        self.gestor.renombrar_item_empresa(empresa, id_item, lista_item, nuevo_nombre)
-        return True
-
-    @notifica_cambio_de_estructura
-    def renombrar_elemento(self, empresa, id_rubro, id_elemento, nombre):
+    def renombrar_item(self, item, nombre):
+        """Sirve para cualquier item: unidad, componente, cuenta, rubro o elemento."""
         if not (nombre or "").strip():
             return False
-        self.gestor.renombrar_elemento(empresa, id_rubro, id_elemento, nombre.strip())
+        self.gestor.renombrar(item, nombre.strip())
         return True
 
     @notifica_cambio_de_estructura
-    def actualizar_campo_elemento(self, rubro, id_elemento, campo, valor):
-        return self.gestor.actualizar_campo_elemento(rubro, id_elemento, campo, valor)
-
-    @notifica_cambio_de_estructura
-    def actualizar_incidencia_rubro(self, id_empresa, id_rubro, incidencia):
-        self.gestor.actualizar_incidencia_rubro(id_rubro, incidencia, id_empresa)
+    def actualizar_campo(self, item, campo, valor):
+        """Un dato suelto de un rubro o de un elemento (incidencia, precios)."""
+        self.gestor.actualizar_campo(item, campo, valor)
+        return True
 
     # --------------------------- parametros economicos ---------------------------
 
@@ -610,25 +619,18 @@ class EmpresaController(QObject):
         return list(empresa.escenarios) if empresa is not None else []
 
     def crear_escenario(self, empresa, nombre, copiar_de=None):
-        ajustes = []
-        if copiar_de is not None:
-            ajustes = [simulacion.Ajuste.desde_dict(a.to_dict()) for a in copiar_de.ajustes]
-        nuevo = empresa.agregar_escenario((nombre or "").strip() or "Escenario", ajustes)
-        self.gestor.guardar_estado()
-        return nuevo
+        datos = copiar_de.to_dict() if copiar_de is not None else {}
+        datos["nombre"] = (nombre or "").strip() or "Escenario"
+        return self.gestor.agregar(empresa.escenarios, simulacion.EscenarioSimulado(datos))
 
     def renombrar_escenario(self, escenario, nombre):
         if not (nombre or "").strip():
             return False
-        escenario.cambiarse_nombre(nombre.strip())
-        self.gestor.guardar_estado()
+        self.gestor.renombrar(escenario, nombre.strip())
         return True
 
     def eliminar_escenario(self, empresa, escenario):
-        eliminado = empresa.eliminar_de_coleccion("escenarios", escenario.id)
-        if eliminado:
-            self.gestor.guardar_estado()
-        return eliminado
+        return self.gestor.eliminar(empresa.escenarios, escenario.id)
 
     def agregar_ajuste(self, escenario, que, valor, desde_mes, hasta_mes, item=None):
         ajuste = escenario.agregar_ajuste(

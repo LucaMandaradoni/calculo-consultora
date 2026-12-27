@@ -1,49 +1,67 @@
 """
-Operaciones sobre colecciones de items identificables (todo lo que tiene `id`).
+`Coleccion`: una lista de items con identidad (todo lo que hereda de
+`ItemIdentificable`), que sabe numerarlos, buscarlos y eliminarlos.
 
-Estas tres operaciones estaban repetidas por todo el backend:
-  - generar el proximo id   -> Empresa.generar_id, Rubro.generar_id,
-                               GestorEmpresas.generar_id_empresa
-  - buscar por id           -> Empresa.buscar_item, Empresa.buscar_unidad,
-                               Rubro.renombrar_elemento, GestorEmpresas.buscar_empresa,
-                               GestorEmpresas.actualizar_campo_elemento
-  - eliminar por id         -> Empresa.eliminar_de_coleccion, Rubro.eliminar_elemento,
-                               GestorEmpresas.eliminar_empresa
+Agregar una unidad, una cuenta, un rubro o un escenario es siempre lo mismo:
+darle el proximo id libre y sumarlo a la lista. Cada clase sabe construirse con
+sus propios datos y la coleccion las trata a todas igual:
+
+    empresa.unidades.agregar(UnidadDeNegocio({"nombre": "Local centro"}))
+    empresa.cuentas_contables.agregar(CuentaContable({"nombre": "Alquiler"}))
+    rubro.elementos.agregar(ElementoRubro({"nombre": "Harina"}))
 """
+
+from collections.abc import Sequence
 
 
 class ItemNoEncontrado(Exception):
     """No existe un item con ese id en la coleccion."""
 
 
-def siguiente_id(items):
-    """Proximo id libre: uno mas que el maximo existente (1 si esta vacia)."""
-    ids = [item.id for item in items if item.id is not None]
-    return max(ids) + 1 if ids else 1
-
-
-def buscar_por_id(items, id_buscado, descripcion="Item"):
-    """Devuelve el item con ese id, o levanta ItemNoEncontrado."""
-    for item in items:
-        if item.id == id_buscado:
-            return item
-    raise ItemNoEncontrado(f"{descripcion} no encontrado (id={id_buscado})")
-
-
-def buscar_por_id_o_none(items, id_buscado):
-    """Variante sin excepcion, para los casos en que ausente es un resultado valido."""
-    for item in items:
-        if item.id == id_buscado:
-            return item
-    return None
-
-
-def quitar_por_id(coleccion, id_item):
+class Coleccion(Sequence):
     """
-    Elimina en el lugar el item con ese id (muta la lista recibida, para que las
-    referencias que otros objetos tengan a esa misma lista sigan siendo validas).
-    Devuelve True si efectivamente elimino algo.
+    Se recorre y se indexa como una lista, pero solo cambia con `agregar` y
+    `eliminar`. Cada coleccion numera sus ids por separado, desde 1.
     """
-    cantidad_original = len(coleccion)
-    coleccion[:] = [item for item in coleccion if item.id != id_item]
-    return len(coleccion) < cantidad_original
+
+    def __init__(self, items=()):
+        """`items` son los ya guardados: conservan el id que traen."""
+        self._items = list(items)
+
+    def agregar(self, item):
+        """Le pone al item el proximo id libre, lo suma y lo devuelve."""
+        item.id = self._proximo_id()
+        self._items.append(item)
+        return item
+
+    def buscar(self, id_buscado):
+        """El item con ese id, o levanta `ItemNoEncontrado`."""
+        for item in self._items:
+            if item.id == id_buscado:
+                return item
+        raise ItemNoEncontrado(f"No hay ningún ítem con id={id_buscado}")
+
+    def eliminar(self, id_item):
+        """Saca el item con ese id. Devuelve True si efectivamente saco algo."""
+        cantidad_original = len(self._items)
+        self._items = [item for item in self._items if item.id != id_item]
+        return len(self._items) < cantidad_original
+
+    def to_dict(self):
+        """Lista de dicts, para guardar en el JSON."""
+        return [item.to_dict() for item in self._items]
+
+    def _proximo_id(self):
+        """Uno mas que el maximo existente (1 si esta vacia)."""
+        return max((item.id for item in self._items if item.id is not None), default=0) + 1
+
+    # -------------------------------------------------- protocolo secuencia
+
+    def __len__(self):
+        return len(self._items)
+
+    def __getitem__(self, indice):
+        return self._items[indice]
+
+    def __repr__(self):
+        return f"Coleccion({self._items!r})"
