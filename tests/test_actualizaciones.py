@@ -204,9 +204,9 @@ class TestControl(_ConDatos):
         lay.addStretch()
         self.assertFalse(aviso.isVisibleTo(pagina))
         self.control.al_abrir()
-        # Ventana normal, y la más angosta posible con el zoom al máximo. El ancho
-        # de la letra cambia entre Windows y Linux: 500 px fuerza el caso apretado.
-        for zoom, ancho in ((1.0, 1200), (2.2, 860), (2.2, 500)):
+        # 792 px es lo que le queda en la ventana más chica que se permite (900,
+        # menos la barra colapsada y los márgenes), con el zoom al máximo.
+        for zoom, ancho in ((1.0, 1200), (2.2, 1200), (2.2, 792)):
             escala.factor = zoom
             aviso._aplicar_tema()
             pagina.resize(ancho, 640)
