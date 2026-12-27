@@ -18,11 +18,11 @@ import json
 import os
 import re
 import shutil
-import ssl
 import subprocess
 import sys
 import urllib.request
 
+from helpers.red import contexto_seguro
 from helpers.rutas import carpeta_datos, carpeta_programa, ruta_recurso
 
 REPOSITORIO = "LucaMandaradoni/calculo-consultora"
@@ -93,7 +93,7 @@ def _abrir(url):
         "Accept": "application/vnd.github+json, application/octet-stream, */*",
     })
     return urllib.request.urlopen(pedido, timeout=TIEMPO_ESPERA,
-                                  context=ssl.create_default_context())
+                                  context=contexto_seguro())
 
 
 def novedades(cuerpo):
@@ -129,6 +129,20 @@ def consultar(actual=None):
     with _abrir(de_prueba or URL_ULTIMA) as resp:
         release = json.loads(resp.read().decode("utf-8-sig"))
     return interpretar(release, actual or version_instalada(), exigir_github=not de_prueba)
+
+
+def anotar_falla(error):
+    """
+    Deja el último error de consulta en actualizacion/ultima-falla.txt: cuando la
+    app busca sola no molesta con un cartel, y sin esto no quedaba ningún rastro.
+    """
+    try:
+        with open(os.path.join(carpeta_actualizacion(), "ultima-falla.txt"), "w",
+                  encoding="utf-8") as f:
+            f.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S}  "
+                    f"versión {version_instalada()}\n{error!r}\n")
+    except OSError:
+        pass
 
 
 # ---------------------------------------------------------------- descarga

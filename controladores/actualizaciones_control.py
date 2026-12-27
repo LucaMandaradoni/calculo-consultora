@@ -97,6 +97,8 @@ class ActualizacionesController(QObject):
         self._en_segundo_plano(trabajo)
 
     def _al_consultar(self, encontrada, error):
+        if error is not None:
+            self._servicio.anotar_falla(error)
         if self.estado == self.DESCARGANDO:
             return
         if encontrada is not None:

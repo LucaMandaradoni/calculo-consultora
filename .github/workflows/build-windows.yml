@@ -71,6 +71,29 @@ jobs:
           --add-data "config/ejemplo_acrilicos.json;config"
           main.py
 
+      - name: Probar la conexión real con GitHub
+        # Con los certificados de este Windows y sin ninguno (como una PC a la que
+        # le falta el de GitHub): la app tiene que poder consultar igual.
+        run: |
+          test -f dist/ConsultoraPro/_internal/certifi/cacert.pem
+          python - <<'PY'
+          import ssl
+          import urllib.error
+          from unittest import mock
+          from backend import actualizaciones
+
+          def consultar():
+              try:
+                  print("La 1.1.92 vería:", actualizaciones.consultar("1.1.92"))
+              except urllib.error.HTTPError as error:
+                  # Límite de consultas de GitHub: respondió, así que hubo conexión.
+                  print("GitHub respondió", error)
+
+          consultar()
+          with mock.patch.object(ssl, "enum_certificates", return_value=[]):
+              consultar()
+          PY
+
       - name: Probar el ejecutable (instalación nueva)
         # Abre el .exe compilado con una carpeta de datos vacía, crea la primera
         # empresa y lo cierra. Atrapa errores que sólo aparecen en la versión

@@ -27,12 +27,12 @@ import io
 import json
 import os
 import re
-import ssl
 import unicodedata
 import urllib.error
 import urllib.request
 
 from helpers.calendario import MESES_DEL_ANIO
+from helpers.red import contexto_seguro
 from helpers.rutas import carpeta_datos
 
 # ---------------------------------------------------------------- fuentes
@@ -104,8 +104,7 @@ def _descargar(url):
         "User-Agent": "ConsultoraPro/1.0",
         "Accept": "application/json, text/csv, */*",
     })
-    contexto = ssl.create_default_context()
-    with urllib.request.urlopen(pedido, timeout=TIEMPO_ESPERA, context=contexto) as resp:
+    with urllib.request.urlopen(pedido, timeout=TIEMPO_ESPERA, context=contexto_seguro()) as resp:
         return resp.read().decode("utf-8-sig")
 
 

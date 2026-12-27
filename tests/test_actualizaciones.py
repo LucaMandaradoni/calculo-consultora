@@ -118,6 +118,7 @@ class ServicioFalso:
 
     def __init__(self):
         self.pasos = []
+        self.fallas = []
         self.respuesta = act.interpretar(release(), "1.1.82")
         self.falla = None
         self.anterior = None
@@ -127,6 +128,7 @@ class ServicioFalso:
     def esta_compilada(self): return True
     def resultado_anterior(self): return self.anterior
     def borrar_descarga(self): self.pasos.append("borrar")
+    def anotar_falla(self, error): self.fallas.append(error)
 
     def consultar(self):
         if isinstance(self.respuesta, Exception):
@@ -184,6 +186,7 @@ class TestControl(_ConDatos):
         self.servicio.respuesta = OSError("sin red")
         self.control.al_abrir()
         self.assertEqual(self.control.estado, Control.NADA)
+        self.assertEqual(len(self.servicio.fallas), 1)      # pero queda anotado
         self.control.buscar()
         self.assertEqual(self.control.estado, Control.ERROR)
 
