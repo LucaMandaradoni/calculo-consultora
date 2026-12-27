@@ -157,7 +157,7 @@ class TestResumenAlDia(unittest.TestCase):
         """El objetivo de las tarjetas sale de los gastos: baja si se borra una cuenta."""
         antes = self.control.obtener_ventas_anuales_proyectadas(self.empresa)
         cuenta = max(self.empresa.cuentas_contables, key=lambda c: c.gasto_mes_noviembre())
-        self.control.eliminar_de_empresa(self.empresa.id, "cuentas_contables", cuenta.id)
+        self.control.eliminar_item(self.empresa.cuentas_contables, cuenta)
         despues = self.control.obtener_ventas_anuales_proyectadas(self.empresa)
         self.assertLess(despues, antes)
 
