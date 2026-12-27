@@ -126,7 +126,7 @@ class TestResumenAlDia(unittest.TestCase):
     def test_costos_en_porcentaje_siguen_a_las_ventas(self):
         """La tabla de Costos también es «vecina»: su % va sobre las ventas."""
         fila = next(i for i, it in enumerate(self.empresa.items_costo())
-                    if it.modo_costos == "porcentaje")
+                    if it.costos.carga_pasada.modo == "porcentaje")
         pagina = self._abrir("tab_datos", "seccion_costos")
         modelo = pagina.seccion_costos.model
         self.assertIsNotNone(modelo.indice_de(ColumnaPorcentajeCosto))
@@ -136,11 +136,11 @@ class TestResumenAlDia(unittest.TestCase):
                          5_000_000)
         self._abrir("tab_datos", "seccion_costos")
         item = self.empresa.items_costo()[fila]
-        self.assertAlmostEqual(modelo.valores_de(item)[0], item.obtener_costos()[0])
+        self.assertAlmostEqual(modelo.valores_de(item)[0], item.costos.pasado[0])
 
     def test_costos_reales_en_porcentaje_siguen_a_las_ventas_reales(self):
         fila, unidad = next((i, u) for i, u in enumerate(self.empresa.unidades)
-                            if u.modo_costos == "porcentaje")
+                            if u.costos.carga_pasada.modo == "porcentaje")
         pagina = self._abrir("tab_presupuesto_real", "seccion_costos")
         costos = pagina.seccion_costos.model
         columna = self._mes(5)(costos)
@@ -151,7 +151,7 @@ class TestResumenAlDia(unittest.TestCase):
         pagina.tabs.setCurrentWidget(pagina.seccion_costos)
         self.assertNotEqual(costos.index(fila, columna).data(), antes)
         self.assertEqual(costos.index(fila, columna).data(),
-                         formatear_monto(unidad.obtener_costos_reales()[5]))
+                         formatear_monto(unidad.costos.real[5]))
 
     def test_eliminar_una_cuenta_actualiza_el_objetivo(self):
         """El objetivo de las tarjetas sale de los gastos: baja si se borra una cuenta."""

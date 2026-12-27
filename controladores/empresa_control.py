@@ -262,15 +262,12 @@ class EmpresaController(QObject):
         empresa.cambiar_gasto(valor)
 
     @recalcula_proyeccion
-    def actualizar_valor_generico(self, empresa, objeto, atributo, mes, valor):
-        """Escribe un mes de cualquier serie mensual (ventas, costos o gastos)."""
-        serie = SerieMensual.desde(getattr(objeto, atributo))
-        setattr(objeto, atributo, serie.con_mes(mes, valor))
-        return True
-
-    @recalcula_proyeccion
-    def actualizar_costo_real(self, empresa, item, mes, valor):
-        item.cargar_costo_real(mes, valor)
+    def actualizar_mes(self, empresa, datos, periodo, mes, valor):
+        """
+        Escribe un mes de `datos` (`unidad.ventas`, `item.costos`, `cuenta.gastos`).
+        `periodo` es PASADO o REAL.
+        """
+        datos.fijar_mes(periodo, mes, valor)
         return True
 
     # ------------------------------ modo de costos ------------------------------
@@ -281,14 +278,15 @@ class EmpresaController(QObject):
 
     @notifica_cambio_de_valores
     def actualizar_modo_costos(self, empresa, item, modo):
+        carga = item.costos.carga_pasada
         if modo == "manual":
-            item.usar_costos_manual()
+            carga.usar_manual()
         else:
-            item.usar_costos_porcentaje(item.porcentaje_costo)
+            carga.usar_porcentaje(carga.porcentaje)
 
     @notifica_cambio_de_valores
     def actualizar_porcentaje_costo(self, empresa, item, porcentaje):
-        item.porcentaje_costo = porcentaje
+        item.costos.carga_pasada.porcentaje = porcentaje
 
     @notifica_cambio_de_valores
     def actualizar_crecimiento_unidad(self, empresa, item, crecimiento):

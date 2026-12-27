@@ -6,8 +6,6 @@ repetian los mismos tres elementos: el par `id` / `nombre`, el metodo
 `cambiarse_nombre()` y el fragmento `{"id": ..., "nombre": ...}` de `to_dict()`.
 """
 
-from backend.serie_mensual import SerieMensual
-
 
 class ItemIdentificable:
     """
@@ -48,9 +46,3 @@ class ItemIdentificable:
     def __repr__(self):
         return f"{type(self).__name__}(nombre='{self.nombre}')"
 
-    # -- utilidad compartida por los items que guardan series de 12 meses --
-
-    @staticmethod
-    def _serie(data, clave):
-        """Lee una serie mensual del dict de datos, normalizada a 12 meses."""
-        return SerieMensual.desde(data.get(clave))

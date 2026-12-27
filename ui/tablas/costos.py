@@ -36,10 +36,10 @@ class TablaCostosModel(TablaMensualModel):
         super().__init__(*args, **kwargs)
 
     def get_modo(self, item):
-        return item.modo_costos
+        return item.costos.carga_pasada.modo
 
     def get_porcentaje(self, item):
-        return item.porcentaje_costo
+        return item.costos.carga_pasada.porcentaje
 
     def columnas_antes_de_los_meses(self):
         return [ColumnaModoCosto(), ColumnaPorcentajeCosto()]

@@ -249,7 +249,7 @@ class ProyectorSimulado(Proyector):
         return self._ajustada(VENTAS, unidad, super().ventas(unidad))
 
     def costos(self, item):
-        if item.costo_base.es_porcentual():
+        if item.costos.carga_pasada.es_porcentual():
             # Sin redondear a centavos: todavia falta aplicarle el ajuste.
             costo = self._costo_sobre_ventas(item)
         else:

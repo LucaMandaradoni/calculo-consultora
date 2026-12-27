@@ -198,8 +198,8 @@ class CampoSerie:
     pelada desde afuera. El invariante deja de depender de que cada llamador se
     acuerde de normalizar.
 
-        class CuentaContable:
-            gastos_reales = CampoSerie()
+        class PasadoYReal:
+            real = CampoSerie()
     """
 
     __slots__ = ("_privado",)

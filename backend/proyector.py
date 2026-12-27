@@ -30,7 +30,7 @@ class Proyector:
     # ------------------------------ por item ------------------------------
 
     def ventas(self, unidad):
-        return self._serie(unidad.ventas_pasadas, unidad.crecimiento)
+        return self._serie(unidad.ventas.pasado, unidad.crecimiento)
 
     def costos(self, item):
         """
@@ -44,9 +44,9 @@ class Proyector:
         - «mes a mes»: el costo del año pasado se proyecta igual que una venta
           (inflación mensual + del rubro + crecimiento de la unidad).
         """
-        if item.costo_base.es_porcentual():
+        if item.costos.carga_pasada.es_porcentual():
             return self._costo_sobre_ventas(item).redondeada(2)
-        return self._serie(item.obtener_costos(), item.crecimiento)
+        return self._serie(item.costos.pasado, item.crecimiento)
 
     def gastos(self, cuenta):
         """
@@ -126,4 +126,5 @@ class Proyector:
         El item sabe sobre que ventas va su %, y se las pide a ESTE proyector:
         si es uno simulado, las recibe ya ajustadas.
         """
-        return item.base_ventas_proyectadas(self).porcentaje_de(item.porcentaje_costo)
+        porcentaje = item.costos.carga_pasada.porcentaje
+        return item.base_ventas_proyectadas(self).porcentaje_de(porcentaje)
