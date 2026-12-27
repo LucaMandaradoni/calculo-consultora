@@ -71,6 +71,19 @@ class TestQueVersionSeOfrece(unittest.TestCase):
             self.assertIsNone(act.interpretar(caso, "1.1.82"))
 
 
+class TestConexion(unittest.TestCase):
+
+    def test_confia_en_los_sitios_aunque_windows_no_tenga_sus_certificados(self):
+        import ssl
+        from helpers.red import contexto_seguro
+        vacio = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)      # como un Windows sin raíces
+        with mock.patch("ssl.create_default_context", return_value=vacio):
+            contexto = contexto_seguro()
+        self.assertGreater(contexto.cert_store_stats()["x509_ca"], 50)
+        self.assertEqual(contexto.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(contexto.check_hostname)
+
+
 class TestDescargaYRespaldo(_ConDatos):
 
     def test_descarga_verificada(self):
@@ -118,6 +131,7 @@ class ServicioFalso:
 
     def __init__(self):
         self.pasos = []
+        self.fallas = []
         self.respuesta = act.interpretar(release(), "1.1.82")
         self.falla = None
         self.anterior = None
@@ -127,6 +141,7 @@ class ServicioFalso:
     def esta_compilada(self): return True
     def resultado_anterior(self): return self.anterior
     def borrar_descarga(self): self.pasos.append("borrar")
+    def anotar_falla(self, error): self.fallas.append(error)
 
     def consultar(self):
         if isinstance(self.respuesta, Exception):
@@ -184,6 +199,7 @@ class TestControl(_ConDatos):
         self.servicio.respuesta = OSError("sin red")
         self.control.al_abrir()
         self.assertEqual(self.control.estado, Control.NADA)
+        self.assertEqual(len(self.servicio.fallas), 1)      # pero queda anotado
         self.control.buscar()
         self.assertEqual(self.control.estado, Control.ERROR)
 
