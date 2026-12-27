@@ -28,6 +28,9 @@ class TabEconomica(QWidget):
         self.controller = controller
         self.empresa = None
 
+        # Sub-pestañas que quedaron viejas por una edicion hecha en otra.
+        self._secciones_viejas = set()
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(8)
@@ -45,6 +48,8 @@ class TabEconomica(QWidget):
             if hasattr(tabla, "agrupar_cambios"):
                 # Pegar un bloque desde Excel recalcula y guarda UNA sola vez.
                 tabla.agrupar_cambios = controller.en_lote
+
+        self.tabs.currentChanged.connect(self._refrescar_si_quedo_vieja)
 
         # Las sub-pestañas se llevan todo el alto que sobra; si se ocultan (p. ej.
         # Historial sin años cerrados), el resto queda arriba y no desparramado.
@@ -87,6 +92,24 @@ class TabEconomica(QWidget):
             return
         for seccion in self.secciones:
             seccion.refrescar(self.empresa)
+        self._secciones_viejas.clear()
+
+    # Editar una sub-pestaña mueve los numeros de las demas (el Resumen, los costos
+    # en % de las ventas...). En vez de que cada edicion sepa a quien avisarle, se
+    # marcan TODAS menos la que esta a la vista (que ya se repinta sola, y
+    # recargarla cortaria la edicion) y cada una se recalcula al abrirla. Una
+    # sub-pestaña nueva queda cubierta sin hacer nada.
+
+    def al_cambiar_valores(self):
+        """La llama la ventana cuando se edita un valor con esta pagina a la vista."""
+        actual = self.tabs.currentIndex()
+        self._secciones_viejas = {i for i in range(len(self._secciones)) if i != actual}
+
+    def _refrescar_si_quedo_vieja(self, indice):
+        if self.empresa is None or indice not in self._secciones_viejas:
+            return
+        self._secciones_viejas.discard(indice)
+        self.secciones[indice].refrescar(self.empresa)
 
     def _actualizar_titulos(self):
         """Mantiene el año de los titulos al dia con el reloj del sistema."""

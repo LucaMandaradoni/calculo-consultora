@@ -87,6 +87,9 @@ class EmpresaController(QObject):
         if self._lote is not None:
             self._lote["estructura"] = True
             return
+        # Borrar una cuenta cambia el gasto mensual, y con el el objetivo de venta.
+        for empresa in self.gestor.empresas:
+            empresa.calcular_proyeccion()
         self.estructura_empresa_cambiada.emit()
 
     @contextmanager
