@@ -1267,4 +1267,9 @@ class MainWindow(QMainWindow):
         # Un valor editado repercute en las otras páginas (totales, proyección,
         # desvíos): se marcan para que se recalculen cuando se las abra.
         self._marcar_paginas_desactualizadas()
+        # La página a la vista no se recalcula entera (cortaría la edición), pero
+        # sus otras sub-pestañas también cambiaron: el Resumen, los costos en %...
+        avisar = getattr(self.stack.currentWidget(), "al_cambiar_valores", None)
+        if avisar is not None:
+            avisar()
         self._actualizar_badges_datos_reales()

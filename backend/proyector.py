@@ -85,9 +85,7 @@ class Proyector:
 
         rent_bruta_anual_necesaria = gasto_anual + renta_anual_deseada
 
-        margen_decimal = empresa.margen
-        if margen_decimal > 1:
-            margen_decimal /= 100
+        margen_decimal = a_fraccion(empresa.margen)
 
         costo_anual = rent_bruta_anual_necesaria * (1.0 / margen_decimal)
         venta_anual = costo_anual + rent_bruta_anual_necesaria
