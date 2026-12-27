@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import (
     QWidget, QHBoxLayout, QVBoxLayout, QGridLayout,
     QLabel, QDoubleSpinBox, QPushButton, QMessageBox, QFrame, QButtonGroup,
@@ -39,11 +39,11 @@ class SeccionParametrosEmpresa(QFrame):
         fila_titulo.addStretch()
         root.addLayout(fila_titulo)
 
-        grid = QGridLayout()
+        # Dos parámetros por renglón, o uno si con el zoom no entran (_acomodar).
+        self.grid = grid = QGridLayout()
         grid.setHorizontalSpacing(28)
         grid.setVerticalSpacing(12)
-        grid.setColumnStretch(1, 1)
-        grid.setColumnStretch(3, 1)
+        self._por_renglon = 0
 
         self.input_ganancia = QDoubleSpinBox()
         self.input_dolar = QDoubleSpinBox()
@@ -98,32 +98,28 @@ class SeccionParametrosEmpresa(QFrame):
         self.btn_dolar_auto.setChecked(True)
 
         # Fila 0: Ganancia (+toggle moneda) | Markup
-        col_ganancia = QVBoxLayout()
-        col_ganancia.setSpacing(5)
+        caja_ganancia, col_ganancia = self._caja()
         self.lbl_ganancia = self._lbl("Ganancia neta esperada (mensual)")
         col_ganancia.addWidget(self.lbl_ganancia)
         col_ganancia.addLayout(self._toggle(self.btn_usd, self.btn_ars))
-        grid.addLayout(col_ganancia, 0, 0)
-        grid.addWidget(self.input_ganancia, 0, 1)
         self.lbl_markup = self._lbl("Markup")
-        grid.addWidget(self.lbl_markup, 0, 2)
-        grid.addLayout(self._con_boton(self.input_margen, self.btn_info_markup), 0, 3)
 
         # Fila 1: Dólar (+candado auto/propia) | Gasto mensual (+toggle auto/manual)
-        col_dolar = QVBoxLayout()
-        col_dolar.setSpacing(5)
+        caja_dolar, col_dolar = self._caja()
         self.lbl_dolar = self._lbl("Cotización dólar blue")
         col_dolar.addWidget(self.lbl_dolar)
         col_dolar.addLayout(self._toggle(self.btn_dolar_auto, self.btn_dolar_propio))
-        grid.addLayout(col_dolar, 1, 0)
-        grid.addWidget(self.input_dolar, 1, 1)
-        col_gasto = QVBoxLayout()
-        col_gasto.setSpacing(5)
+        caja_gasto, col_gasto = self._caja()
         self.lbl_gasto = self._lbl("Gasto mensual")
         col_gasto.addWidget(self.lbl_gasto)
         col_gasto.addLayout(self._toggle(self.btn_gasto_auto, self.btn_gasto_manual))
-        grid.addLayout(col_gasto, 1, 2)
-        grid.addLayout(self._con_boton(self.input_gasto, self.btn_info_gasto), 1, 3)
+        self._parametros = [
+            (caja_ganancia, self.input_ganancia),
+            (self.lbl_markup, self._con_boton(self.input_margen, self.btn_info_markup)),
+            (caja_dolar, self.input_dolar),
+            (caja_gasto, self._con_boton(self.input_gasto, self.btn_info_gasto)),
+        ]
+        self._ubicar(2)
 
         root.addLayout(grid)
 
@@ -156,7 +152,6 @@ class SeccionParametrosEmpresa(QFrame):
 
     def _boton_info(self):
         b = QPushButton("?")
-        b.setFixedSize(26, 26)
         b.setCursor(Qt.PointingHandCursor)
         return b
 
@@ -164,7 +159,6 @@ class SeccionParametrosEmpresa(QFrame):
         b = QPushButton(texto)
         b.setCheckable(True)
         b.setCursor(Qt.PointingHandCursor)
-        b.setFixedHeight(32)
         return b
 
     def _toggle(self, btn_a, btn_b):
@@ -181,11 +175,57 @@ class SeccionParametrosEmpresa(QFrame):
         return lbl
 
     def _con_boton(self, input_widget, boton):
-        fila = QHBoxLayout()
+        caja = QWidget()
+        fila = QHBoxLayout(caja)
+        fila.setContentsMargins(0, 0, 0, 0)
         fila.setSpacing(6)
         fila.addWidget(input_widget, stretch=1)
         fila.addWidget(boton)
-        return fila
+        return caja
+
+    @staticmethod
+    def _caja():
+        caja = QWidget()
+        lay = QVBoxLayout(caja)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(5)
+        return caja, lay
+
+    # ---- acomodo ----
+
+    def _ubicar(self, por_renglon):
+        for etiqueta, campo in self._parametros:
+            self.grid.removeWidget(etiqueta)
+            self.grid.removeWidget(campo)
+        for i, (etiqueta, campo) in enumerate(self._parametros):
+            fila, col = i // por_renglon, 2 * (i % por_renglon)
+            self.grid.addWidget(etiqueta, fila, col)
+            self.grid.addWidget(campo, fila, col + 1)
+        self.grid.setColumnStretch(1, 1)
+        self.grid.setColumnStretch(3, 1 if por_renglon == 2 else 0)
+        self._por_renglon = por_renglon
+
+    def _acomodar(self):
+        """Con zoom alto, un parámetro por renglón en vez de textos cortados."""
+        etiquetas = [e.sizeHint().width() for e, _campo in self._parametros]
+        campos = [c.sizeHint().width() for _etiqueta, c in self._parametros]
+        necesario = (max(etiquetas[::2]) + max(campos[::2]) + max(etiquetas[1::2])
+                     + max(campos[1::2]) + 3 * self.grid.horizontalSpacing())
+        margenes = self.layout().contentsMargins()
+        disponible = self.width() - margenes.left() - margenes.right()
+        por_renglon = 2 if necesario <= disponible else 1
+        if por_renglon != self._por_renglon:
+            self._ubicar(por_renglon)
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        self._acomodar()
+
+    def event(self, evento):
+        resultado = super().event(evento)
+        if evento.type() == QEvent.LayoutRequest:
+            self._acomodar()
+        return resultado
 
     # ---- tema ----
 
@@ -220,10 +260,17 @@ class SeccionParametrosEmpresa(QFrame):
         for sp in (self.input_ganancia, self.input_dolar, self.input_gasto, self.input_margen):
             sp.setStyleSheet(estilo_input)
 
+        lado = escala.px(26)
+        for boton in (self.btn_info_markup, self.btn_info_gasto):
+            boton.setFixedSize(lado, lado)
+        for boton in (self.btn_usd, self.btn_ars, self.btn_gasto_auto, self.btn_gasto_manual,
+                      self.btn_dolar_auto, self.btn_dolar_propio):
+            boton.setFixedHeight(escala.px(32))
         estilo_info = f"""
             QPushButton {{
+                font-size: {escala.px(13)}px;
                 border: 1px solid {c['borde']};
-                border-radius: 13px;
+                border-radius: {lado // 2}px;
                 background: {c['superficie']};
                 color: {c['primario']};
                 font-weight: 700;

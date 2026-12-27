@@ -13,9 +13,11 @@ from PySide6.QtWidgets import (
     QMessageBox,
 )
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont, QFontMetrics
 from ui.tablas.inflacion import TablaElementosRubroModel
 from ui.helpers.tema import tema
 from ui.helpers.escala import escala
+from ui.widgets.grilla_fluida import FilaFluida
 from ui.widgets.tabla_editable import TablaEditable
 
 
@@ -39,14 +41,17 @@ class WidgetRubro(QFrame):
         layout.setSpacing(0)
 
         # ---------------- Cabecera ----------------
+        # Con zoom alto, los números bajan de renglón y el nombre se lee entero.
+        izquierda, derecha = QWidget(), QWidget()
+        for parte in (izquierda, derecha):
+            QHBoxLayout(parte).setContentsMargins(0, 0, 0, 0)
+            parte.layout().setSpacing(10)
         self.header = QWidget()
-        header = QHBoxLayout(self.header)
-        header.setContentsMargins(12, 10, 14, 10)
-        header.setSpacing(10)
+        lay_header = QVBoxLayout(self.header)
+        lay_header.setContentsMargins(12, 10, 14, 10)
 
         self.btn_toggle = QPushButton()
         self.btn_toggle.setCursor(Qt.PointingHandCursor)
-        self.btn_toggle.setFixedSize(28, 28)
         self.btn_toggle.clicked.connect(self._alternar)
 
         self.edit_nombre = QLineEdit(rubro.nombre)
@@ -61,24 +66,26 @@ class WidgetRubro(QFrame):
         self.spin_incidencia.setDecimals(2)
         self.spin_incidencia.setSuffix("%")
         self.spin_incidencia.setValue(rubro.incidencia)
-        self.spin_incidencia.setFixedWidth(96)
         self.spin_incidencia.setButtonSymbols(QDoubleSpinBox.NoButtons)
         self.spin_incidencia.editingFinished.connect(self._guardar_incidencia)
 
         self.btn_borrar_rubro = QPushButton("🗑")
         self.btn_borrar_rubro.setToolTip("Eliminar este rubro")
         self.btn_borrar_rubro.setCursor(Qt.PointingHandCursor)
-        self.btn_borrar_rubro.setFixedSize(30, 30)
         self.btn_borrar_rubro.clicked.connect(self.eliminar_rubro_ui)
 
+        header = izquierda.layout()
         header.addWidget(self.btn_toggle)
         header.addWidget(self.edit_nombre, stretch=1)
+        header = derecha.layout()
+        header.addStretch()
         header.addWidget(self.lbl_infla)
         header.addSpacing(6)
         header.addWidget(self.lbl_incidencia)
         header.addWidget(self.spin_incidencia)
         header.addSpacing(4)
         header.addWidget(self.btn_borrar_rubro)
+        lay_header.addWidget(FilaFluida((izquierda, derecha), espacio=10))
         layout.addWidget(self.header)
 
         # ---------------- Cuerpo (desplegable) ----------------
@@ -102,8 +109,7 @@ class WidgetRubro(QFrame):
         self.tabla.doubleClicked.connect(self._manejar_doble_clic_elemento)
         vh = self.tabla.verticalHeader()
         vh.setVisible(True)
-        vh.setFixedWidth(38)
-        vh.setDefaultSectionSize(38)
+        self._ajustar_filas()
         body.addWidget(self.tabla)
 
         botones = QHBoxLayout()
@@ -155,6 +161,14 @@ class WidgetRubro(QFrame):
             f"QPushButton:hover {{ background: {c['hover']}; }}"
         )
         self._actualizar_chevron()
+        self.btn_toggle.setFixedSize(escala.px(28), escala.px(28))
+        self.btn_borrar_rubro.setFixedSize(escala.px(30), escala.px(30))
+        self.spin_incidencia.setFixedWidth(escala.px(96))
+        fuente = QFont(self.edit_nombre.font())
+        fuente.setPixelSize(escala.px(16))
+        fuente.setBold(True)
+        self.edit_nombre.setMinimumWidth(min(
+            QFontMetrics(fuente).horizontalAdvance(self.rubro.nombre) + 24, escala.px(320)))
         self.edit_nombre.setStyleSheet(f"""
             QLineEdit {{
                 font-size: {escala.px(16)}px; font-weight: 700; color: {c['texto']};
@@ -189,23 +203,28 @@ class WidgetRubro(QFrame):
                 border: none; border-right: 1px solid {c['borde_suave']};
             }}
         """)
+        self._ajustar_filas()
         self.btn_agregar.setStyleSheet(f"""
             QPushButton {{ background: {c['exito_suave']}; color: {c['exito']};
-                border: 1px solid {c['exito']}; border-radius: 8px; padding: 7px 12px; font-weight: 600; }}
+                border: 1px solid {c['exito']}; border-radius: 8px; padding: 7px 12px; font-weight: 600;
+                font-size: {escala.px(13)}px; }}
             QPushButton:hover {{ background: {c['exito']}; color: #ffffff; }}
         """)
         self.lbl_pista.setStyleSheet(f"color: {c['texto_ter']}; font-size: {escala.px(12)}px;")
+
+    def _ajustar_filas(self):
+        vh = self.tabla.verticalHeader()
+        vh.setFixedWidth(escala.px(38))
+        vh.setDefaultSectionSize(escala.px(38))
+        altura = (self.tabla.horizontalHeader().sizeHint().height()
+                  + len(self.rubro.elementos) * escala.px(38) + 20)
+        self.tabla.setMinimumHeight(max(120, altura))
 
     # ---- datos ----
 
     def refrescar(self):
         self.model.actualizar_rubro(self.rubro)
-
-        filas = len(self.rubro.elementos)
-        altura_header = self.tabla.horizontalHeader().height()
-        altura_fila = self.tabla.verticalHeader().defaultSectionSize()
-        altura_total = altura_header + (filas * altura_fila) + 20
-        self.tabla.setMinimumHeight(max(120, altura_total))
+        self._ajustar_filas()
 
         self.lbl_infla.setText(f"Inflación: {self.rubro.inflacion_del_rubro():.2f}%".replace(".", ","))
 

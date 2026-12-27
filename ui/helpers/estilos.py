@@ -37,7 +37,8 @@ FONT_SIZE_SMALL = "12px"
 
 # ------------------------------------------------------------- builders
 
-def estilo_boton_primario():
+def estilo_boton_primario(px=int):
+    """`px` = escala.px en el contenido que acompaña el zoom."""
     c = tema.c
     return f"""
         QPushButton {{
@@ -45,8 +46,8 @@ def estilo_boton_primario():
             color: {c['sobre_primario']};
             border: none;
             border-radius: 10px;
-            padding: 10px 18px;
-            font-size: 14px;
+            padding: {px(10)}px {px(18)}px;
+            font-size: {px(14)}px;
             font-weight: 600;
         }}
         QPushButton:hover {{ background-color: {c['primario_hover']}; }}
@@ -295,6 +296,7 @@ def estilos_zoom_contenido():
     px = escala.px
     return f"""
     QTableView {{ font-size: {px(13)}px; }}
+    QTableView QComboBox, QTableView QAbstractSpinBox, QTableView QLineEdit {{ font-size: {px(12)}px; }}
     QHeaderView::section {{ font-size: {px(12)}px; padding: {px(8)}px {px(4)}px; }}
     QTabBar::tab {{ font-size: {px(14)}px; padding: {px(8)}px {px(18)}px; }}
     """

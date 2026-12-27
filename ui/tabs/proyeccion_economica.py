@@ -44,7 +44,7 @@ class TabProyeccion(TabEconomica):
                 get_items_fn=lambda emp: emp.unidades,
                 get_nombre_fn=lambda uni: uni.nombre,
                 crecimiento_fn=lambda uni: uni.crecimiento,
-                set_crecimiento_fn=self._al_cambiar_crecimiento,
+                set_crecimiento_fn=controller.actualizar_crecimiento_unidad,
                 proyeccion_fn=controller.obtener_venta_proyectada,
                 crecimiento_editable=True,
                 nombre_columna_0="Unidad",
@@ -89,21 +89,6 @@ class TabProyeccion(TabEconomica):
             ("Gastos", self.seccion_gastos),
             ("Resumen", self.seccion_resumen),
         ]
-
-    def _al_cambiar_crecimiento(self, empresa, unidad, crecimiento):
-        """
-        Al editar el crecimiento de una unidad en la tabla de ventas, hay que
-        recalcular en el acto los costos en modo «% sobre ventas»: su valor es ese
-        % de la venta proyectada del mes (de la unidad, o la total para un
-        componente), que acaba de cambiar. El resumen
-        (ventas − costos) también. La tabla de ventas se repinta sola con su propio
-        `dataChanged`; los gastos no dependen de las ventas, así que no se tocan.
-        """
-        resultado = self.controller.actualizar_crecimiento_unidad(
-            empresa, unidad, crecimiento)
-        self.seccion_costos.refrescar(empresa)
-        self.seccion_resumen.refrescar(empresa)
-        return resultado
 
     def al_refrescar(self, empresa):
         self.controles.refrescar(empresa)

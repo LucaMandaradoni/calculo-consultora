@@ -45,7 +45,7 @@ class TabHistorial(TabEconomica):
 
         self.lbl_anio = QLabel("Año:")
         self.combo_anios = QComboBox()
-        self.combo_anios.setFixedWidth(160)
+        self.combo_anios.setMinimumWidth(160)
         selector = QWidget()
         fila = QHBoxLayout(selector)
         fila.setContentsMargins(0, 0, 0, 0)
@@ -65,7 +65,8 @@ class TabHistorial(TabEconomica):
     def _aplicar_tema(self):
         c = tema.c
         self.titulo.setStyleSheet(f"font-size: {escala.px(16)}px; font-weight: 700; color: {c['texto']};")
-        self.lbl_anio.setStyleSheet(f"font-weight: 600; color: {c['texto']};")
+        self.lbl_anio.setStyleSheet(f"font-weight: 600; color: {c['texto']}; font-size: {escala.px(13)}px;")
+        self.combo_anios.setStyleSheet(f"font-size: {escala.px(13)}px;")
         self.lbl_vacio.setStyleSheet(f"color: {c['texto_sec']}; font-size: {escala.px(14)}px;")
 
     # ------------------------------- secciones -------------------------------

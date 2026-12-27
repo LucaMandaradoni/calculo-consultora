@@ -72,6 +72,26 @@ class TestProyector(unittest.TestCase):
         # Fletes: 10 % de la venta total ajustada, y encima +100 %.
         self.assertAlmostEqual(simulado.costos(fletes)[0], (510.0 + 510.0) * 0.1 * 2)
 
+    def test_el_crecimiento_es_un_porcentaje(self):
+        unidad = self.empresa.unidades[0]           # 1000 por mes, inflación 2 %
+        for crecimiento, esperado in ((-10, 918.0), (-0.5, 1014.9), (0.5, 1025.1),
+                                      (1, 1030.2), (10, 1122.0), (-100, 0.0)):
+            unidad.crecimiento = crecimiento
+            self.assertAlmostEqual(Proyector(self.empresa).ventas(unidad)[1], esperado,
+                                   msg=f"{crecimiento} %")
+
+    def test_inflacion_menor_a_uno_o_negativa(self):
+        self.empresa.inflaciones_mensuales = [0.9, -0.5] + [0.0] * 10
+        ventas = Proyector(self.empresa).ventas(self.empresa.unidades[0])
+        self.assertAlmostEqual(ventas[1], 1009.0)
+        self.assertAlmostEqual(ventas[2], 995.0)
+
+    def test_escenario_con_inflacion_no_altera_diciembre_anterior(self):
+        simulada = self.empresa.escenario_proyectado().con_puntos_extra([1.0] * 12)
+        ventas = Proyector(self.empresa, simulada).ventas(self.empresa.unidades[0])
+        self.assertAlmostEqual(ventas[0], 1020.0)   # enero: diciembre anterior, 2 %
+        self.assertAlmostEqual(ventas[1], 1030.0)
+
     def test_sin_margen_no_hay_objetivo(self):
         self.empresa.cambiar_margen(0)
         self.empresa.calcular_proyeccion()

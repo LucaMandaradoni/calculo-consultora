@@ -123,6 +123,11 @@ class TabPresupuestoEconomicoReal(TabEconomica):
             seccion.set_descripcion(descripcion)
         self.actualizar_avisos(empresa)
 
+    def al_cambiar_valores(self):
+        super().al_cambiar_valores()
+        # Cargar un dato puede completar un mes: el aviso de faltantes cambia.
+        self.actualizar_avisos(self.empresa)
+
     def _al_cambiar_la_inflacion(self):
         self.refrescar_secciones()
         self.actualizar_avisos(self.empresa)

@@ -205,6 +205,11 @@ class KpiCard(QFrame):
         super().resizeEvent(event)
         self.spark.setVisible(self.width() >= 430)
 
+    @staticmethod
+    def _px(medida):
+        """Acompaña el zoom hasta un tope: son tres por renglón y tienen que entrar."""
+        return round(medida * min(max(escala.factor, 1.0), 1.35))
+
     def _color_suave(self, role):
         return {"primario": "primario_suave", "exito": "exito_suave",
                 "ambar": "ambar_suave"}.get(role, "primario_suave")
@@ -212,6 +217,7 @@ class KpiCard(QFrame):
     def aplicar_tema(self):
         c = tema.c
         acento = c[self.acento_role]
+        px = self._px
         self.setStyleSheet(f"""
             #KPICard {{
                 background: {c['superficie']};
@@ -223,10 +229,10 @@ class KpiCard(QFrame):
             f"background: {c[self._color_suave(self.acento_role)]}; border-radius: 13px; font-size: 22px;"
         )
         self.lbl_titulo.setStyleSheet(
-            f"color: {c['texto_sec']}; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;"
+            f"color: {c['texto_sec']}; font-size: {px(11)}px; font-weight: 700; letter-spacing: 0.5px;"
         )
         self.lbl_valor.setStyleSheet(
-            f"font-size: 23px; font-weight: 800; color: {c[self.valor_role]};"
+            f"font-size: {px(23)}px; font-weight: 800; color: {c[self.valor_role]};"
         )
         self.spark.set_color(acento)
         self.sombra.setBlurRadius(24)
@@ -234,7 +240,8 @@ class KpiCard(QFrame):
         self._pintar_delta()
 
     def _pintar_delta(self):
-        self.lbl_delta.setStyleSheet(getattr(self, "_delta_qss", ""))
+        self.lbl_delta.setStyleSheet(
+            getattr(self, "_delta_qss", "") + f" font-size: {self._px(12)}px;")
 
     def set_datos(self, valor_texto, delta_pct, leyenda, spark_vals):
         c = tema.c
@@ -243,10 +250,10 @@ class KpiCard(QFrame):
             flecha = "▲" if delta_pct >= 0 else "▼"
             color = c["exito"] if delta_pct >= 0 else c["peligro"]
             self.lbl_delta.setText(f"{flecha} {delta_pct:+.1f}% vs año anterior".replace(".", ","))
-            self._delta_qss = f"color: {color}; font-size: 12px; font-weight: 600;"
+            self._delta_qss = f"color: {color}; font-weight: 600;"
         else:
             self.lbl_delta.setText(leyenda or "")
-            self._delta_qss = f"color: {c['texto_sec']}; font-size: 12px;"
+            self._delta_qss = f"color: {c['texto_sec']};"
         self._pintar_delta()
         self.spark.set_valores(spark_vals)
 
@@ -263,13 +270,14 @@ class TiraKpi(QFrame):
         lay = QHBoxLayout(self)
         lay.setContentsMargins(14, 5, 14, 5)
         lay.setSpacing(22)
+        # La tira nunca ensancha la ventana: la letra se achica para entrar.
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
         self.lbl_anual = QLabel()
         self.lbl_mensual = QLabel()
         self.lbl_historico = QLabel()
         for lbl in (self.lbl_anual, self.lbl_mensual, self.lbl_historico):
             lbl.setTextFormat(Qt.RichText)
-            lbl.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-            lay.addWidget(lbl, stretch=1)
+            lay.addWidget(lbl)
         self._datos = None
         self.aplicar_tema()
 
@@ -282,9 +290,24 @@ class TiraKpi(QFrame):
         self.setStyleSheet(f"""
             #TiraKpi {{ background: {c['superficie']}; border: 1px solid {c['borde']};
                 border-radius: 10px; }}
-            QLabel {{ color: {c['texto_sec']}; font-size: 13px; background: transparent; }}
+            QLabel {{ color: {c['texto_sec']}; background: transparent; }}
         """)
         self._pintar()
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        if evento.oldSize().width() != evento.size().width():
+            self._ajustar_letra()
+
+    def _ajustar_letra(self):
+        """La letra sigue al zoom, pero sólo hasta donde los tres números entran."""
+        etiquetas = (self.lbl_anual, self.lbl_mensual, self.lbl_historico)
+        disponible = self.width() - 28 - 22 * 2
+        for px in range(max(escala.px(13), 13), 12, -1):
+            for lbl in etiquetas:
+                lbl.setStyleSheet(f"font-size: {px}px;")
+            if sum(lbl.sizeHint().width() for lbl in etiquetas) <= disponible:
+                break
 
     def _pintar(self):
         if self._datos is None:
@@ -293,7 +316,7 @@ class TiraKpi(QFrame):
         anual, delta, mensual, historico, anio = self._datos
 
         def valor(texto, color):
-            return f"<b style='color:{color}; font-size:14px'>{texto}</b>"
+            return f"<b style='color:{color}'>{texto}</b>"
 
         extra = ""
         if delta is not None:
@@ -303,6 +326,7 @@ class TiraKpi(QFrame):
         self.lbl_anual.setText(f"🎯 Objetivo anual {valor(anual, c['primario'])}{extra}")
         self.lbl_mensual.setText(f"📆 Mensual {valor(mensual, c['exito'])}")
         self.lbl_historico.setText(f"💰 Facturado {anio} {valor(historico, c['texto'])}")
+        self._ajustar_letra()
 
 
 class MainWindow(QMainWindow):
@@ -970,6 +994,9 @@ class MainWindow(QMainWindow):
     def _on_zoom_cambiado(self):
         self._paginas_zoom_desactualizadas = set(range(len(NAV)))
         self._reestilar_zoom_si_hace_falta(self.stack.currentIndex())
+        self.tira_kpi.aplicar_tema()
+        for card in (self.card_anual, self.card_mensual, self.card_historico):
+            card.aplicar_tema()
 
     def _reestilar_zoom_si_hace_falta(self, idx):
         if idx not in self._paginas_zoom_desactualizadas:
@@ -991,8 +1018,10 @@ class MainWindow(QMainWindow):
         # ocultas es lo más caro y no se ve; cada sección oculta se pone al día sola
         # al mostrarse (ver su showEvent).
         # Una página que se re-estila entera (el Tablero) lo declara con su propio
-        # `_aplicar_zoom`; las demás lo hacen por sección, en el recorrido de abajo.
-        zoom_de_pagina = getattr(pagina, "_aplicar_zoom", None)
+        # `_aplicar_zoom`; las demás ajustan sus títulos con `_aplicar_tema` y el
+        # resto va por sección, en el recorrido de abajo.
+        zoom_de_pagina = getattr(pagina, "_aplicar_zoom", None) or getattr(
+            pagina, "_aplicar_tema", None)
         if zoom_de_pagina is not None:
             zoom_de_pagina()
         for widget in pagina.findChildren(QWidget):
@@ -1238,4 +1267,9 @@ class MainWindow(QMainWindow):
         # Un valor editado repercute en las otras páginas (totales, proyección,
         # desvíos): se marcan para que se recalculen cuando se las abra.
         self._marcar_paginas_desactualizadas()
+        # La página a la vista no se recalcula entera (cortaría la edición), pero
+        # sus otras sub-pestañas también cambiaron: el Resumen, los costos en %...
+        avisar = getattr(self.stack.currentWidget(), "al_cambiar_valores", None)
+        if avisar is not None:
+            avisar()
         self._actualizar_badges_datos_reales()

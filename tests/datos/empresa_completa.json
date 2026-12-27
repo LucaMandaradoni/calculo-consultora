@@ -13,7 +13,7 @@
      "ventas_reales": [115000, 121000, 133000, 0, 0, 0, 0, 0, 0, 0, 0, 0],
      "costos": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "modo_costos": "porcentaje", "porcentaje_costo": 42.5,
      "costos_reales": [50000, 52000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "modo_costos_reales": "manual", "porcentaje_costos_reales": 0},
-    {"id": 2, "nombre": "Plataformas", "crecimiento": 0.1,
+    {"id": 2, "nombre": "Plataformas", "crecimiento": 10,
      "ventas_pasadas": [20000, 21000, 22000, 23000, 24000, 25000, 26000, 27000, 28000, 29000, 30000, 31000],
      "ventas_reales": [25000, -300, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
      "costos": [9000, 9100, 9200, 9300, 9400, 9500, 9600, 9700, 9800, 9900, 10000, 10100],
