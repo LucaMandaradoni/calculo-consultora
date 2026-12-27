@@ -97,6 +97,11 @@ class Empresa(ItemIdentificable):
         # porque su base son las ventas totales y no las de una unidad.
         self.componentes_costo = Coleccion(
             ComponenteCosto(c, self) for c in data.get("componentes_costo", []))
+        # El % de cada costo es uno solo, el de «Datos». La foto de un año cerrado
+        # (trae "anio") se lee tal como se guardo: sus numeros no cambian mas.
+        if "anio" not in data:
+            for item in self.items_costo():
+                item.unificar_porcentaje_con_datos()
         # Escenarios de simulacion: solo guardan ajustes sobre la proyeccion base.
         self.escenarios = Coleccion(EscenarioSimulado(e) for e in data.get("escenarios", []))
 
@@ -302,13 +307,13 @@ class Empresa(ItemIdentificable):
         """
         self.historial.append(self.snapshot_anual())
 
+        # Primero los costos: los que van en % necesitan las ventas reales.
+        for item in self.items_costo():
+            item.heredar_costos_reales()
+
         for unidad in self.unidades:
             unidad.ventas_pasadas = unidad.ventas_reales
             unidad.ventas_reales = SerieMensual.cero()
-            self._heredar_costos_reales(unidad)
-
-        for componente in self.componentes_costo:
-            self._heredar_costos_reales(componente)
 
         for cuenta in self.cuentas_contables:
             cuenta.gastos_mes_a_mes = cuenta.gastos_reales
@@ -325,17 +330,6 @@ class Empresa(ItemIdentificable):
 
         self.anio_base += 1
         self.calcular_proyeccion()
-
-    @staticmethod
-    def _heredar_costos_reales(item):
-        """
-        Los costos reales del año que cierra pasan a ser los costos base del
-        siguiente. Son numeros absolutos, asi que se fuerza el modo manual para
-        que `obtener_costos()` los devuelva tal cual y no los recalcule por %.
-        """
-        item.costos = item.costos_reales
-        item.usar_costos_manual()
-        item.costos_reales = SerieMensual.cero()
 
     def __repr__(self):
         return f"Empresa(id={self.id}, nombre='{self.nombre}', unidades={len(self.unidades)})"

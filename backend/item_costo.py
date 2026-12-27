@@ -17,6 +17,8 @@ from backend.serie_mensual import SerieMensual
 
 MODO_MANUAL = "manual"
 MODO_PORCENTAJE = "porcentaje"
+#: Solo para el costo REAL: el modo y el % son los del costo de «Datos».
+MODO_SEGUN_DATOS = "segun_datos"
 
 
 class CostoSegunModo:
@@ -64,9 +66,13 @@ class CostoSegunModo:
 
 class ItemDeCosto(ItemIdentificable):
     """
-    Fila de la tabla de costos. Mantiene dos costos paralelos e independientes:
-    el BASE (año pasado, sirve de punto de partida para proyectar) y el REAL
-    (año en curso, se carga mes a mes).
+    Fila de la tabla de costos. Mantiene dos costos: el BASE (año pasado, sirve
+    de punto de partida para proyectar) y el REAL (año en curso).
+
+    El % se carga una sola vez, en el costo base (pestaña «Datos»), y lo usan
+    tambien la proyeccion y el costo real. Si el base es «% sobre ventas», el
+    costo real de cada mes es ese % de las ventas reales, salvo en los meses con
+    un importe cargado a mano, que manda sobre el %.
 
     Las subclases deben implementar `base_ventas_pasadas()` y
     `base_ventas_reales()`.
@@ -78,6 +84,8 @@ class ItemDeCosto(ItemIdentificable):
             data, "costos", "modo_costos", "porcentaje_costo")
         self.costo_real = CostoSegunModo.desde_dict(
             data, "costos_reales", "modo_costos_reales", "porcentaje_costos_reales")
+        if "modo_costos_reales" not in data:
+            self.costo_real.modo = MODO_SEGUN_DATOS
         self.crecimiento = data.get("crecimiento", 0)
 
     def to_dict(self):
@@ -111,7 +119,58 @@ class ItemDeCosto(ItemIdentificable):
         return self.costo_base.calcular(self.base_ventas_pasadas())
 
     def obtener_costos_reales(self):
-        return self.costo_real.calcular(self.base_ventas_reales())
+        """
+        Costo real de cada mes. Los años cerrados con versiones anteriores
+        guardaron un modo y un % propios del costo real, y se siguen leyendo asi.
+        """
+        if self.costo_real.modo != MODO_SEGUN_DATOS:
+            return self.costo_real.calcular(self.base_ventas_reales())
+        return SerieMensual.superpuesta(self.costos_reales, self._costos_reales_por_porcentaje())
+
+    def _costos_reales_por_porcentaje(self):
+        """El % de «Datos» sobre las ventas reales (cero si se carga mes a mes)."""
+        if not self.costo_base.es_porcentual():
+            return SerieMensual.cero()
+        return self.base_ventas_reales().porcentaje_de(self.porcentaje_costo)
+
+    def cargar_costo_real(self, mes, valor):
+        """
+        Carga a mano el costo real de un mes; con 0 vuelve a salir del %.
+        Confirmar una celda sin cambiarla no cuenta como carga: si no, ese mes
+        dejaria de seguir al % sin que nadie lo haya pedido.
+        """
+        calculado = self._costos_reales_por_porcentaje()[mes]
+        if not self.costos_reales[mes] and round(valor, 2) == round(calculado, 2):
+            return
+        self.costo_real.fijar_mes(mes, valor)
+
+    def unificar_porcentaje_con_datos(self):
+        """
+        Pasa un costo real guardado con modo y % propios al % unico de «Datos».
+        Si en «Datos» la fila se carga mes a mes no hay % que tomar: lo que ya se
+        habia calculado queda como importes, para no perderlo.
+        """
+        if self.costo_real.es_porcentual():
+            if self.costo_base.es_porcentual():
+                # Importes viejos, de antes de elegir el modo %: no se usaban.
+                self.costos_reales = SerieMensual.cero()
+            else:
+                self.costos_reales = self.obtener_costos_reales().redondeada(2)
+        self.costo_real.modo = MODO_SEGUN_DATOS
+        self.costo_real.porcentaje = 0
+
+    def heredar_costos_reales(self):
+        """
+        Cierre de año: lo real pasa a ser el costo base. Se llama ANTES de mover
+        las ventas, porque el % se aplica sobre las ventas reales del año que cierra.
+
+        Una fila que salio entera del % sigue en % (da los mismos importes). Con
+        algun mes cargado a mano, el % ya no los reproduce y pasa a mes a mes.
+        """
+        self.costos = self.obtener_costos_reales()
+        if not self.costos_reales.esta_vacia():
+            self.costo_base.usar_manual()
+        self.costos_reales = SerieMensual.cero()
 
     def costo_total(self):
         return self.obtener_costos().total()
@@ -129,18 +188,6 @@ class ItemDeCosto(ItemIdentificable):
     @porcentaje_costo.setter
     def porcentaje_costo(self, valor):
         self.costo_base.porcentaje = valor
-
-    @property
-    def modo_costos_reales(self):
-        return self.costo_real.modo
-
-    @property
-    def porcentaje_costos_reales(self):
-        return self.costo_real.porcentaje
-
-    @porcentaje_costos_reales.setter
-    def porcentaje_costos_reales(self, valor):
-        self.costo_real.porcentaje = valor
 
     @property
     def costos(self):
@@ -163,9 +210,3 @@ class ItemDeCosto(ItemIdentificable):
 
     def usar_costos_porcentaje(self, porcentaje):
         self.costo_base.usar_porcentaje(porcentaje)
-
-    def usar_costos_reales_manual(self):
-        self.costo_real.usar_manual()
-
-    def usar_costos_reales_porcentaje(self, porcentaje):
-        self.costo_real.usar_porcentaje(porcentaje)

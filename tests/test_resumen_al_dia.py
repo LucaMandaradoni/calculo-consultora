@@ -140,7 +140,7 @@ class TestResumenAlDia(unittest.TestCase):
 
     def test_costos_reales_en_porcentaje_siguen_a_las_ventas_reales(self):
         fila, unidad = next((i, u) for i, u in enumerate(self.empresa.unidades)
-                            if u.modo_costos_reales == "porcentaje")
+                            if u.modo_costos == "porcentaje")
         pagina = self._abrir("tab_presupuesto_real", "seccion_costos")
         costos = pagina.seccion_costos.model
         columna = self._mes(5)(costos)

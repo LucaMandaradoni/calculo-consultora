@@ -4,7 +4,7 @@ from helpers.calendario import anio_actual
 from ui.helpers.avisos import (
     texto_aviso_datos_reales_corto, texto_aviso_datos_reales_detallado,
 )
-from ui.tablas.costos import TablaCostosModel
+from ui.tablas.costos import TablaCostosRealesModel
 from ui.tablas.real_vs_proyectado import TablaRealVsProyeccionModel
 from ui.tabs.tab_economica import TabEconomica
 from ui.widgets.banner_aviso import BannerAviso
@@ -23,6 +23,14 @@ DESCRIPCION_RESUMEN = (
 def _descripcion_overlay(anio):
     return (f"Valores proyectados para {anio} en gris. A medida que cargás los "
             "datos reales, reemplazan la estimación y se muestran en ROJO.")
+
+
+def _descripcion_costos(anio):
+    return (f"{_descripcion_overlay(anio)}\n\n"
+            f"El «% Costo» es el de «Datos {anio - 1}» y se cambia sólo ahí. En las "
+            "filas con «% sobre ventas», el costo del mes se completa solo con ese % "
+            "de las ventas reales. Si cargás un importe en un mes, vale ese importe; "
+            "si lo borrás, vuelve a salir del %.")
 
 
 class TabPresupuestoEconomicoReal(TabEconomica):
@@ -63,21 +71,16 @@ class TabPresupuestoEconomicoReal(TabEconomica):
             ),
         )
 
-        # Los costos llevan selector de Modo: el costo real tambien puede
-        # cargarse como % de las ventas REALES del mes.
+        # El modo y el % se muestran pero no se editan: son los de «Datos».
         self.seccion_costos = SeccionTablaMensual(
             titulo="Costos reales vs. proyectados",
-            descripcion=descripcion,
-            model=TablaCostosModel(
+            descripcion=_descripcion_costos(anio_actual()),
+            model=TablaCostosRealesModel(
                 get_items_fn=lambda emp: emp.items_costo(),
                 get_nombre_fn=lambda it: it.nombre,
                 get_valores_fn=lambda it: it.obtener_costos_reales(),
                 set_valor_fn=lambda emp, it, mes, val:
-                    controller.actualizar_valor_generico(emp, it, "costos_reales", mes, val),
-                set_modo_fn=controller.actualizar_modo_costos_reales,
-                set_porcentaje_fn=controller.actualizar_porcentaje_costos_reales,
-                get_modo_fn=lambda it: it.modo_costos_reales,
-                get_porcentaje_fn=lambda it: it.porcentaje_costos_reales,
+                    controller.actualizar_costo_real(emp, it, mes, val),
                 set_nombre_fn=lambda emp, it, nombre:
                     controller.renombrar_item(it, nombre),
                 proyeccion_fn=controller.obtener_costo_proyectado_real,
@@ -119,8 +122,9 @@ class TabPresupuestoEconomicoReal(TabEconomica):
     def al_refrescar(self, empresa):
         self.controles.refrescar(empresa)
         descripcion = _descripcion_overlay(anio_actual())
-        for seccion in (self.seccion_ventas, self.seccion_costos, self.seccion_gastos):
+        for seccion in (self.seccion_ventas, self.seccion_gastos):
             seccion.set_descripcion(descripcion)
+        self.seccion_costos.set_descripcion(_descripcion_costos(anio_actual()))
         self.actualizar_avisos(empresa)
 
     def al_cambiar_valores(self):
