@@ -75,7 +75,7 @@ class TabAnioPasado(TabEconomica):
                 set_valor_fn=lambda emp, item, mes, val:
                     controller.actualizar_valor_generico(emp, item, "ventas_pasadas", mes, val),
                 set_nombre_fn=lambda emp, item, nombre:
-                    controller.renombrar_item(item.id, nombre, emp, emp.unidades),
+                    controller.renombrar_item(item, nombre),
                 nombre_columna_0="Unidad",
                 facturacion_fn=self._facturacion(),
             ),
@@ -99,7 +99,7 @@ class TabAnioPasado(TabEconomica):
                 set_porcentaje_fn=lambda emp, it, pct:
                     controller.actualizar_porcentaje_costo(emp, it, pct),
                 set_nombre_fn=lambda emp, it, nombre:
-                    controller.renombrar_item(it.id, nombre, emp, emp.coleccion_de_costo(it)),
+                    controller.renombrar_item(it, nombre),
                 nombre_columna_0="Unidad / Componente",
                 facturacion_fn=self._facturacion(),
             ),
@@ -119,7 +119,7 @@ class TabAnioPasado(TabEconomica):
                 set_valor_fn=lambda emp, item, mes, val:
                     controller.actualizar_valor_generico(emp, item, "gastos_mes_a_mes", mes, val),
                 set_nombre_fn=lambda emp, item, nombre:
-                    controller.renombrar_item(item.id, nombre, emp, emp.cuentas_contables),
+                    controller.renombrar_item(item, nombre),
                 nombre_columna_0="Cuenta Contable",
                 mostrar_promedio=True,
                 porcentaje_sobre_total=True,
@@ -143,14 +143,14 @@ class TabAnioPasado(TabEconomica):
                             self.controller.crear_unidad(id_emp, nombre, [], [], []))
 
     def _eliminar_unidad(self, unidad):
-        self.acciones.eliminar(unidad, "unidades", "Eliminar unidad")
+        self.acciones.eliminar(unidad, self.empresa.unidades, "Eliminar unidad")
 
     def _crear_cuenta(self):
         self.acciones.crear("Nueva cuenta contable", lambda id_emp, nombre:
                             self.controller.crear_cuenta_contable(id_emp, nombre, []))
 
     def _eliminar_cuenta(self, cuenta):
-        self.acciones.eliminar(cuenta, "cuentas_contables", "Eliminar cuenta contable")
+        self.acciones.eliminar(cuenta, self.empresa.cuentas_contables, "Eliminar cuenta contable")
 
     def _crear_componente(self):
         self.acciones.crear("Nuevo componente de costo",
@@ -166,4 +166,5 @@ class TabAnioPasado(TabEconomica):
 
     def _eliminar_componente(self, componente):
         if isinstance(componente, ComponenteCosto):
-            self.acciones.eliminar(componente, "componentes_costo", "Eliminar componente de costo")
+            self.acciones.eliminar(componente, self.empresa.componentes_costo,
+                                   "Eliminar componente de costo")

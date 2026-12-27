@@ -126,12 +126,7 @@ class TablaElementosRubroModel(QAbstractTableModel):
         campo = self.CAMPOS_BACKEND[col]
 
         if self.controller and self.rubro:
-            self.controller.actualizar_campo_elemento(
-                self.rubro,
-                item.id,
-                campo,
-                valor
-            )
+            self.controller.actualizar_campo(item, campo, valor)
         else:
             setattr(item, campo, valor)
 

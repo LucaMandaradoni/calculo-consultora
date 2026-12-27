@@ -1,6 +1,6 @@
 from copy import deepcopy
 
-from backend.coleccion import buscar_por_id, quitar_por_id, siguiente_id
+from backend.coleccion import Coleccion
 from backend.componenteCosto import ComponenteCosto
 from backend.cuentaContable import CuentaContable
 from backend.escenario_inflacion import EscenarioInflacion, a_fraccion
@@ -88,16 +88,17 @@ class Empresa(ItemIdentificable):
         # historial: lista de fotos inmutables de años ya cerrados ({"anio": int, ...}).
         self.historial = data.get("historial", [])
 
-        self.unidades = [UnidadDeNegocio(u) for u in data.get("unidades_de_negocio", [])]
-        self.rubros = [Rubro(r) for r in data.get("rubros", [])]
-        self.cuentas_contables = [CuentaContable(c) for c in data.get("cuentas_contables", [])]
+        self.unidades = Coleccion(
+            UnidadDeNegocio(u) for u in data.get("unidades_de_negocio", []))
+        self.rubros = Coleccion(Rubro(r) for r in data.get("rubros", []))
+        self.cuentas_contables = Coleccion(
+            CuentaContable(c) for c in data.get("cuentas_contables", []))
         # Los componentes de costo necesitan la empresa para el modo "% sobre ventas",
         # porque su base son las ventas totales y no las de una unidad.
-        self.componentes_costo = [ComponenteCosto(c) for c in data.get("componentes_costo", [])]
-        for componente in self.componentes_costo:
-            componente._empresa = self
+        self.componentes_costo = Coleccion(
+            ComponenteCosto(c, self) for c in data.get("componentes_costo", []))
         # Escenarios de simulacion: solo guardan ajustes sobre la proyeccion base.
-        self.escenarios = [EscenarioSimulado(e) for e in data.get("escenarios", [])]
+        self.escenarios = Coleccion(EscenarioSimulado(e) for e in data.get("escenarios", []))
 
         self.calcular_proyeccion()
 
@@ -125,11 +126,11 @@ class Empresa(ItemIdentificable):
             "anio_base": self.anio_base,
             "historial": self.historial,
             # La empresa le pide a sus hijos que se conviertan a dict
-            "unidades_de_negocio": [u.to_dict() for u in self.unidades],
-            "rubros": [r.to_dict() for r in self.rubros],
-            "cuentas_contables": [c.to_dict() for c in self.cuentas_contables],
-            "componentes_costo": [c.to_dict() for c in self.componentes_costo],
-            "escenarios": [e.to_dict() for e in self.escenarios],
+            "unidades_de_negocio": self.unidades.to_dict(),
+            "rubros": self.rubros.to_dict(),
+            "cuentas_contables": self.cuentas_contables.to_dict(),
+            "componentes_costo": self.componentes_costo.to_dict(),
+            "escenarios": self.escenarios.to_dict(),
         })
         return datos
 
@@ -186,81 +187,9 @@ class Empresa(ItemIdentificable):
     def cambiar_inflacion_rubro_manual(self, valor):
         self.inflacion_rubro_manual = valor
 
-    # -------------------------------- alta ---------------------------------
-
-    def agregar_unidad(self, nombre, id, ventas_pasadas, costos, ventas_reales):
-        nueva_unidad = UnidadDeNegocio({
-            "nombre": nombre,
-            "id": id,
-            "ventas_pasadas": ventas_pasadas,
-            "costos": costos,
-            "ventas_reales": ventas_reales,
-        })
-        self.unidades.append(nueva_unidad)
-        return nueva_unidad
-
-    def agregar_cuenta_contable(self, nombre, id, gastos_pasados):
-        nueva_cuenta = CuentaContable({
-            "nombre": nombre,
-            "id": id,
-            "gastos_mensuales": gastos_pasados,
-        })
-        self.cuentas_contables.append(nueva_cuenta)
-        return nueva_cuenta
-
-    def agregar_componente_costo(self, nombre, id):
-        nuevo = ComponenteCosto({"nombre": nombre, "id": id})
-        nuevo._empresa = self
-        self.componentes_costo.append(nuevo)
-        return nuevo
-
-    def agregar_rubro(self, nombre, id, incidencia):
-        nuevo_rubro = Rubro({
-            "nombre": nombre,
-            "id": id,
-            "incidencia": incidencia,
-            "elementos": [],
-        })
-        self.rubros.append(nuevo_rubro)
-        return nuevo_rubro
-
-    def agregar_escenario(self, nombre, ajustes=None):
-        nuevo = EscenarioSimulado({
-            "nombre": nombre,
-            "id": self.generar_id(self.escenarios),
-            "ajustes": [a.to_dict() for a in (ajustes or [])],
-        })
-        self.escenarios.append(nuevo)
-        return nuevo
-
-    # ----------------------------- colecciones -----------------------------
-
     def items_costo(self):
         """Todo lo que va como fila en la tabla de costos: unidades + componentes."""
-        return self.unidades + self.componentes_costo
-
-    def coleccion_de_costo(self, item):
-        """Lista donde vive una fila de la tabla de costos.
-
-        Unidades y componentes numeran sus ids por separado (ambos empiezan en 1),
-        asi que buscar por id en `items_costo()` confunde una unidad con un
-        componente. Se decide por identidad del objeto.
-        """
-        if any(u is item for u in self.unidades):
-            return self.unidades
-        return self.componentes_costo
-
-    def generar_id(self, lista_item):
-        return siguiente_id(lista_item)
-
-    def buscar_item(self, id, lista_items):
-        return buscar_por_id(lista_items, id)
-
-    def eliminar_de_coleccion(self, nombre_coleccion, id_item):
-        coleccion = getattr(self, nombre_coleccion, None)
-        if coleccion is None:
-            return False
-        return quitar_por_id(coleccion, id_item)
+        return [*self.unidades, *self.componentes_costo]
 
     # ------------------------------- totales -------------------------------
 

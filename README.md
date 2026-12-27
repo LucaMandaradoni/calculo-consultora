@@ -134,6 +134,7 @@ backend/            Modelos de dominio (lógica pura, sin Qt)
   proyector.py        Motor de proyección (lee la empresa, no la modifica)
   unidadDeNegocio.py  Unidad de negocio (ventas, costos, datos reales)
   cuentaContable.py   Cuenta contable (gastos de estructura)
+  coleccion.py        Lista de ítems con id: agregar, buscar, eliminar
   rubro.py            Rubro de inflación + sus elementos
   gestorEmpresa.py    Alta/baja/búsqueda de entidades
   helpers_json.py     Lectura/escritura del JSON

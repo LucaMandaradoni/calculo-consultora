@@ -167,7 +167,7 @@ class TestPersistencia(unittest.TestCase):
 
     def test_ida_y_vuelta(self):
         empresa = empresa_de_prueba()
-        esc = empresa.agregar_escenario("Recorte")
+        esc = empresa.escenarios.agregar(EscenarioSimulado({"nombre": "Recorte"}))
         esc.agregar_ajuste(Ajuste(GASTOS, -10, desde_mes=3))
         esc.agregar_ajuste(Ajuste(VENTAS, 5, 6, 11, item=empresa.unidades[1].referencia()))
         copia = Empresa(json.loads(json.dumps(empresa.to_dict())))
@@ -178,11 +178,11 @@ class TestPersistencia(unittest.TestCase):
     def test_empresa_vieja_sin_escenarios(self):
         datos = empresa_de_prueba().to_dict()
         datos.pop("escenarios")
-        self.assertEqual(Empresa(datos).escenarios, [])
+        self.assertEqual(len(Empresa(datos).escenarios), 0)
 
     def test_cierre_de_anio_conserva_escenarios_fuera_del_historial(self):
         empresa = empresa_de_prueba()
-        empresa.agregar_escenario("Recorte")
+        empresa.escenarios.agregar(EscenarioSimulado({"nombre": "Recorte"}))
         empresa.cerrar_anio()
         self.assertEqual(len(empresa.escenarios), 1)
         self.assertNotIn("escenarios", empresa.historial[-1])

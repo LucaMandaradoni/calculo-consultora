@@ -1,5 +1,4 @@
 from backend.item_costo import ItemDeCosto
-from backend.serie_mensual import SerieMensual
 
 
 class ComponenteCosto(ItemDeCosto):
@@ -16,21 +15,17 @@ class ComponenteCosto(ItemDeCosto):
     ETIQUETA = "Componente"
     TIPO = "componente"
 
-    def __init__(self, data):
+    def __init__(self, data, empresa):
         super().__init__(data)
         # Referencia a la empresa para el % sobre ventas totales. NO se serializa.
-        self._empresa = None
+        self._empresa = empresa
 
     # -- el % de un componente se aplica sobre las ventas de toda la empresa --
 
     def base_ventas_pasadas(self):
-        if self._empresa is None:
-            return SerieMensual.cero()
         return self._empresa.total_mensual_ventas_pasadas()
 
     def base_ventas_reales(self):
-        if self._empresa is None:
-            return SerieMensual.cero()
         return self._empresa.total_mensual_ventas_reales()
 
     def base_ventas_proyectadas(self, proyector):
