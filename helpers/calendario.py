@@ -34,6 +34,19 @@ def anio_pasado():
     return anio_actual() - 1
 
 
+def anio_de(empresa):
+    """
+    Año en el que trabaja la empresa (el de sus datos reales). Es el que va en los
+    titulos: si cerro 2026 en diciembre, ya esta en 2027 aunque el reloj diga 2026.
+    """
+    return empresa.anio_base if empresa is not None else anio_actual()
+
+
+def anio_anterior_de(empresa):
+    """Año de los datos «del año pasado» de la empresa."""
+    return anio_de(empresa) - 1
+
+
 def nombre_mes(indice):
     """Nombre corto del mes 0..11 ('ene', 'feb', ...)."""
     return MESES_NOMBRES[indice]

@@ -11,7 +11,7 @@ from functools import partial
 
 from backend.componenteCosto import ComponenteCosto
 from backend.pasado_y_real import PASADO
-from helpers.calendario import anio_pasado
+from helpers.calendario import anio_anterior_de
 from ui.tablas.costos import TablaCostosModel
 from ui.tablas.mensual import TablaMensualModel
 from ui.tabs.tab_economica import TabEconomica
@@ -46,7 +46,7 @@ class TabAnioPasado(TabEconomica):
         super().__init__(controller)
 
     def anio_de_las_pestanias(self):
-        return anio_pasado()
+        return anio_anterior_de(self.empresa)
 
     # ------------------------------- secciones -------------------------------
 
@@ -142,7 +142,7 @@ class TabAnioPasado(TabEconomica):
     # -------------------------------- titulos --------------------------------
 
     def al_refrescar(self, empresa):
-        anio = anio_pasado()
+        anio = anio_anterior_de(empresa)
         self.seccion_ventas.set_titulo(f"Ventas del Año Pasado ({anio})")
         self.seccion_costos.set_titulo(f"Costos Operativos ({anio})")
         self.seccion_gastos.set_titulo(f"Gastos de la Estructura ({anio})")

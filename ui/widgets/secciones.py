@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (
     QLabel, QDoubleSpinBox, QPushButton, QMessageBox, QFrame, QButtonGroup,
 )
 
-from helpers.calendario import anio_actual, anio_pasado
+from helpers.calendario import anio_anterior_de
 from ui.helpers.formato import formatear_monto
 from ui.helpers.tema import tema
 from ui.helpers.escala import escala
@@ -420,7 +420,7 @@ class SeccionParametrosEmpresa(QFrame):
             self.controller.actualizar_gasto_mensual_manual(self.empresa, valor)
 
     def _actualizar_hint_gasto(self):
-        anterior = anio_pasado()
+        anterior = anio_anterior_de(self.empresa)
         modo = getattr(self.empresa, "modo_gasto_mensual", "auto") if self.empresa else "auto"
         if modo == "manual":
             texto = "✎ Modo manual: escribí el gasto mensual que quieras usar en la proyección."
@@ -454,7 +454,7 @@ class SeccionParametrosEmpresa(QFrame):
         )
 
     def mostrar_info_gasto_mensual(self):
-        anterior = anio_pasado()
+        anterior = anio_anterior_de(self.empresa)
         QMessageBox.information(
             self.window(), "Gasto mensual",
             "Podés elegir cómo se define:\n\n"

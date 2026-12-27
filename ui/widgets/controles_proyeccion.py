@@ -5,7 +5,7 @@ from PySide6.QtWidgets import (
     QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QVBoxLayout,
 )
 
-from helpers.calendario import MESES_DEL_ANIO, anio_actual, anio_pasado
+from helpers.calendario import MESES_DEL_ANIO, anio_anterior_de, anio_de
 from ui.helpers.escala import escala
 from ui.helpers.formato import formatear_porcentaje
 from ui.helpers.tema import tema
@@ -76,10 +76,10 @@ class SeccionControlesProyeccion(PanelInflacionMensual):
     # ---------------------------------- datos ----------------------------------
 
     def titulo(self):
-        return f"Proyección económica {anio_actual()}"
+        return f"Proyección económica {anio_de(self.empresa)}"
 
     def leyenda(self):
-        texto = (f"Inflación mensual  —  {anio_pasado()} / {anio_actual()}\n"
+        texto = (f"Inflación mensual  —  {anio_anterior_de(self.empresa)} / {anio_de(self.empresa)}\n"
                  "(diciembre del año anterior arranca la proyección de enero)")
         if any(self.origen_de(i) for i in range(MESES_DEL_ANIO + 1)):
             texto += "\n" + AVISO_DATOS_EXTERNOS
@@ -207,14 +207,14 @@ class SeccionInflacionReal(PanelInflacionMensual):
     ICONO = "📊"
 
     def titulo(self):
-        return f"Proyección vs realidad {anio_actual()}"
+        return f"Proyección vs realidad {anio_de(self.empresa)}"
 
     def leyenda(self):
         if self.empresa is not None and not self.empresa.edicion_externa_permitida:
-            return (f"Inflación mensual real (IPC INDEC) — {anio_pasado()} / {anio_actual()}\n"
+            return (f"Inflación mensual real (IPC INDEC) — {anio_anterior_de(self.empresa)} / {anio_de(self.empresa)}\n"
                     "En gris la proyectada; en rojo la real, que llega sola cuando el "
                     "INDEC la publica (o la carga la consultora) y recalcula las tablas.")
-        return (f"Inflación mensual real — {anio_pasado()} / {anio_actual()}\n"
+        return (f"Inflación mensual real — {anio_anterior_de(self.empresa)} / {anio_de(self.empresa)}\n"
                 "En gris la proyectada; escribí la real de un mes y queda en rojo "
                 "(con ella se recalculan los valores proyectados de las tablas).")
 

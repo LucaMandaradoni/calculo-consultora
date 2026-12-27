@@ -1,6 +1,6 @@
 """Tab «Proyección Económica»: el plan del año que viene."""
 
-from helpers.calendario import anio_actual, anio_pasado
+from helpers.calendario import anio_anterior_de, anio_de
 from ui.tablas.proyeccion import (
     TablaCostosProyeccionModel, TablaGastosProyeccionModel, TablaProyeccionModel,
 )
@@ -25,7 +25,7 @@ class TabProyeccion(TabEconomica):
     """Ventas, costos y gastos proyectados, mas el resultado que se espera."""
 
     def anio_de_las_pestanias(self):
-        return anio_actual()
+        return anio_de(self.empresa)
 
     def widgets_encima_de_las_tabs(self):
         # Al tocar la inflacion hay que re-dibujar las tablas: todo lo que
@@ -93,7 +93,7 @@ class TabProyeccion(TabEconomica):
     def al_refrescar(self, empresa):
         self.controles.refrescar(empresa)
 
-        anio, anterior = anio_actual(), anio_pasado()
+        anio, anterior = anio_de(empresa), anio_anterior_de(empresa)
         self.seccion_ventas.set_descripcion(_ajustadas_por("Ventas", anterior, anio))
         self.seccion_costos.set_descripcion(
             f"Según el modo del costo de {anterior}: «Mes a mes» proyecta el costo "

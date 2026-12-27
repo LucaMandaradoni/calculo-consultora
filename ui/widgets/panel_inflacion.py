@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from helpers.calendario import MESES_DEL_ANIO, anio_pasado, etiqueta_mes
+from helpers.calendario import MESES_DEL_ANIO, anio_anterior_de, etiqueta_mes
 from ui.helpers.tema import tema
 from ui.helpers.escala import escala
 from ui.widgets.grilla_fluida import FilaFluida
@@ -419,7 +419,7 @@ class PanelInflacionMensual(QFrame):
         self.poblar_meses(empresa)
 
     def poblar_meses(self, empresa):
-        etiquetas = [f"DIC {anio_pasado()}"] + [
+        etiquetas = [f"DIC {anio_anterior_de(empresa)}"] + [
             etiqueta_mes(mes) for mes in range(MESES_DEL_ANIO)]
         valores = self.valores_de(empresa)
 

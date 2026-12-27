@@ -16,7 +16,7 @@ from ui.helpers.avisos import (
 from ui.helpers.tema import tema
 from ui.helpers.formato import formatear_monto
 from ui.helpers.graficos import escalar_letra
-from helpers.calendario import MESES_DEL_ANIO, MESES_NOMBRES, anio_actual
+from helpers.calendario import MESES_DEL_ANIO, MESES_NOMBRES, anio_de
 from ui.helpers.escala import escala
 
 
@@ -177,7 +177,7 @@ class _GraficoComparativo(QWidget):
         chart.setBackgroundVisible(False)
 
         chart.setTitleBrush(QColor(c["texto"]))
-        anio = anio_actual()
+        anio = anio_de(self.empresa)
         chart.setTitle(f"{self.categoria.capitalize()}: real vs. proyectado · {anio}")
 
         # Objetivo de venta mensual (sólo aplica al gráfico de ventas): línea guía
@@ -321,6 +321,6 @@ class TabGraficos(QWidget):
 
         faltantes = self.controller.faltantes_datos_reales(empresa)
         self.banner.actualizar(
-            texto_aviso_datos_reales_corto(faltantes, anio_actual()),
-            texto_aviso_datos_reales_detallado(faltantes, anio_actual()),
+            texto_aviso_datos_reales_corto(faltantes, anio_de(empresa)),
+            texto_aviso_datos_reales_detallado(faltantes, anio_de(empresa)),
         )
