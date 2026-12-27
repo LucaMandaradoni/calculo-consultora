@@ -31,6 +31,7 @@ from ui.widgets.sparkline import Sparkline
 from ui.widgets.barra_zoom import BarraZoom
 from ui.widgets.pila_paginas import PilaPaginas
 from ui.widgets.dialogo_bienvenida import DialogoBienvenida
+from ui.widgets.aviso_actualizacion import AvisoActualizacion
 from ui.helpers.formato import formatear_monto
 from ui.helpers.escala import escala
 from ui.helpers.periodo import periodo
@@ -331,12 +332,14 @@ class TiraKpi(QFrame):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, controller, datos_externos=None):
+    def __init__(self, controller, datos_externos=None, actualizaciones=None):
         super().__init__()
         self.controller = controller
         # IPC, dólar blue e inflación del rubro traídos de afuera (puede faltar
         # en los tests: entonces no se muestra el indicador).
         self.datos_externos = datos_externos
+        # Versiones nuevas de la app (también puede faltar en los tests).
+        self.actualizaciones = actualizaciones
         self._cierre_ofrecido = set()
         # Páginas cuyos datos quedaron viejos y hay que recalcular al mostrarlas.
         self._paginas_desactualizadas = set(range(len(NAV)))
@@ -629,11 +632,15 @@ class MainWindow(QMainWindow):
         lay.addLayout(fila_tema)
         lay.addSpacing(8)
 
-        self.lbl_version = QLabel("v1.0 · Datos guardados localmente")
+        self.lbl_version = QLabel(self._texto_version())
         self.lbl_version.setWordWrap(True)
         lay.addWidget(self.lbl_version)
 
         return self.sidebar
+
+    def _texto_version(self):
+        version = self.actualizaciones.version if self.actualizaciones is not None else ""
+        return (f"Versión {version} · " if version else "") + "Datos guardados localmente"
 
     # ---- contenido ----
 
@@ -644,6 +651,8 @@ class MainWindow(QMainWindow):
         lay.setSpacing(8)
 
         lay.addLayout(self._crear_topbar())
+        if self.actualizaciones is not None:
+            lay.addWidget(AvisoActualizacion(self.actualizaciones))
 
         # Indicadores: una tira de una línea en las páginas de trabajo, y las
         # tarjetas grandes sólo en Proyección › Resumen (ver _actualizar_kpis_visibles).
@@ -770,6 +779,9 @@ class MainWindow(QMainWindow):
         menu.addAction(f"🔄  Cerrar año{anio}…", self.cerrar_anio_ui)
         menu.addSeparator()
         menu.addAction("🗑  Eliminar empresa…", self.eliminar_empresa_ui)
+        if self.actualizaciones is not None:
+            menu.addSeparator()
+            menu.addAction("⬇️  Buscar actualizaciones", self.actualizaciones.buscar)
 
     def _crear_kpis(self, fila):
         self.card_anual = KpiCard("Objetivo de Venta Anual", "🎯", "primario", "primario")

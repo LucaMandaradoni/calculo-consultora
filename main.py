@@ -23,14 +23,17 @@ from backend.gestorEmpresa import GestorEmpresas
 from backend.helpers_json import RepoEmpresa
 from controladores.empresa_control import EmpresaController
 from controladores.datos_externos_control import DatosExternosController
+from controladores.actualizaciones_control import ActualizacionesController
+from backend.actualizaciones import avisar_que_esta_abierta
 from ui.main_window import MainWindow
 from ui.helpers.tema import tema
 from ui.helpers.estilos import estilos_globales
-from helpers.arranque import instalar_manejador_de_errores, programar_prueba
+from helpers.arranque import en_prueba, instalar_manejador_de_errores, programar_prueba
 
 
 def main():
     instalar_manejador_de_errores()
+    avisar_que_esta_abierta()
     app = QApplication(sys.argv)
     programar_prueba(app)
     # Números en formato argentino (1.234,56) en todos los campos editables.
@@ -51,13 +54,19 @@ def main():
     datos_externos = DatosExternosController(controller)
     datos_externos.aplicar_a_todas()
 
-    window = MainWindow(controller, datos_externos)
+    actualizaciones = ActualizacionesController()
+    # El instalador ya está esperando: se cierra para que reemplace los archivos.
+    actualizaciones.cerrar_app.connect(app.quit)
+
+    window = MainWindow(controller, datos_externos, actualizaciones)
     # Maximizada: usa toda la pantalla disponible sin importar la resolución ni el
     # nivel de escalado de Windows (evita que quede más grande que la pantalla).
     window.showMaximized()
     # Primer uso: el cartel para crear la empresa sale con la ventana ya abierta.
     QTimer.singleShot(0, window.ofrecer_primera_empresa)
     datos_externos.actualizar()
+    if not en_prueba():
+        actualizaciones.al_abrir()
 
     sys.exit(app.exec())
 

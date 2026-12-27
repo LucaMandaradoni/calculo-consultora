@@ -4,8 +4,10 @@ name: Build Windows
 #  - pull request o a mano (pestaña Actions): compila y deja el instalador como
 #    "artifact" del run, para probarlo antes de publicar.
 #  - push a main (o sea, al mergear un PR): además publica un Release
-#    v<VERSION>.<n° de run> con el instalador y una versión portable (.zip).
-#    El link .../releases/latest siempre apunta al último.
+#    v<VERSION>.<n° de run> DE PRUEBA (pre-release) con el instalador y una
+#    versión portable (.zip). A los clientes les llega recién al aprobarla con
+#    el workflow «Publicar a clientes» (ver docs/actualizaciones.md): el link
+#    .../releases/latest y el botón «Actualizar» apuntan a la última aprobada.
 #  - tag v* (ej. v2.0.0): publica un Release con exactamente esa versión.
 #  Para subir la versión "grande", editar el archivo VERSION.
 on:
@@ -40,6 +42,8 @@ jobs:
             VERSION="$(tr -d '[:space:]' < VERSION).${GITHUB_RUN_NUMBER}"
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          # La app muestra esta versión y la compara con la publicada.
+          echo "$VERSION" > VERSION
 
       - name: Instalar dependencias
         run: pip install -r requirements.txt pyinstaller pillow
@@ -52,7 +56,8 @@ jobs:
       - name: Compilar aplicación
         # ui/assets (logos, íconos) tiene que viajar dentro del ejecutable, y
         # config/fuentes.json (URL de la planilla de la consultora) y la empresa
-        # de ejemplo (config/ejemplo_acrilicos.json) también.
+        # de ejemplo (config/ejemplo_acrilicos.json) también. VERSION es la que
+        # la app compara para saber si hay una actualización.
         # Los datos de empresas NO se empaquetan: cada usuario arranca vacío
         # y sus datos quedan en %APPDATA%\ConsultoraPro.
         run: >
@@ -60,6 +65,7 @@ jobs:
           --name ConsultoraPro
           --icon ui/assets/logo_cuadrado.png
           --add-data "ui/assets;ui/assets"
+          --add-data "VERSION;."
           --add-data "config/fuentes.json;config"
           --add-data "config/ejemplo_acrilicos.json;config"
           main.py
@@ -108,6 +114,23 @@ jobs:
         shell: pwsh
         run: iscc /DMyAppVersion="$env:VERSION" installer.iss
 
+      - name: Probar la instalación y la actualización
+        # Instala sin administrador encima de una versión vieja y después deja
+        # que la app instalada se actualice sola a una versión 999.
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./.github/scripts/probar_actualizacion.ps1
+        timeout-minutes: 15
+
+      - name: Guardar los registros de la prueba (si falló)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prueba-actualizacion
+          path: prueba-actualizacion
+          if-no-files-found: ignore
+
       - name: Armar versión portable (.zip)
         shell: pwsh
         run: Compress-Archive -Path dist/ConsultoraPro -DestinationPath "installer_output/ConsultoraPro_Portable.zip"
@@ -126,8 +149,9 @@ jobs:
         with:
           tag_name: v${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
-          make_latest: true
-          name: Consultora Pro ${{ env.VERSION }}
+          prerelease: true
+          make_latest: false
+          name: Consultora Pro ${{ env.VERSION }} (de prueba)
           files: |
             installer_output/ConsultoraPro_Setup.exe
             installer_output/ConsultoraPro_Portable.zip
@@ -137,8 +161,10 @@ jobs:
             1. Descargá **ConsultoraPro_Setup.exe** (más abajo, en *Assets*) y abrilo.
             2. Si Windows muestra «Windows protegió su PC», tocá **Más información → Ejecutar de todas formas**
                (aparece porque el instalador todavía no está firmado digitalmente).
-            3. Seguí el asistente; queda un acceso directo en el escritorio.
+            3. Seguí el asistente; queda un acceso directo en el escritorio. No pide permisos de
+               administrador, salvo para quitar una versión vieja si la hubiera.
 
             **Sin instalar:** descargá **ConsultoraPro_Portable.zip**, descomprimilo y abrí `ConsultoraPro.exe`.
 
             Los datos se guardan en `%APPDATA%\ConsultoraPro`, así que actualizar o desinstalar no los borra.
+            Desde esta versión, la app avisa cuando hay una nueva y se actualiza con un botón.
