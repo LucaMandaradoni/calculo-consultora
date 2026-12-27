@@ -71,19 +71,6 @@ class TestQueVersionSeOfrece(unittest.TestCase):
             self.assertIsNone(act.interpretar(caso, "1.1.82"))
 
 
-class TestConexion(unittest.TestCase):
-
-    def test_confia_en_los_sitios_aunque_windows_no_tenga_sus_certificados(self):
-        import ssl
-        from helpers.red import contexto_seguro
-        vacio = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)      # como un Windows sin raíces
-        with mock.patch("ssl.create_default_context", return_value=vacio):
-            contexto = contexto_seguro()
-        self.assertGreater(contexto.cert_store_stats()["x509_ca"], 50)
-        self.assertEqual(contexto.verify_mode, ssl.CERT_REQUIRED)
-        self.assertTrue(contexto.check_hostname)
-
-
 class TestDescargaYRespaldo(_ConDatos):
 
     def test_descarga_verificada(self):

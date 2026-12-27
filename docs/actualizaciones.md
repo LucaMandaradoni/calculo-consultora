@@ -19,6 +19,10 @@ También se puede consultar a mano desde el menú de la empresa › **Buscar act
 - **La primera vez es a mano.** Las versiones hasta la 1.1.82 no saben actualizarse: cada cliente
   tiene que instalar una vez la primera que incluya esta función. Si tenía la vieja en
   «Archivos de programa», el instalador ofrece quitarla (ahí sí pide administrador, por única vez).
+- **De la 1.1.92 a la 1.1.100, algunas PC no se enteran de las versiones nuevas**, porque Windows
+  guarda un certificado vencido que cortaba la consulta a GitHub (ver `helpers/red.py`). Si no
+  aparece el aviso, hay que instalar a mano una vez una versión posterior. Para diagnosticar:
+  `%APPDATA%\ConsultoraPro\actualizacion\ultima-falla.txt`.
 - **El repositorio tiene que seguir siendo público**, porque la app baja la versión sin usuario ni
   clave. Para hacer privado el código hay que publicar las descargas en otro repositorio público
   y cambiar `REPOSITORIO` en `backend/actualizaciones.py` *antes*, y esperar a que los clientes
