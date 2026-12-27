@@ -141,6 +141,52 @@ class TestCrearYPegar(unittest.TestCase):
                     self.assertEqual(periodo.clave, "anio")     # se ve todo lo pegado
                     self.assertEqual(list(self.empresa.unidades[0].ventas.pasado), [7] * 12)
 
+    def test_pegar_mas_filas_crea_las_que_faltan(self):
+        periodo.set_clave("anio")
+        e = self.empresa
+        for seccion, items, serie in (
+            (self.tab.seccion_ventas, lambda: e.unidades, lambda i: i.ventas.pasado),
+            (self.tab.seccion_costos, lambda: e.componentes_costo, lambda i: i.costos.pasado),
+            (self.tab.seccion_gastos, lambda: e.cuentas_contables, lambda i: i.gastos.pasado),
+        ):
+            with self.subTest(tabla=seccion.model.nombre_columna_0):
+                if seccion is self.tab.seccion_costos:
+                    self.crear("_crear_componente", 2)   # quedan elegidas las nuevas
+                elif seccion is self.tab.seccion_gastos:
+                    self.crear("_crear_cuenta", 2)
+                else:
+                    seccion.elegir_item(e.unidades[0])
+                total = "TOTAL\t" + "\t".join(["999"] * 12) + "\r\n"
+                QApplication.clipboard().setText(tabla_de_excel(8) + "\t\r\n" + total)
+                seccion.tabla.pegar_seleccion()
+                self.assertEqual([i.nombre for i in items()], [f"Fila {f}" for f in range(1, 9)])
+                for f, item in enumerate(items(), 1):
+                    self.assertEqual(list(serie(item)), meses_de(f))
+
+    def test_solo_importes_de_mas_crean_filas_numeradas(self):
+        periodo.set_clave("anio")
+        tabla = self.tab.seccion_ventas.tabla
+        tabla.setCurrentIndex(tabla.model().index(0, 1))
+        QApplication.clipboard().setText("1\r\n2\r\n3\r\n")
+        tabla.pegar_seleccion()
+        self.assertEqual([u.nombre for u in self.empresa.unidades],
+                         ["Vieja", "Unidad 1", "Unidad 2"])
+        self.assertEqual([u.ventas.pasado[0] for u in self.empresa.unidades], [1, 2, 3])
+
+    def test_si_entra_justo_no_crea_nada(self):
+        self.tab.seccion_ventas.elegir_item(self.empresa.unidades[0])
+        QApplication.clipboard().setText(tabla_de_excel(1))
+        self.tab.seccion_ventas.tabla.pegar_seleccion()
+        self.assertEqual(len(self.empresa.unidades), 1)
+
+    def test_demasiadas_filas_avisa_y_no_crea(self):
+        self.tab.seccion_ventas.elegir_item(self.empresa.unidades[0])
+        QApplication.clipboard().setText(tabla_de_excel(400))
+        with mock.patch.object(self.tab.acciones, "avisar") as aviso:
+            self.tab.seccion_ventas.tabla.pegar_seleccion()
+        aviso.assert_called_once()
+        self.assertEqual([u.nombre for u in self.empresa.unidades], ["Fila 1"])
+
     def test_un_semestre_pegado_no_cambia_la_vista(self):
         periodo.set_clave("s1")
         self.crear("_crear_componente", 2)

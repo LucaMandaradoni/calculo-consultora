@@ -10,7 +10,7 @@ nombres distintos (`confirmar_eliminacion` / `_confirmar`, `eliminar_item_ui` /
 from PySide6.QtWidgets import QDialog, QMessageBox
 
 from ui.widgets.acciones_tablas import BarraAccionesTabla
-from ui.widgets.dialogo_crear import DialogoCrear
+from ui.widgets.dialogo_crear import CANTIDAD_MAXIMA, DialogoCrear, nombres_numerados
 
 
 class AccionesDeItems:
@@ -61,9 +61,24 @@ class AccionesDeItems:
         nombres = self.pedir_nombres(titulo, nombre_base, existentes)
         if not nombres:
             return
+        seccion.elegir_item(self._dar_de_alta(nombres, alta)[0])
+
+    def agregar_filas(self, nombre_base, seccion, alta, cantidad):
+        """Suma `cantidad` ítems numerados al final: los que faltan para lo pegado."""
+        if not self._empresa:
+            return
+        if cantidad > CANTIDAD_MAXIMA:
+            self.avisar("Demasiadas filas", (
+                f"Lo que pegaste tiene {cantidad} filas más que la tabla, y se pueden "
+                f"crear hasta {CANTIDAD_MAXIMA} por vez. Se pega solo lo que entra en "
+                "las filas que ya hay."))
+            return
+        existentes = [item.nombre for item in seccion.model.items]
+        self._dar_de_alta(nombres_numerados(nombre_base, cantidad, existentes), alta)
+
+    def _dar_de_alta(self, nombres, alta):
         with self._tab.controller.en_lote():
-            nuevos = [alta(self._empresa.id, nombre) for nombre in nombres]
-        seccion.elegir_item(nuevos[0])
+            return [alta(self._empresa.id, nombre) for nombre in nombres]
 
     def eliminar(self, item, coleccion, titulo):
         """Baja de `item` de su colección (pide confirmación). La llama el menú de clic derecho."""

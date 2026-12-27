@@ -7,6 +7,7 @@
   Excel en el portapapeles (columnas separadas por tab, filas por salto de
   línea), así que se puede ir y venir entre la app y una planilla.
 - Si lo pegado trae más meses de los que se ven, se cargan también los ocultos.
+  Y si trae más filas de las que hay, se crean las que faltan (donde se puede).
 - Clic derecho (o la tecla Menú / Shift+F10) abre el menú de siempre: Cortar,
   Copiar, Pegar y, si la tabla lo permite, «Eliminar <unidad / cuenta / …>».
 - Supr borra el contenido de las celdas elegidas (los números quedan en 0).
@@ -14,6 +15,7 @@
 
 import csv
 import io
+import re
 from contextlib import nullcontext
 
 from PySide6.QtCore import QItemSelection, QItemSelectionModel, QLocale, QPoint, Qt
@@ -23,6 +25,9 @@ from PySide6.QtWidgets import (
 )
 
 from ui.helpers.formato import parsear_numero
+
+#: Nombre de la fila de totales de una planilla («Total», «TOTALES», «Total general»).
+_ES_TOTAL = re.compile(r"\s*total(es)?(\s+general)?\s*:?\s*$", re.IGNORECASE)
 
 
 def _es_numero(valor):
@@ -83,6 +88,8 @@ class TablaEditable(QTableView):
         self.eliminar_fila = None
         #: Se llama si lo pegado cae en columnas ocultas, para que queden a la vista.
         self.mostrar_columnas_ocultas = None
+        #: `agregar_filas(cantidad)` crea filas al final. None: la tabla no crece.
+        self.agregar_filas = None
 
     # =====================================================
     # ENTER BAJA A LA FILA SIGUIENTE (como en Excel)
@@ -207,8 +214,8 @@ class TablaEditable(QTableView):
         else:
             # Un bloque: arranca en la esquina superior izquierda de lo elegido y
             # se extiende hacia abajo (sin la fila TOTAL) y hacia la derecha.
-            filas_pegadas = [f for f in self._filas_visibles(filas[0])
-                             if not self._es_fila_total(f)][:len(bloque)]
+            bloque = self._hacer_lugar(filas[0], columnas[0], bloque)
+            filas_pegadas = self._filas_para_pegar(filas[0])[:len(bloque)]
             columnas_pegadas = self._columnas_para_pegar(columnas[0], bloque)
             destinos = []
             for r, fila in enumerate(filas_pegadas):
@@ -223,6 +230,30 @@ class TablaEditable(QTableView):
         if self.mostrar_columnas_ocultas and any(map(self.isColumnHidden, columnas_pegadas)):
             self.mostrar_columnas_ocultas()
         self._seleccionar(filas_pegadas, columnas_pegadas)
+
+    def _filas_para_pegar(self, desde):
+        return [f for f in self._filas_visibles(desde) if not self._es_fila_total(f)]
+
+    def _hacer_lugar(self, desde, columna, bloque):
+        """
+        Crea las filas que faltan para que entre `bloque` y lo devuelve listo para
+        pegar. De las filas que sobran se descartan las vacías y la «Total» del
+        Excel: como una fila más, duplicaría los importes.
+        """
+        lugar = len(self._filas_para_pegar(desde))
+        if self.agregar_filas is None or len(bloque) <= lugar:
+            return bloque
+
+        def sirve(fila):
+            es_total = columna == 0 and _ES_TOTAL.match(fila[0])
+            return any(c.strip() for c in fila) and not es_total
+
+        sobrantes = [fila for fila in bloque[lugar:] if sirve(fila)]
+        if sobrantes:
+            self.agregar_filas(len(sobrantes))
+            # Las filas nuevas rearman la tabla y se pierde la celda actual.
+            self.setCurrentIndex(self.model().index(desde, columna))
+        return bloque[:lugar] + sobrantes
 
     def _columnas_para_pegar(self, desde, bloque):
         """

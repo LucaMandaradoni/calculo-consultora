@@ -7,6 +7,8 @@ una por su cuenta. Ahora se arman aca y cada tab agrega lo suyo: la de Carga
 suma el panel de parametros, la de Ventas suma el Resumen del año.
 """
 
+from functools import partial
+
 from backend.componenteCosto import ComponenteCosto
 from backend.pasado_y_real import PASADO
 from helpers.calendario import anio_pasado
@@ -53,6 +55,14 @@ class TabAnioPasado(TabEconomica):
         self.seccion_ventas = self._crear_seccion_ventas()
         self.seccion_costos = self._crear_seccion_costos()
         self.seccion_gastos = self._crear_seccion_gastos()
+        # Pegar más filas de las que hay crea las que faltan.
+        for base, seccion, alta in (
+            ("Unidad", self.seccion_ventas, self._alta_unidad),
+            ("Componente", self.seccion_costos, self.controller.crear_componente_costo),
+            ("Cuenta", self.seccion_gastos, self._alta_cuenta),
+        ):
+            seccion.tabla.agregar_filas = partial(
+                self.acciones.agregar_filas, base, seccion, alta)
         return [
             ("📊  Ventas", self.seccion_ventas),
             ("💵  Costos", self.seccion_costos),
@@ -141,16 +151,20 @@ class TabAnioPasado(TabEconomica):
 
     def _crear_unidad(self):
         self.acciones.crear(
-            "Crear unidades", "Unidad", self.seccion_ventas,
-            lambda id_emp, nombre: self.controller.crear_unidad(id_emp, nombre, [], [], []))
+            "Crear unidades", "Unidad", self.seccion_ventas, self._alta_unidad)
+
+    def _alta_unidad(self, id_empresa, nombre):
+        return self.controller.crear_unidad(id_empresa, nombre, [], [], [])
 
     def _eliminar_unidad(self, unidad):
         self.acciones.eliminar(unidad, self.empresa.unidades, "Eliminar unidad")
 
     def _crear_cuenta(self):
         self.acciones.crear(
-            "Crear cuentas", "Cuenta", self.seccion_gastos,
-            lambda id_emp, nombre: self.controller.crear_cuenta_contable(id_emp, nombre, []))
+            "Crear cuentas", "Cuenta", self.seccion_gastos, self._alta_cuenta)
+
+    def _alta_cuenta(self, id_empresa, nombre):
+        return self.controller.crear_cuenta_contable(id_empresa, nombre, [])
 
     def _eliminar_cuenta(self, cuenta):
         self.acciones.eliminar(cuenta, self.empresa.cuentas_contables, "Eliminar cuenta contable")
