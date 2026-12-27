@@ -6,7 +6,6 @@ filas numeradas («Unidad 1», «Unidad 2», …) para pegarles encima una tabla
 entera de Excel, nombres incluidos.
 """
 
-from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
     QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QSpinBox, QVBoxLayout,
 )
@@ -97,5 +96,17 @@ class DialogoCrear(QDialog):
         else:
             self.lbl_ayuda.setText(
                 "Para pegar una tabla de Excel, poné la cantidad de filas que tiene.")
-        # El texto cambia de largo: que la ventana le dé el alto que necesita.
-        QTimer.singleShot(0, self, self.adjustSize)
+        self._acomodar_alto()
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        self._acomodar_alto()
+
+    def _acomodar_alto(self):
+        """
+        Alto para que la ayuda entre entera con el ancho que tiene la ventana.
+        `adjustSize()` no alcanza: lo calcula para otro ancho y, según la letra
+        de cada sistema, cortaba el último renglón.
+        """
+        self.layout().activate()
+        self.setMinimumHeight(self.layout().totalHeightForWidth(self.width()))
