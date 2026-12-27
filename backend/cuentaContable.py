@@ -7,6 +7,7 @@ class CuentaContable(ItemIdentificable):
     """Gasto de la estructura: no depende de las ventas, se paga todos los meses."""
 
     ETIQUETA = "Cuenta Contable"
+    TIPO = "cuenta"
 
     gastos_mes_a_mes = CampoSerie()
     gastos_reales = CampoSerie()

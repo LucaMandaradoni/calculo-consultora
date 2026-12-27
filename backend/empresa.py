@@ -5,13 +5,11 @@ from backend.escenario_inflacion import EscenarioInflacion, a_fraccion
 from backend.escenario_simulado import EscenarioSimulado
 from backend.indicadores import DIAS_VENTA_POR_DEFECTO
 from backend.item_empresa import ItemIdentificable
+from backend.proyector import Proyector
 from backend.rubro import Rubro
 from backend.serie_mensual import SerieMensual
 from backend.unidadDeNegocio import UnidadDeNegocio
 from helpers.calendario import MES_DICIEMBRE, MES_NOVIEMBRE, MESES_DEL_ANIO, anio_actual
-
-#: Meses de gasto que se presupuestan por año (12 + medio aguinaldo).
-MESES_DE_GASTO_ANUAL = 12.5
 
 MODO_GASTO_AUTO = "auto"
 MODO_GASTO_MANUAL = "manual"
@@ -324,94 +322,29 @@ class Empresa(ItemIdentificable):
     def escenario_real(self):
         return EscenarioInflacion.real(self)
 
-    def _escenario(self, escenario):
-        return escenario if escenario is not None else self.escenario_proyectado()
-
     # ------------------------------ proyeccion ------------------------------
+    # El calculo vive en `Proyector`; estos metodos solo delegan.
 
-    def proyectar_serie(self, base, crecimiento, escenario=None, aplicar_rubro=True):
-        """
-        Nucleo de proyeccion mes a mes para VENTAS y COSTOS. La inflacion se
-        aplica POR MES (independiente, NO acumulada):
-
-            proyeccion[mes] = base[mes]
-                              * (1 + inflacion_rubro)
-                              * (1 + crecimiento)
-                              * (1 + inflacion_del_mes_anterior)
-        """
-        base = SerieMensual.desde(base)
-        inflaciones = self._escenario(escenario).para_ventas()
-        rubro = self.inflacion_rubro_efectiva() if aplicar_rubro else 0.0
-        crecimiento = a_fraccion(crecimiento)
-
-        return SerieMensual([
-            base[mes] * (1 + rubro) * (1 + crecimiento) * (1 + inflaciones[mes])
-            for mes in range(MESES_DEL_ANIO)
-        ]).redondeada(2)
+    def proyector(self, escenario=None):
+        """Proyector de esta empresa con la inflacion `escenario` (la proyectada si es None)."""
+        return Proyector(self, escenario)
 
     def proyectar_ventas(self, unidad, escenario=None):
-        return self.proyectar_serie(unidad.ventas_pasadas, unidad.crecimiento, escenario)
+        return self.proyector(escenario).ventas(unidad)
 
     def total_ventas_proyectadas(self, escenario=None):
         """Suma mes a mes de las ventas proyectadas de todas las unidades."""
-        return SerieMensual.sumatoria(self.unidades, lambda u: self.proyectar_ventas(u, escenario))
+        return self.proyector(escenario).total_ventas()
 
     def proyectar_costos(self, item, escenario=None):
-        """
-        Costo proyectado de un item, según el modo de su costo del año pasado:
-
-        - «% sobre ventas»: el costo del mes es ese % de la venta proyectada de
-          ese mes. Igual que en la planilla: una UNIDAD usa SUS PROPIAS ventas
-          proyectadas; un COMPONENTE (sin ventas propias) usa la venta total.
-          La venta proyectada ya trae la inflación y el crecimiento, así que el
-          costo NO se vuelve a inflar.
-        - «mes a mes»: el costo del año pasado se proyecta igual que una venta
-          (inflación mensual + del rubro + crecimiento de la unidad).
-        """
-        if item.costo_base.es_porcentual():
-            proyectadas = item.base_ventas_proyectadas(self, escenario)
-            return proyectadas.porcentaje_de(item.porcentaje_costo).redondeada(2)
-        return self.proyectar_serie(
-            item.obtener_costos(), getattr(item, "crecimiento", 0), escenario)
+        return self.proyector(escenario).costos(item)
 
     def proyectar_gastos(self, cuenta, escenario=None):
-        """
-        Gastos proyectados: el gasto de noviembre se infla mes a mes con la
-        inflacion acumulada (sin crecimiento ni inflacion del rubro).
-        """
-        factores = self._escenario(escenario).factores_acumulados()
-        return factores.escalada(cuenta.gasto_mes_noviembre()).redondeada(2)
+        return self.proyector(escenario).gastos(cuenta)
 
     def calcular_proyeccion(self):
-        """Objetivo de venta que hace falta para cubrir gastos y la renta deseada."""
-        if self.margen <= 0:
-            self.proyeccion["ventas_mensuales"] = [0] * MESES_DEL_ANIO
-            self.proyeccion["ventas_anuales"] = 0
-            return
-
-        gasto_anual = self.gasto_mensual() * MESES_DE_GASTO_ANUAL
-
-        if self.moneda_ganancia == "ARS":
-            renta_anual_deseada = self.rent_neta_deseada_mensual
-        else:  # USD
-            renta_anual_deseada = self.rent_neta_deseada_mensual * self.cotizacion_dolar
-
-        rent_bruta_anual_necesaria = gasto_anual + renta_anual_deseada
-
-        margen_decimal = self.margen
-        if margen_decimal > 1:
-            margen_decimal /= 100
-
-        costo_anual = rent_bruta_anual_necesaria * (1.0 / margen_decimal)
-        venta_anual_objetivo = costo_anual + rent_bruta_anual_necesaria
-        venta_mensual_objetivo = venta_anual_objetivo / MESES_DEL_ANIO
-
-        self.proyeccion["ventas_mensuales"] = [venta_mensual_objetivo] * MESES_DEL_ANIO
-        self.proyeccion["ventas_anuales"] = venta_anual_objetivo
-        self.proyeccion["ventas_usd"] = (
-            venta_anual_objetivo / self.cotizacion_dolar if self.cotizacion_dolar else 0)
-        self.proyeccion["gasto_anual"] = gasto_anual
-        self.proyeccion["rent_bruta"] = rent_bruta_anual_necesaria
+        """Actualiza el objetivo de venta que muestran las tarjetas."""
+        self.proyeccion.update(self.proyector().objetivo_de_venta())
 
     # ------------------------- cierre de año / historial -------------------------
 

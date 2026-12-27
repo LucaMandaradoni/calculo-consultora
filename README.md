@@ -60,7 +60,7 @@ rentabilidad neta), y **Desvíos** lo muestra gráficamente.
 
 ![Proyección económica](docs/img/02-proyeccion.png)
 
-El motor de cálculo (en [`backend/empresa.py`](backend/empresa.py)) está **validado al centavo
+El motor de cálculo (en [`backend/proyector.py`](backend/proyector.py)) está **validado al centavo
 contra la planilla de Excel de referencia**. Resumido:
 
 - **Ventas y Costos** (por unidad de negocio):
@@ -130,7 +130,8 @@ Arquitectura **MVC** con separación clara de capas:
 
 ```
 backend/            Modelos de dominio (lógica pura, sin Qt)
-  empresa.py          Empresa + motor de proyección, cierre de año, historial
+  empresa.py          Empresa: sus datos, totales, cierre de año e historial
+  proyector.py        Motor de proyección (lee la empresa, no la modifica)
   unidadDeNegocio.py  Unidad de negocio (ventas, costos, datos reales)
   cuentaContable.py   Cuenta contable (gastos de estructura)
   rubro.py            Rubro de inflación + sus elementos

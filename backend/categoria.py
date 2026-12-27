@@ -31,8 +31,8 @@ class CategoriaEconomica:
         """Valor real cargado del año en curso."""
         raise NotImplementedError
 
-    def proyectar(self, empresa, item, escenario=None):
-        """Valor proyectado del año en curso."""
+    def proyectar(self, proyector, item):
+        """Valor proyectado del año en curso, segun ese `Proyector`."""
         raise NotImplementedError
 
     def __repr__(self):
@@ -52,8 +52,8 @@ class Ventas(CategoriaEconomica):
     def serie_real(self, unidad):
         return unidad.ventas_reales
 
-    def proyectar(self, empresa, unidad, escenario=None):
-        return empresa.proyectar_ventas(unidad, escenario)
+    def proyectar(self, proyector, unidad):
+        return proyector.ventas(unidad)
 
 
 class Costos(CategoriaEconomica):
@@ -71,8 +71,8 @@ class Costos(CategoriaEconomica):
         # Respeta el modo del costo real (mes a mes o % de las ventas reales).
         return item.obtener_costos_reales()
 
-    def proyectar(self, empresa, item, escenario=None):
-        return empresa.proyectar_costos(item, escenario)
+    def proyectar(self, proyector, item):
+        return proyector.costos(item)
 
 
 class Gastos(CategoriaEconomica):
@@ -88,8 +88,8 @@ class Gastos(CategoriaEconomica):
     def serie_real(self, cuenta):
         return cuenta.gastos_reales
 
-    def proyectar(self, empresa, cuenta, escenario=None):
-        return empresa.proyectar_gastos(cuenta, escenario)
+    def proyectar(self, proyector, cuenta):
+        return proyector.gastos(cuenta)
 
 
 VENTAS = Ventas()

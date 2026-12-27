@@ -398,9 +398,7 @@ class EmpresaController(QObject):
 
     def serie_proyectada_total(self, empresa, categoria, escenario=None):
         """Serie proyectada agregada (12 meses) para 'ventas' | 'costos' | 'gastos'."""
-        cat = categoria_economica(categoria)
-        return SerieMensual.sumatoria(
-            cat.items(empresa), lambda item: cat.proyectar(empresa, item, escenario))
+        return empresa.proyector(escenario).total(categoria_economica(categoria))
 
     def serie_real_total(self, empresa, categoria):
         """Serie real agregada (12 meses); 0 en los meses todavia no cargados."""
@@ -423,9 +421,9 @@ class EmpresaController(QObject):
         chico cuando algunas unidades tenian real y otras no en el mismo mes.
         """
         cat = categoria_economica(categoria)
-        escenario = empresa.escenario_real() if inflacion_real else empresa.escenario_proyectado()
+        proyector = empresa.proyector(empresa.escenario_real() if inflacion_real else None)
         return SerieMensual.sumatoria(cat.items(empresa), lambda item: SerieMensual.superpuesta(
-            cat.serie_real(item), cat.proyectar(empresa, item, escenario)))
+            cat.serie_real(item), cat.proyectar(proyector, item)))
 
     def resumen_series(self, empresa, modo):
         """
@@ -635,14 +633,8 @@ class EmpresaController(QObject):
         """[(texto, referencia)] de los items a los que se puede apuntar un ajuste."""
         if empresa is None or que == simulacion.INFLACION:
             return []
-        ref = simulacion.referencia
-        if que == simulacion.VENTAS:
-            return [(u.nombre, ref(simulacion.TIPO_UNIDAD, u.id)) for u in empresa.unidades]
-        if que == simulacion.COSTOS:
-            return ([(u.nombre, ref(simulacion.TIPO_UNIDAD, u.id)) for u in empresa.unidades]
-                    + [(c.nombre, ref(simulacion.TIPO_COMPONENTE, c.id))
-                       for c in empresa.componentes_costo])
-        return [(c.nombre, ref(simulacion.TIPO_CUENTA, c.id)) for c in empresa.cuentas_contables]
+        return [(item.nombre, item.referencia())
+                for item in categoria_economica(que).items(empresa)]
 
     def _nombre_item_de_ajuste(self, empresa, ajuste):
         if ajuste.item is not None:
