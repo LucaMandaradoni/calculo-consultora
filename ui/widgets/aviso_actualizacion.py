@@ -1,12 +1,14 @@
 """
 `AvisoActualizacion`: franja arriba de la página que ofrece la versión nueva,
-muestra el avance de la descarga y cuenta cómo terminó. Acompaña el zoom y el
-texto baja de renglón si no entra.
+muestra el avance de la descarga y cuenta cómo terminó. Acompaña el zoom: si no
+entra todo en un renglón, los botones pasan abajo del texto.
 """
 
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton
+from PySide6.QtWidgets import (
+    QBoxLayout, QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QSizePolicy, QWidget,
+)
 
 from ui.helpers.escala import escala
 from ui.helpers.tema import tema
@@ -18,7 +20,9 @@ class AvisoActualizacion(QFrame):
         super().__init__()
         self.control = control
         self.setObjectName("AvisoActualizacion")
-        lay = QHBoxLayout(self)
+        # Se adapta al ancho de la ventana, nunca la ensancha.
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        lay = self.lay = QBoxLayout(QBoxLayout.LeftToRight, self)
         lay.setContentsMargins(12, 6, 8, 6)
         lay.setSpacing(10)
         self.lbl = QLabel()
@@ -30,9 +34,13 @@ class AvisoActualizacion(QFrame):
         self.btn_cerrar = QPushButton()
         self.btn_cerrar.clicked.connect(control.descartar)
         lay.addWidget(self.lbl, stretch=1)
+        self.botones = QWidget()
+        fila = QHBoxLayout(self.botones)
+        fila.setContentsMargins(0, 0, 0, 0)
         for boton in (self.btn_actualizar, self.btn_cerrar):
             boton.setCursor(Qt.PointingHandCursor)
-            lay.addWidget(boton, alignment=Qt.AlignVCenter)
+            fila.addWidget(boton)
+        lay.addWidget(self.botones)
 
         control.cambiado.connect(self.pintar)
         tema.cambiado.connect(self._aplicar_tema)
@@ -57,7 +65,23 @@ class AvisoActualizacion(QFrame):
                                     else "Actualizar" if c.se_instala_sola else "Descargar")
         self.btn_cerrar.setVisible(estado not in (c.BUSCANDO, c.DESCARGANDO))
         self.btn_cerrar.setText("Más tarde" if estado == c.DISPONIBLE else "Cerrar")
+        self.botones.setVisible(estado not in (c.BUSCANDO, c.DESCARGANDO))
         self.setVisible(estado != c.NADA)
+        self._acomodar()
+
+    def _acomodar(self):
+        """Botones al costado si al texto le queda lugar para leerse; si no, abajo."""
+        m = self.lay.contentsMargins()
+        libre = (self.width() - m.left() - m.right() - self.lay.spacing()
+                 - self.botones.sizeHint().width())
+        abajo = libre < escala.px(260) and not self.botones.isHidden()
+        self.lay.setDirection(QBoxLayout.TopToBottom if abajo else QBoxLayout.LeftToRight)
+        self.lay.setAlignment(self.botones, Qt.AlignLeft if abajo else Qt.AlignVCenter)
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        if evento.oldSize().width() != evento.size().width():
+            self._acomodar()
 
     def _actualizar(self):
         c = self.control
@@ -93,3 +117,4 @@ class AvisoActualizacion(QFrame):
             QPushButton#principal {{ color: {c['sobre_primario']}; background: {c['primario']}; }}
             QPushButton:focus {{ border-width: 2px; }}
         """)
+        self._acomodar()

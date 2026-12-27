@@ -196,25 +196,35 @@ class TestControl(_ConDatos):
 
     def test_el_cartel_entra_con_mucho_zoom(self):
         self.addCleanup(setattr, escala, "factor", escala.factor)
-        escala.factor = 2.2
         pagina = QWidget()
         self.addCleanup(pagina.deleteLater)
         lay = QVBoxLayout(pagina)
         aviso = AvisoActualizacion(self.control)
         lay.addWidget(aviso)
         lay.addStretch()
-        pagina.resize(860, 640)
         self.assertFalse(aviso.isVisibleTo(pagina))
-        pagina.show()
         self.control.al_abrir()
-        for estado in (Control.DISPONIBLE, Control.DESCARGANDO):
-            self.control._pasar_a(estado)
-            for _ in range(5):
-                self.app.processEvents()
-            self.assertTrue(aviso.isVisible())
-            self.assertLessEqual(aviso.minimumSizeHint().width(), 860)
-            self.assertGreaterEqual(aviso.lbl.height(),
-                                    aviso.lbl.heightForWidth(aviso.lbl.width()))
+        # Ventana normal, y la más angosta posible con el zoom al máximo. El ancho
+        # de la letra cambia entre Windows y Linux: 500 px fuerza el caso apretado.
+        for zoom, ancho in ((1.0, 1200), (2.2, 860), (2.2, 500)):
+            escala.factor = zoom
+            aviso._aplicar_tema()
+            pagina.resize(ancho, 640)
+            pagina.show()
+            for estado in (Control.DISPONIBLE, Control.DESCARGANDO):
+                self.control._pasar_a(estado)
+                for _ in range(5):
+                    self.app.processEvents()
+                with self.subTest(zoom=zoom, ancho=ancho, estado=estado):
+                    self.assertTrue(aviso.isVisible())
+                    self.assertEqual(pagina.width(), ancho)      # no estira la ventana
+                    self.assertGreaterEqual(aviso.lbl.height(),
+                                            aviso.lbl.heightForWidth(aviso.lbl.width()))
+                    for boton in (aviso.btn_actualizar, aviso.btn_cerrar):
+                        if boton.isVisible():
+                            self.assertGreaterEqual(boton.width(), boton.sizeHint().width())
+                            derecha = boton.mapTo(aviso, boton.rect().topRight()).x()
+                            self.assertLess(derecha, aviso.width())
         self.control.descartar()
         self.assertFalse(aviso.isVisible())
 
