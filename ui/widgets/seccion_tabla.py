@@ -6,7 +6,7 @@ importarla desde ahi (una tab dependiendo de otra solo para reusar un widget).
 Como es un widget y no una pantalla, su lugar es `ui/widgets/`.
 """
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QAbstractItemView, QHBoxLayout, QLabel, QSizePolicy, QTableView, QVBoxLayout,
     QWidget,
@@ -71,6 +71,8 @@ class SeccionTablaMensual(QWidget):
         cabecera.addWidget(self.selector_periodo)
 
         self.tabla = self._crear_tabla(model)
+        # Si lo pegado sigue en meses ocultos, se pasa a ver el año completo.
+        self.tabla.mostrar_columnas_ocultas = lambda: periodo.set_clave("anio")
         if eliminar:
             self._configurar_eliminar(*eliminar)
         # La fila TOTAL va en una vista aparte, pegada debajo de la tabla: así
@@ -306,6 +308,17 @@ class SeccionTablaMensual(QWidget):
     def resizeEvent(self, evento):
         super().resizeEvent(evento)
         self._alinear_pie()
+
+    def elegir_item(self, item):
+        """Deja elegido el nombre de `item`, a la vista y con el teclado en la tabla."""
+        fila = next((f for f, otro in enumerate(self.model.items) if otro is item), None)
+        if fila is None:
+            return
+        self.tabla.setCurrentIndex(self.model.index(fila, 0))
+        self.tabla.setFocus()
+        # La tabla recién toma su alto nuevo cuando Qt acomoda la ventana.
+        QTimer.singleShot(0, self.tabla, lambda: self.tabla.scrollTo(
+            self.model.index(fila, 0), QAbstractItemView.PositionAtTop))
 
     def item_de_fila(self, fila):
         if fila is None or fila < 0 or self.model.es_fila_total(fila):

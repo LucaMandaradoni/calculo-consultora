@@ -140,22 +140,25 @@ class TabAnioPasado(TabEconomica):
     # ---------------------------------- CRUD ----------------------------------
 
     def _crear_unidad(self):
-        self.acciones.crear("Nueva unidad", lambda id_emp, nombre:
-                            self.controller.crear_unidad(id_emp, nombre, [], [], []))
+        self.acciones.crear(
+            "Crear unidades", "Unidad", self.seccion_ventas,
+            lambda id_emp, nombre: self.controller.crear_unidad(id_emp, nombre, [], [], []))
 
     def _eliminar_unidad(self, unidad):
         self.acciones.eliminar(unidad, self.empresa.unidades, "Eliminar unidad")
 
     def _crear_cuenta(self):
-        self.acciones.crear("Nueva cuenta contable", lambda id_emp, nombre:
-                            self.controller.crear_cuenta_contable(id_emp, nombre, []))
+        self.acciones.crear(
+            "Crear cuentas", "Cuenta", self.seccion_gastos,
+            lambda id_emp, nombre: self.controller.crear_cuenta_contable(id_emp, nombre, []))
 
     def _eliminar_cuenta(self, cuenta):
         self.acciones.eliminar(cuenta, self.empresa.cuentas_contables, "Eliminar cuenta contable")
 
     def _crear_componente(self):
-        self.acciones.crear("Nuevo componente de costo",
-                            self.controller.crear_componente_costo)
+        self.acciones.crear(
+            "Crear componentes de costo", "Componente", self.seccion_costos,
+            self.controller.crear_componente_costo)
 
     @staticmethod
     def _opcion_eliminar_costo(item):

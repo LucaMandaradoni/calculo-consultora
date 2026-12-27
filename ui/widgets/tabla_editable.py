@@ -6,6 +6,7 @@
 - Ctrl+C / Ctrl+X / Ctrl+V copian, cortan y pegan con el mismo formato que usa
   Excel en el portapapeles (columnas separadas por tab, filas por salto de
   línea), así que se puede ir y venir entre la app y una planilla.
+- Si lo pegado trae más meses de los que se ven, se cargan también los ocultos.
 - Clic derecho (o la tecla Menú / Shift+F10) abre el menú de siempre: Cortar,
   Copiar, Pegar y, si la tabla lo permite, «Eliminar <unidad / cuenta / …>».
 - Supr borra el contenido de las celdas elegidas (los números quedan en 0).
@@ -65,6 +66,9 @@ def leer_bloque(texto):
 
 class TablaEditable(QTableView):
 
+    #: Último bloque copiado desde la app: puede traer «Total» y porcentajes.
+    _bloque_copiado = None
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setSelectionMode(QAbstractItemView.ExtendedSelection)
@@ -77,6 +81,8 @@ class TablaEditable(QTableView):
         #: la opción; `eliminar_fila(fila)` hace la baja (con su confirmación).
         self.opcion_eliminar = None
         self.eliminar_fila = None
+        #: Se llama si lo pegado cae en columnas ocultas, para que queden a la vista.
+        self.mostrar_columnas_ocultas = None
 
     # =====================================================
     # ENTER BAJA A LA FILA SIGUIENTE (como en Excel)
@@ -173,7 +179,9 @@ class TablaEditable(QTableView):
                 celdas.append(texto_para_excel(index.data(Qt.EditRole),
                                                index.data(Qt.DisplayRole)))
             lineas.append("\t".join(c.replace("\t", " ").replace("\n", " ") for c in celdas))
-        QApplication.clipboard().setText("\n".join(lineas) + "\n")
+        texto = "\n".join(lineas) + "\n"
+        TablaEditable._bloque_copiado = leer_bloque(texto)
+        QApplication.clipboard().setText(texto)
 
     def cortar_seleccion(self):
         self.copiar_seleccion()
@@ -198,12 +206,10 @@ class TablaEditable(QTableView):
             filas_pegadas, columnas_pegadas = filas, columnas
         else:
             # Un bloque: arranca en la esquina superior izquierda de lo elegido y
-            # se extiende por las filas y columnas VISIBLES (salteando los meses
-            # que oculta la vista por semestre y la fila TOTAL).
+            # se extiende hacia abajo (sin la fila TOTAL) y hacia la derecha.
             filas_pegadas = [f for f in self._filas_visibles(filas[0])
                              if not self._es_fila_total(f)][:len(bloque)]
-            ancho = max(len(f) for f in bloque)
-            columnas_pegadas = self._columnas_visibles(columnas[0])[:ancho]
+            columnas_pegadas = self._columnas_para_pegar(columnas[0], bloque)
             destinos = []
             for r, fila in enumerate(filas_pegadas):
                 for c, col in enumerate(columnas_pegadas):
@@ -214,7 +220,30 @@ class TablaEditable(QTableView):
             for index, texto in destinos:
                 self._escribir(index, texto)
 
+        if self.mostrar_columnas_ocultas and any(map(self.isColumnHidden, columnas_pegadas)):
+            self.mostrar_columnas_ocultas()
         self._seleccionar(filas_pegadas, columnas_pegadas)
+
+    def _columnas_para_pegar(self, desde, bloque):
+        """
+        Columnas donde cae `bloque`: las VISIBLES desde `desde`. Pero si trae más
+        meses de los que se ven (los doce, con la vista en un semestre), van
+        también los ocultos: antes la mitad del año se perdía sin aviso.
+        """
+        modelo = self.model()
+        ancho = max(len(fila) for fila in bloque)
+        no_trae = getattr(modelo, "columnas_que_no_trae", lambda *_: [])(desde, bloque)
+        todas = [c for c in range(desde, modelo.columnCount()) if c not in no_trae]
+        visibles = [c for c in todas if not self.isColumnHidden(c)]
+        mes_de = getattr(modelo, "mes_de_columna", None)
+        if mes_de is None:
+            return visibles[:ancho]
+        # Lo copiado de la app puede incluir «Total» y los %; lo de Excel, no.
+        lugar = len(visibles)
+        if bloque != TablaEditable._bloque_copiado:
+            ultimo_mes = max((c for c in visibles if mes_de(c) is not None), default=-1)
+            lugar = sum(c <= ultimo_mes for c in visibles)
+        return (visibles if ancho <= lugar else todas)[:ancho]
 
     def _es_fila_total(self, fila):
         es_total = getattr(self.model(), "es_fila_total", None)
