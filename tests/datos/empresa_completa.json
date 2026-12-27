@@ -1,0 +1,50 @@
+{
+  "id": 7, "nombre": "Empresa completa", "margen": 80.0, "rent_neta_deseada_mensual": 1200.0,
+  "inflaciones_mensuales": [3, 2.5, 2, 2, 1.5, 1.5, 1, 1, 1.2, 1.3, 1.4, 1.5],
+  "inflacion_dic_anterior": 3.5,
+  "inflaciones_mensuales_reales": [2.8, 2.9, 3.1, null, null, null, null, null, null, null, null, null],
+  "inflacion_dic_anterior_real": 2.7,
+  "modo_inflacion_rubro": "calculada", "inflacion_rubro_manual": 12.0,
+  "cotizacion_dolar": 1450.0, "moneda_ganancia": "USD",
+  "modo_gasto_mensual": "auto", "gasto_mensual_manual": 50000.0, "anio_base": 2026, "historial": [],
+  "unidades_de_negocio": [
+    {"id": 1, "nombre": "Local", "crecimiento": 5,
+     "ventas_pasadas": [100000, 110000, 120500.5, 98000, 99000, 101000, 130000, 125000, 119000, 121000, 140000, 180000],
+     "ventas_reales": [115000, 121000, 133000, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+     "costos": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "modo_costos": "porcentaje", "porcentaje_costo": 42.5,
+     "costos_reales": [50000, 52000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "modo_costos_reales": "manual", "porcentaje_costos_reales": 0},
+    {"id": 2, "nombre": "Plataformas", "crecimiento": 0.1,
+     "ventas_pasadas": [20000, 21000, 22000, 23000, 24000, 25000, 26000, 27000, 28000, 29000, 30000, 31000],
+     "ventas_reales": [25000, -300, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+     "costos": [9000, 9100, 9200, 9300, 9400, 9500, 9600, 9700, 9800, 9900, 10000, 10100],
+     "modo_costos_reales": "porcentaje", "porcentaje_costos_reales": 37}
+  ],
+  "componentes_costo": [
+    {"id": 1, "nombre": "Fletes", "modo_costos": "porcentaje", "porcentaje_costo": 3.3,
+     "modo_costos_reales": "porcentaje", "porcentaje_costos_reales": 4},
+    {"id": 2, "nombre": "Embalaje", "crecimiento": 2, "costos": [700, 710, 720],
+     "costos_reales": [800, 0, 810]}
+  ],
+  "cuentas_contables": [
+    {"id": 1, "nombre": "Alquiler", "gastos_mensuales": [9000, 9000, 9000, 9500, 9500, 9500, 9900, 9900, 9900, 10300, 10300, 10300],
+     "gastos_reales": [11000, 11000, 11500, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+    {"id": 4, "nombre": "Sueldos", "gastos_mensuales": [15000, 15000, 15000, 16000, 16000, 24000, 17000, 17000, 17000, 18000, 18123.45, 27000],
+     "gastos_reales": [19000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}
+  ],
+  "rubros": [
+    {"id": 1, "nombre": "Materias primas", "incidencia": 60, "elementos": [
+      {"id": 1, "nombre": "Harina", "incidencia": 70, "precio_enero": 100, "precio_diciembre": 131},
+      {"id": 2, "nombre": "Aceite", "incidencia": 30, "precio_enero": 250, "precio_diciembre": 290}]},
+    {"id": 2, "nombre": "Servicios", "incidencia": 40, "elementos": [
+      {"id": 1, "nombre": "Luz", "incidencia": 100, "precio_enero": 80, "precio_diciembre": 99}]}
+  ],
+  "escenarios": [
+    {"id": 1, "nombre": "Mezcla", "ajustes": [
+      {"que": "ventas", "valor": -10, "desde_mes": 3, "hasta_mes": 11, "item": "unidad:1"},
+      {"que": "costos", "valor": 5, "desde_mes": 0, "hasta_mes": 5, "item": "componente:1"},
+      {"que": "costos", "valor": 2, "desde_mes": 0, "hasta_mes": 11, "item": null},
+      {"que": "gastos", "valor": -15, "desde_mes": 6, "hasta_mes": 11, "item": "cuenta:4"},
+      {"que": "inflacion", "valor": 1.5, "desde_mes": 2, "hasta_mes": 8, "item": null}]},
+    {"id": 2, "nombre": "Sin ajustes", "ajustes": []}
+  ]
+}

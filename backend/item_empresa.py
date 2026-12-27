@@ -21,6 +21,10 @@ class ItemIdentificable:
     #: Como se lo nombra en la interfaz.
     ETIQUETA = "Item"
 
+    #: Prefijo de `referencia()`. Solo lo definen los items que un escenario
+    #: puede ajustar: unidades, componentes de costo y cuentas contables.
+    TIPO = None
+
     def __init__(self, data):
         self.id = data.get("id")
         self.nombre = data.get("nombre", self.NOMBRE_POR_DEFECTO)
@@ -33,6 +37,13 @@ class ItemIdentificable:
 
     def nombre_de_tabla(self):
         return self.ETIQUETA
+
+    def referencia(self):
+        """
+        "unidad:3". Unidades y componentes numeran sus ids por separado, asi que
+        el id solo no alcanza para saber de que item se habla.
+        """
+        return f"{self.TIPO}:{self.id}"
 
     def __repr__(self):
         return f"{type(self).__name__}(nombre='{self.nombre}')"

@@ -77,7 +77,7 @@ class TablaCostosProyeccionModel(TablaCostosModel):
     Costos PROYECTADOS con las columnas Modo + % Costo (iguales que las demás
     tablas de costos), pero SÓLO LECTURA: los meses muestran la proyección y no
     se edita nada. El modo y el porcentaje se leen del costo base del año pasado
-    —determinan cómo se proyecta cada fila (ver `Empresa.proyectar_costos`)— y se
+    —determinan cómo se proyecta cada fila (ver `Proyector.costos`)— y se
     muestran como texto porque el modelo no recibe `set_modo_fn`/`set_porcentaje_fn`.
     """
 

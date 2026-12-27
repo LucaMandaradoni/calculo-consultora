@@ -101,7 +101,7 @@ class ItemDeCosto(ItemIdentificable):
     def base_ventas_reales(self):
         raise NotImplementedError
 
-    def base_ventas_proyectadas(self, empresa, escenario=None):
+    def base_ventas_proyectadas(self, proyector):
         """Ventas proyectadas sobre las que se aplica el «% sobre ventas»."""
         raise NotImplementedError
 

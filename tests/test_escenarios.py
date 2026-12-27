@@ -8,9 +8,8 @@ from backend.categoria import TODAS
 from backend.empresa import Empresa
 from backend.escenario_simulado import (
     COSTOS, GASTOS, INFLACION, VENTAS, Ajuste, EscenarioSimulado,
-    calcular_resultados, estado_de_resultados, referencia,
+    calcular_resultados, estado_de_resultados,
 )
-from backend.serie_mensual import SerieMensual
 
 
 def empresa_de_prueba(costo_porcentual=False):
@@ -37,11 +36,7 @@ def empresa_de_prueba(costo_porcentual=False):
 
 def proyeccion_actual(empresa):
     """Lo que hoy muestra la pestaña Proyección (camino del controlador)."""
-    return {
-        cat.nombre: SerieMensual.sumatoria(
-            cat.items(empresa), lambda item, cat=cat: cat.proyectar(empresa, item))
-        for cat in TODAS
-    }
+    return {cat.nombre: empresa.proyector().total(cat) for cat in TODAS}
 
 
 class TestCostoPorcentualPorUnidad(unittest.TestCase):
@@ -131,7 +126,7 @@ class TestAjustes(unittest.TestCase):
         self.assertEqual(r[VENTAS], self.base[VENTAS])
 
     def test_ajuste_a_una_sola_cuenta(self):
-        r = self.escenario(Ajuste(GASTOS, -50, item=referencia("cuenta", 1)))
+        r = self.escenario(Ajuste(GASTOS, -50, item=self.empresa.cuentas_contables[0].referencia()))
         alquiler = self.empresa.proyectar_gastos(self.empresa.cuentas_contables[0])
         self.assertAlmostEqual(r[GASTOS].total(), self.base[GASTOS].total() - alquiler.total() / 2)
 
@@ -174,7 +169,7 @@ class TestPersistencia(unittest.TestCase):
         empresa = empresa_de_prueba()
         esc = empresa.agregar_escenario("Recorte")
         esc.agregar_ajuste(Ajuste(GASTOS, -10, desde_mes=3))
-        esc.agregar_ajuste(Ajuste(VENTAS, 5, 6, 11, item=referencia("unidad", 2)))
+        esc.agregar_ajuste(Ajuste(VENTAS, 5, 6, 11, item=empresa.unidades[1].referencia()))
         copia = Empresa(json.loads(json.dumps(empresa.to_dict())))
         self.assertEqual(len(copia.escenarios), 1)
         self.assertEqual(copia.escenarios[0].to_dict(), esc.to_dict())

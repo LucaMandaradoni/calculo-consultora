@@ -13,6 +13,7 @@ class UnidadDeNegocio(ItemDeCosto):
 
     NOMBRE_POR_DEFECTO = None
     ETIQUETA = "Unidad"
+    TIPO = "unidad"
 
     ventas_pasadas = CampoSerie()
     ventas_reales = CampoSerie()
@@ -38,8 +39,8 @@ class UnidadDeNegocio(ItemDeCosto):
     def base_ventas_reales(self):
         return self.ventas_reales
 
-    def base_ventas_proyectadas(self, empresa, escenario=None):
-        return empresa.proyectar_ventas(self, escenario)
+    def base_ventas_proyectadas(self, proyector):
+        return proyector.ventas(self)
 
     # ------------------------------ ventas ------------------------------
 

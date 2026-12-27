@@ -27,7 +27,9 @@ Varios ajustes sobre lo mismo se acumulan (−10 % y −5 % dan −14,5 %; los
 puntos de inflacion se suman).
 """
 
+from backend.categoria import TODAS
 from backend.item_empresa import ItemIdentificable
+from backend.proyector import Proyector
 from backend.serie_mensual import SerieMensual
 from helpers.calendario import MESES_DEL_ANIO
 
@@ -43,20 +45,10 @@ QUE_AJUSTA = {
     INFLACION: "Inflación",
 }
 
-#: Prefijo de la referencia a un item ("unidad:3"). Las unidades y los
-#: componentes de costo tienen ids independientes, por eso hace falta el tipo.
-TIPO_UNIDAD = "unidad"
-TIPO_COMPONENTE = "componente"
-TIPO_CUENTA = "cuenta"
-
 MESES_LARGOS = [
     "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
     "agosto", "septiembre", "octubre", "noviembre", "diciembre",
 ]
-
-
-def referencia(tipo, id_item):
-    return f"{tipo}:{id_item}"
 
 
 def _numero(texto, por_defecto=0.0):
@@ -83,7 +75,7 @@ class Ajuste:
         self.valor = float(valor)
         self.desde_mes = max(0, min(int(desde_mes), MESES_DEL_ANIO - 1))
         self.hasta_mes = max(self.desde_mes, min(int(hasta_mes), MESES_DEL_ANIO - 1))
-        # None = todos los items de la categoria; si no, "tipo:id".
+        # None = todos los items de la categoria; si no, su `referencia()` ("tipo:id").
         self.item = None if que == INFLACION else item
 
     @classmethod
@@ -234,48 +226,44 @@ class EscenarioSimulado(ItemIdentificable):
         return calcular_resultados(empresa, self)
 
 
-def calcular_resultados(empresa, escenario=None):
+class ProyectorSimulado(Proyector):
     """
-    Proyeccion de la empresa con un escenario aplicado (o la base si es None).
+    La proyeccion de siempre con los ajustes de un escenario encima. Hereda
+    todas las reglas de `Proyector`; aca solo se aplican los factores.
 
-    Repite la regla de `Empresa.proyectar_costos` («% sobre ventas» = % de las
-    ventas proyectadas de la propia unidad, o de las totales si es un
-    componente) pero sobre las ventas ya ajustadas.
+    El «% sobre ventas» no necesita nada especial: se calcula sobre las ventas de
+    este mismo proyector, que ya vienen ajustadas.
     """
-    inflacion = empresa.escenario_proyectado()
-    if escenario is not None:
+
+    def __init__(self, empresa, escenario):
+        super().__init__(empresa)
+        self.escenario = escenario
         puntos = escenario.puntos_de_inflacion()
         if not puntos.esta_vacia():
-            inflacion = inflacion.con_puntos_extra(puntos)
+            self.inflacion = self.inflacion.con_puntos_extra(puntos)
 
-    def factores(que, ref):
-        if escenario is None:
-            return SerieMensual([1.0] * MESES_DEL_ANIO)
-        return escenario._factores(que, ref)
+    def _ajustada(self, que, item, serie):
+        return serie.escalada(self.escenario._factores(que, item.referencia()))
 
-    ventas_por_unidad = {
-        u.id: empresa.proyectar_ventas(u, inflacion).escalada(factores(VENTAS, referencia(TIPO_UNIDAD, u.id)))
-        for u in empresa.unidades
-    }
-    ventas = SerieMensual.sumatoria(ventas_por_unidad.values(), lambda serie: serie)
+    def ventas(self, unidad):
+        return self._ajustada(VENTAS, unidad, super().ventas(unidad))
 
-    costos = SerieMensual.cero()
-    items = [(TIPO_UNIDAD, u) for u in empresa.unidades]
-    items += [(TIPO_COMPONENTE, c) for c in empresa.componentes_costo]
-    for tipo, item in items:
+    def costos(self, item):
         if item.costo_base.es_porcentual():
-            base = ventas_por_unidad[item.id] if tipo == TIPO_UNIDAD else ventas
-            costo = base.porcentaje_de(item.porcentaje_costo)
+            # Sin redondear a centavos: todavia falta aplicarle el ajuste.
+            costo = self._costo_sobre_ventas(item)
         else:
-            costo = empresa.proyectar_costos(item, inflacion)
-        costos = costos + costo.escalada(factores(COSTOS, referencia(tipo, item.id)))
+            costo = super().costos(item)
+        return self._ajustada(COSTOS, item, costo)
 
-    gastos = SerieMensual.cero()
-    for cuenta in empresa.cuentas_contables:
-        gasto = empresa.proyectar_gastos(cuenta, inflacion)
-        gastos = gastos + gasto.escalada(factores(GASTOS, referencia(TIPO_CUENTA, cuenta.id)))
+    def gastos(self, cuenta):
+        return self._ajustada(GASTOS, cuenta, super().gastos(cuenta))
 
-    return {VENTAS: ventas, COSTOS: costos, GASTOS: gastos}
+
+def calcular_resultados(empresa, escenario=None):
+    """Series de la empresa con un escenario aplicado (o la base si es None)."""
+    proyector = ProyectorSimulado(empresa, escenario or EscenarioSimulado({}))
+    return {categoria.nombre: proyector.total(categoria) for categoria in TODAS}
 
 
 def estado_de_resultados(series):

@@ -14,6 +14,7 @@ class ComponenteCosto(ItemDeCosto):
 
     NOMBRE_POR_DEFECTO = "Componente"
     ETIQUETA = "Componente"
+    TIPO = "componente"
 
     def __init__(self, data):
         super().__init__(data)
@@ -32,5 +33,5 @@ class ComponenteCosto(ItemDeCosto):
             return SerieMensual.cero()
         return self._empresa.total_mensual_ventas_reales()
 
-    def base_ventas_proyectadas(self, empresa, escenario=None):
-        return empresa.total_ventas_proyectadas(escenario)
+    def base_ventas_proyectadas(self, proyector):
+        return proyector.total_ventas()
