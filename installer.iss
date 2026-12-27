@@ -3,18 +3,30 @@
   #define MyAppVersion "1.0"
 #endif
 
+#define Nombre "Proyección económica Ainstein & Asociados"
+; Para los íconos: Windows corta los nombres largos.
+#define NombreCorto "Proyección Ainstein"
+
 [Setup]
-; No cambiar AppId: es lo que hace que una versión nueva reemplace a la anterior.
+; El programa se llamó «Consultora Pro». Siguen con ese nombre, y no hay que
+; cambiarlos: AppId (hace que una versión nueva reemplace a la anterior), el .exe,
+; ConsultoraPro_Setup.exe (lo buscan las apps ya instaladas para actualizarse) y
+; la carpeta de datos %APPDATA%\ConsultoraPro.
 AppId=Consultora Pro
-AppName=Consultora Pro
+AppName={#Nombre}
 AppVersion={#MyAppVersion}
 AppPublisher=Ainstein & Asociados
+UninstallDisplayName={#Nombre}
 UninstallDisplayIcon={app}\ConsultoraPro.exe
 ; Instalación por usuario (%LOCALAPPDATA%\Programs): así las actualizaciones no
 ; piden la contraseña de administrador.
 PrivilegesRequired=lowest
-DefaultDirName={autopf}\Consultora Pro
-DefaultGroupName=Consultora Pro
+; Sólo para instalaciones nuevas: al actualizar se sigue usando la carpeta que había.
+DefaultDirName={autopf}\Proyeccion Ainstein
+DefaultGroupName={#NombreCorto}
+; Que el menú Inicio tome el nombre nuevo también al actualizar.
+UsePreviousGroup=no
+DisableProgramGroupPage=yes
 OutputDir=installer_output
 OutputBaseFilename=ConsultoraPro_Setup
 Compression=lzma
@@ -23,12 +35,18 @@ SolidCompression=yes
 [Files]
 Source: "dist\ConsultoraPro\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+; Íconos con el nombre anterior: sin esto quedarían repetidos al actualizar.
+[InstallDelete]
+Type: files; Name: "{autodesktop}\Consultora Pro.lnk"
+Type: files; Name: "{autoprograms}\Consultora Pro\Consultora Pro.lnk"
+Type: dirifempty; Name: "{autoprograms}\Consultora Pro"
+
 [Icons]
-Name: "{group}\Consultora Pro"; Filename: "{app}\ConsultoraPro.exe"
-Name: "{autodesktop}\Consultora Pro"; Filename: "{app}\ConsultoraPro.exe"
+Name: "{group}\{#NombreCorto}"; Filename: "{app}\ConsultoraPro.exe"
+Name: "{autodesktop}\{#NombreCorto}"; Filename: "{app}\ConsultoraPro.exe"
 
 [Run]
-Filename: "{app}\ConsultoraPro.exe"; Description: "Abrir Consultora Pro"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\ConsultoraPro.exe"; Description: "Abrir {#NombreCorto}"; Flags: nowait postinstall skipifsilent
 ; Actualización lanzada por la app: la vuelve a abrir al terminar.
 Filename: "{app}\ConsultoraPro.exe"; Flags: nowait; Check: EsActualizacion
 
@@ -86,7 +104,7 @@ begin
     CopyFile(Carpeta, Datos + '\empresas.json', True);
   end;
 
-  if SuppressibleMsgBox('Hay una versión anterior de Consultora Pro instalada para toda la PC.' + #13#10#13#10 +
+  if SuppressibleMsgBox('Hay una versión anterior de este programa (Consultora Pro) instalada para toda la PC.' + #13#10#13#10 +
       'Conviene quitarla para que no queden dos íconos. Tus datos no se borran. ' +
       'Windows va a pedir permiso de administrador por única vez.' + #13#10#13#10 +
       '¿Quitarla ahora?', mbConfirmation, MB_YESNO, IDYES) = IDYES then

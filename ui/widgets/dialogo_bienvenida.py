@@ -13,7 +13,7 @@ class DialogoBienvenida(QDialog):
     CREAR = 1
     EJEMPLO = 2
 
-    def __init__(self, parent=None, nombre_app="Consultora Pro"):
+    def __init__(self, parent, nombre_app):
         super().__init__(parent)
         self.setWindowTitle("Nueva empresa")
         self.setModal(True)
@@ -24,6 +24,7 @@ class DialogoBienvenida(QDialog):
         lay.setSpacing(10)
         titulo = QLabel(f"Bienvenido a {nombre_app}")
         titulo.setStyleSheet("font-size: 16px; font-weight: 600;")
+        titulo.setWordWrap(True)
         lay.addWidget(titulo)
         lay.addWidget(QLabel("Para empezar, escribí el nombre de la empresa:"))
 

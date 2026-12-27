@@ -28,6 +28,13 @@ También se puede consultar a mano desde el menú de la empresa › **Buscar act
   protegió su PC», y algún antivirus puede frenar también la actualización.
 - **La versión portable (.zip) no se actualiza sola**: el botón abre la página de descarga.
 
+## El nombre «Consultora Pro»
+
+Hasta la 1.1.92 el programa se llamaba así. Al cambiarlo quedaron a propósito con el nombre
+anterior el instalador (`ConsultoraPro_Setup.exe`), el ejecutable, el `AppId` de `installer.iss`
+y la carpeta de datos: si se cambian, las apps instaladas dejan de encontrar las actualizaciones,
+se instala un segundo programa o se pierden de vista los datos.
+
 ## Copias de seguridad
 
 Antes de cada actualización los datos se copian a

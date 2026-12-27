@@ -1,4 +1,4 @@
-# Cálculo Consultora
+# Proyección económica Ainstein & Asociados
 
 **Aplicación de escritorio para proyección económica y seguimiento presupuestario de empresas.**
 
