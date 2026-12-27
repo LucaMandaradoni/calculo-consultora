@@ -29,6 +29,7 @@ from ui.helpers.periodo import periodo
 from ui.helpers.tablas import hacer_tabla_proporcional
 from ui.helpers.tema import tema
 from ui.widgets.boton_ayuda import BotonAyuda
+from ui.widgets.grilla_fluida import GrillaFluida
 from ui.widgets.selector_periodo import SelectorPeriodo
 
 SUBTITULO = (
@@ -271,9 +272,8 @@ class ResumenEscenario(QWidget):
 
     def __init__(self):
         super().__init__()
-        lay = QHBoxLayout(self)
+        lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 8, 0, 0)
-        lay.setSpacing(12)
 
         self.card_texto = QFrame()
         self.card_texto.setObjectName("TarjetaResumen")
@@ -289,7 +289,6 @@ class ResumenEscenario(QWidget):
         for lbl in (self.lbl_titulo_texto, self.lbl_titular, self.lbl_frases):
             lt.addWidget(lbl)
         lt.addStretch()
-        lay.addWidget(self.card_texto, stretch=10)
 
         self.card_grafico = QFrame()
         self.card_grafico.setObjectName("TarjetaResumen")
@@ -301,7 +300,10 @@ class ResumenEscenario(QWidget):
         lg.addWidget(self.lbl_titulo_grafico)
         lg.addWidget(self.grafico)
         lg.addStretch()
-        lay.addWidget(self.card_grafico, stretch=11)
+        # Con zoom alto, el gráfico pasa debajo del texto.
+        lay.addWidget(GrillaFluida((self.card_texto, self.card_grafico), (2, 1),
+                                   ancho_minimo=370))
+        lay.addStretch()
         self._tono = None
 
     def pintar(self, base, esc):
@@ -575,7 +577,6 @@ class TabEscenarios(QWidget):
     def _crear_panel_lista(self):
         self.panel_lista = QFrame()
         self.panel_lista.setObjectName("PanelEscenarios")
-        self.panel_lista.setFixedWidth(240)
         lay = QVBoxLayout(self.panel_lista)
         lay.setContentsMargins(12, 12, 12, 12)
         lay.setSpacing(8)
@@ -644,6 +645,7 @@ class TabEscenarios(QWidget):
         pa.setSpacing(8)
         cab = QHBoxLayout()
         self.lbl_ajustes = QLabel("Ajustes")
+        self.lbl_ajustes.setWordWrap(True)
         self.btn_agregar = QPushButton("➕  Agregar ajuste")
         self.btn_agregar.setCursor(Qt.PointingHandCursor)
         self.btn_agregar.clicked.connect(self._agregar_ajuste)
@@ -678,17 +680,13 @@ class TabEscenarios(QWidget):
         # --- tarjetas ---
         # En «En simple» las tarjetas se ocultan: el gráfico antes/después ya
         # muestra esos números y así todo entra sin scroll en una notebook.
-        self.panel_tarjetas = QWidget()
-        fila_tarjetas = QHBoxLayout(self.panel_tarjetas)
-        fila_tarjetas.setContentsMargins(0, 0, 0, 0)
-        fila_tarjetas.setSpacing(12)
         self.card_neta = TarjetaResultado("Renta neta anual")
         self.card_margen = TarjetaResultado("Margen neto")
         self.card_ventas = TarjetaResultado("Ventas anuales")
         self.card_gastos = TarjetaResultado("Costos + gastos")
         self.tarjetas = (self.card_neta, self.card_margen, self.card_ventas, self.card_gastos)
-        for card in self.tarjetas:
-            fila_tarjetas.addWidget(card)
+        # Con zoom alto, de a dos por fila en vez de achicar la letra.
+        self.panel_tarjetas = GrillaFluida(self.tarjetas, (4, 2, 1), ancho_minimo=185)
         cont.addWidget(self.panel_tarjetas)
 
         # --- comparación anual y mes a mes, como sub-pestañas (antes apiladas:
@@ -774,6 +772,7 @@ class TabEscenarios(QWidget):
     def _aplicar_tema(self):
         c = tema.c
         self.ayuda.aplicar_tema()
+        self.selector_periodo.aplicar_tema()
         panel = (f"background: {c['superficie']}; border: 1px solid {c['borde']}; "
                  f"border-radius: 14px;")
         self.panel_lista.setStyleSheet(f"#PanelEscenarios {{ {panel} }}")
@@ -789,8 +788,10 @@ class TabEscenarios(QWidget):
             QListWidget::item:selected {{ background: {c['primario']}; color: {c['sobre_primario']}; }}
             QListWidget::item:hover:!selected {{ background: {c['hover']}; }}
         """)
-        self.btn_nuevo.setStyleSheet(estilo_boton_primario())
-        self.btn_agregar.setStyleSheet(estilo_boton_primario())
+        self.btn_nuevo.setStyleSheet(estilo_boton_primario(escala.px))
+        self.btn_agregar.setStyleSheet(estilo_boton_primario(escala.px))
+        # La lista crece con el zoom sólo lo que piden su título y sus botones.
+        self.panel_lista.setFixedWidth(max(240, self.panel_lista.minimumSizeHint().width()))
         self.btn_mas.setStyleSheet(
             f"QToolButton {{ background: {c['superficie_alt']}; color: {c['texto']}; "
             f"border: 1px solid {c['borde']}; border-radius: 10px; font-size: {escala.px(16)}px; "

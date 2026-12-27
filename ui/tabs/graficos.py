@@ -1,5 +1,5 @@
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QPainter, QPen, QColor, QFont
+from PySide6.QtGui import QPainter, QPen, QColor
 from PySide6.QtCharts import (
     QChart, QChartView, QLineSeries, QValueAxis, QBarCategoryAxis
 )
@@ -9,11 +9,13 @@ from PySide6.QtWidgets import (
 
 from ui.widgets.banner_aviso import BannerAviso
 from ui.widgets.boton_ayuda import BotonAyuda
+from ui.widgets.grilla_fluida import GrillaFluida
 from ui.helpers.avisos import (
     texto_aviso_datos_reales_corto, texto_aviso_datos_reales_detallado,
 )
 from ui.helpers.tema import tema
 from ui.helpers.formato import formatear_monto
+from ui.helpers.graficos import escalar_letra
 from helpers.calendario import MESES_DEL_ANIO, MESES_NOMBRES, anio_actual
 from ui.helpers.escala import escala
 
@@ -43,20 +45,18 @@ class _GraficoComparativo(QWidget):
         self.categoria = categoria
         self.mayor_es_mejor = mayor_es_mejor
         self.empresa = None
+        self._zoom_aplicado = None   # escala con la que se armó por última vez
 
         self.layout_principal = QVBoxLayout(self)
         self.layout_principal.setContentsMargins(4, 4, 4, 4)
         self.layout_principal.setSpacing(14)
 
         # Fila de tarjetas de resumen
-        self.fila_cards = QHBoxLayout()
-        self.fila_cards.setSpacing(16)
-        self.layout_principal.addLayout(self.fila_cards)
+        self.fila_cards = None
 
         # Contenedor del gráfico
         self.chart_view = QChartView()
         self.chart_view.setRenderHint(QPainter.Antialiasing)
-        self.chart_view.setMinimumHeight(270)
         self.layout_principal.addWidget(self.chart_view)
 
         tema.cambiado.connect(self._on_tema)
@@ -64,6 +64,7 @@ class _GraficoComparativo(QWidget):
 
     def _estilo_chart_view(self):
         c = tema.c
+        self.chart_view.setMinimumHeight(max(270, escala.px(270)))
         self.chart_view.setStyleSheet(
             f"background: {c['superficie']}; border: 1px solid {c['borde']}; border-radius: 14px;"
         )
@@ -73,10 +74,21 @@ class _GraficoComparativo(QWidget):
         if self.empresa is not None:
             self.refrescar(self.empresa)
 
+    def _aplicar_zoom(self):
+        # Las tarjetas y el gráfico se rearman con la letra a la escala nueva.
+        self._on_tema()
+
+    def showEvent(self, evento):
+        # El zoom saltea las sub-pestañas ocultas: al abrirse se pone al día.
+        super().showEvent(evento)
+        if self._zoom_aplicado != escala.factor:
+            self._aplicar_zoom()
+
     # ---- refresco ----
 
     def refrescar(self, empresa):
         self.empresa = empresa
+        self._zoom_aplicado = escala.factor
         datos = self.controller.comparativa_real_vs_proyectado(empresa, self.categoria)
         self._reconstruir_cards(datos)
         self.chart_view.setChart(self._construir_chart(datos))
@@ -84,12 +96,10 @@ class _GraficoComparativo(QWidget):
     # ---- tarjetas ----
 
     def _limpiar_cards(self):
-        while self.fila_cards.count():
-            item = self.fila_cards.takeAt(0)
-            w = item.widget()
-            if w:
-                w.setParent(None)   # quita del árbol de inmediato (evita restos pintados)
-                w.deleteLater()
+        if self.fila_cards is not None:
+            self.fila_cards.setParent(None)   # de inmediato (evita restos pintados)
+            self.fila_cards.deleteLater()
+            self.fila_cards = None
 
     def _reconstruir_cards(self, datos):
         self._limpiar_cards()
@@ -97,12 +107,13 @@ class _GraficoComparativo(QWidget):
 
         hay_real = bool(datos["meses_con_real"])
 
-        self.fila_cards.addWidget(self._card(
+        cards = []
+        cards.append(self._card(
             "Proyectado (meses con dato real)",
             formatear_monto(datos["acum_proyectado"]) if hay_real else "—",
             c["texto_sec"],
         ))
-        self.fila_cards.addWidget(self._card(
+        cards.append(self._card(
             "Real acumulado",
             formatear_monto(datos["acum_real"]) if hay_real else "—",
             c["primario"],
@@ -121,7 +132,10 @@ class _GraficoComparativo(QWidget):
             color = c["texto_sec"]
             valor = "Sin datos reales aún"
 
-        self.fila_cards.addWidget(self._card("Desvío", valor, color))
+        cards.append(self._card("Desvío", valor, color))
+        # Con zoom alto pasan a más de una fila, para que no se corten.
+        self.fila_cards = GrillaFluida(cards, (3, 2, 1), espacio=16)
+        self.layout_principal.insertWidget(0, self.fila_cards)
 
     def _card(self, titulo, valor, color_valor):
         c = tema.c
@@ -162,10 +176,6 @@ class _GraficoComparativo(QWidget):
         chart = QChart()
         chart.setBackgroundVisible(False)
 
-        titulo_font = QFont()
-        titulo_font.setPointSize(13)
-        titulo_font.setBold(True)
-        chart.setTitleFont(titulo_font)
         chart.setTitleBrush(QColor(c["texto"]))
         anio = anio_actual()
         chart.setTitle(f"{self.categoria.capitalize()}: real vs. proyectado · {anio}")
@@ -242,6 +252,7 @@ class _GraficoComparativo(QWidget):
         legend.setVisible(True)
         legend.setAlignment(Qt.AlignBottom)
         legend.setLabelColor(QColor(c["texto_sec"]))
+        escalar_letra(chart)
 
         return chart
 

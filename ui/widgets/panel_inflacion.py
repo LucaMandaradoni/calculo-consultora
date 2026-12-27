@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 from helpers.calendario import MESES_DEL_ANIO, anio_pasado, etiqueta_mes
 from ui.helpers.tema import tema
 from ui.helpers.escala import escala
+from ui.widgets.grilla_fluida import FilaFluida
 
 #: Alto "sin tope" de Qt (QWIDGETSIZE_MAX), para soltar un alto fijo previo.
 SIN_TOPE_DE_ALTO = 16777215
@@ -164,6 +165,14 @@ class TarjetaMes(QFrame):
         self.barra.set_colores(color, c["borde"])
 
 
+def _parte_del_encabezado():
+    parte = QWidget()
+    fila = QHBoxLayout(parte)
+    fila.setContentsMargins(0, 0, 0, 0)
+    fila.setSpacing(9)
+    return parte, fila
+
+
 class PanelInflacionMensual(QFrame):
     """
     Base de los paneles de inflacion. Las subclases implementan:
@@ -187,7 +196,7 @@ class PanelInflacionMensual(QFrame):
         self.root.setContentsMargins(*self.MARGENES)
         self.root.setSpacing(self.ESPACIADO)
 
-        self.root.addLayout(self._crear_encabezado())
+        self.root.addWidget(self._crear_encabezado())
 
         self.lbl_infl = QLabel()
         self.lbl_infl.setWordWrap(True)
@@ -197,6 +206,7 @@ class PanelInflacionMensual(QFrame):
             for i in range(CASILLEROS)
         ]
         self._armar_cuerpo()
+        self.encabezado.alto_cambiado.connect(self._ajustar_alto_panel)
 
         tema.cambiado.connect(self._aplicar_tema)
         self._aplicar_tema()
@@ -216,26 +226,35 @@ class PanelInflacionMensual(QFrame):
     # ------------------------------- estructura -------------------------------
 
     def _crear_encabezado(self):
-        fila = QHBoxLayout()
-        fila.setSpacing(9)
+        izquierda, fila = _parte_del_encabezado()
         self.lbl_icono_titulo = QLabel(self.ICONO)
         self.lbl_titulo = QLabel()
         fila.addWidget(self.lbl_icono_titulo)
         fila.addWidget(self.lbl_titulo)
-        for widget in self.widgets_del_encabezado():
-            fila.addWidget(widget)
         fila.addStretch()
+        partes = [izquierda]
+        propios = self.widgets_del_encabezado()
+        if propios:
+            centro, fila = _parte_del_encabezado()
+            for widget in propios:
+                fila.addWidget(widget)
+            fila.addStretch()
+            partes.append(centro)
         # El detalle mes a mes (13 tarjetas) va plegado: en una notebook se comía
         # 160-210 px de alto en cada pantalla. En la línea del título queda un
         # resumen y el botón para desplegarlo.
+        derecha, fila = _parte_del_encabezado()
         self.lbl_resumen = QLabel()
         self.btn_meses = QPushButton()
         self.btn_meses.setCheckable(True)
         self.btn_meses.setCursor(Qt.PointingHandCursor)
         self.btn_meses.toggled.connect(self._plegar_desplegar)
+        fila.addStretch()
         fila.addWidget(self.lbl_resumen)
         fila.addWidget(self.btn_meses)
-        return fila
+        partes.append(derecha)
+        self.encabezado = FilaFluida(partes, espacio=9)
+        return self.encabezado
 
     def _plegar_desplegar(self, desplegado):
         self.cuerpo.setVisible(desplegado)
