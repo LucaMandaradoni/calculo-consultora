@@ -1,0 +1,23 @@
+# Nombre que muestra Windows (Administrador de tareas, barra de tareas,
+# propiedades del .exe). Lo usa PyInstaller con --version-file, desde la raíz del
+# repo: los números salen del archivo VERSION. Sin FileVersion, algunos
+# programas (.NET, PowerShell) dan por vacíos todos los demás textos.
+VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers=tuple(map(int, (open('VERSION').read().strip() + '.0.0.0').split('.')[:4])),
+    prodvers=tuple(map(int, (open('VERSION').read().strip() + '.0.0.0').split('.')[:4])),
+  ),
+  kids=[
+    StringFileInfo([
+      StringTable('040904B0', [
+        StringStruct('CompanyName', 'Ainstein & Asociados'),
+        StringStruct('FileDescription', 'Proyección económica Ainstein & Asociados'),
+        StringStruct('FileVersion', open('VERSION').read().strip()),
+        StringStruct('ProductVersion', open('VERSION').read().strip()),
+        StringStruct('ProductName', 'Proyección económica Ainstein & Asociados'),
+        StringStruct('OriginalFilename', 'ConsultoraPro.exe'),
+      ])
+    ]),
+    VarFileInfo([VarStruct('Translation', [1033, 1200])])
+  ]
+)

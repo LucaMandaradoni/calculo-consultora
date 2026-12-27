@@ -11,7 +11,7 @@ from unittest import mock
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
-    from PySide6.QtWidgets import QApplication, QInputDialog
+    from PySide6.QtWidgets import QApplication, QInputDialog, QLabel
 except ImportError:  # pragma: no cover - entorno sin Qt
     QApplication = None
 
@@ -69,6 +69,15 @@ class TestPrimerUso(unittest.TestCase):
         pregunta.assert_not_called()
         self.assertEqual(ventana.selector_empresa.count(), 0)
         self.assertIsNone(repo.guardadas)
+
+    def test_muestra_el_nombre_de_la_aplicacion(self):
+        nombre = "Proyección económica Ainstein & Asociados"
+        ventana, _repo = self._abrir_ventana()
+        self.assertEqual(ventana.windowTitle(), nombre)
+        textos = []
+        self._contestar_bienvenida(
+            ventana, lambda d: textos.extend(l.text() for l in d.findChildren(QLabel)))
+        self.assertIn(f"Bienvenido a {nombre}", textos)
 
     def test_crear_primera_empresa_no_cierra_la_app(self):
         ventana, repo = self._abrir_ventana()

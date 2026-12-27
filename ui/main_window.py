@@ -63,6 +63,7 @@ LEYENDA_ATAJOS = ("Ctrl 1–8  páginas   ·   Ctrl Tab  subpestañas\n"
 #: vea sobre la barra oscura.
 _ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 ISOTIPO = os.path.join(_ASSETS, "isotipo.png")
+NOMBRE_APLICACION = "Proyección económica Ainstein & Asociados"
 NOMBRE_CONSULTORA = "Ainstein & Asociados"
 LEMA_CONSULTORA = "Análisis y Consultoría Empresarial"
 
@@ -345,7 +346,7 @@ class MainWindow(QMainWindow):
         self._paginas_desactualizadas = set(range(len(NAV)))
         # Páginas que todavía no reflejan el zoom vigente (se re-estilan al abrirlas).
         self._paginas_zoom_desactualizadas = set(range(len(NAV)))
-        self.setWindowTitle(NOMBRE_CONSULTORA)
+        self.setWindowTitle(NOMBRE_APLICACION)
         self._barra_colapsada = False
         self._barra_elegida_a_mano = False
         # Tamaño mínimo modesto: la ventana puede achicarse para caber en pantallas
@@ -1097,7 +1098,7 @@ class MainWindow(QMainWindow):
         """
         if self.selector_empresa.count() > 0:
             return
-        dialogo = DialogoBienvenida(self, NOMBRE_CONSULTORA)
+        dialogo = DialogoBienvenida(self, NOMBRE_APLICACION)
         if dialogo.exec() != QDialog.Accepted:
             return
         if dialogo.eleccion == DialogoBienvenida.EJEMPLO:

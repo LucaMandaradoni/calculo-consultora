@@ -63,6 +63,7 @@ jobs:
         run: >
           pyinstaller --noconfirm --onedir --windowed
           --name ConsultoraPro
+          --version-file version_info.txt
           --icon ui/assets/logo_cuadrado.png
           --add-data "ui/assets;ui/assets"
           --add-data "VERSION;."
@@ -115,13 +116,13 @@ jobs:
         run: iscc /DMyAppVersion="$env:VERSION" installer.iss
 
       - name: Probar la instalación y la actualización
-        # Instala sin administrador encima de una versión vieja y después deja
-        # que la app instalada se actualice sola a una versión 999.
+        # Instala sin administrador encima de una versión vieja, actualiza la
+        # 1.1.92 (todavía «Consultora Pro») a ésta y ésta a una versión 999.
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./.github/scripts/probar_actualizacion.ps1
-        timeout-minutes: 15
+        timeout-minutes: 25
 
       - name: Guardar los registros de la prueba (si falló)
         if: failure()
@@ -151,7 +152,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           prerelease: true
           make_latest: false
-          name: Consultora Pro ${{ env.VERSION }} (de prueba)
+          name: Proyección económica Ainstein & Asociados ${{ env.VERSION }} (de prueba)
           files: |
             installer_output/ConsultoraPro_Setup.exe
             installer_output/ConsultoraPro_Portable.zip

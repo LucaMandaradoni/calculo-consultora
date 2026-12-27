@@ -24,6 +24,8 @@ import os
 import shutil
 import sys
 
+# Nombre de la carpeta, no el que ve el usuario. No cambiarlo: ahí están los
+# datos de todas las instalaciones existentes.
 NOMBRE_APP = "ConsultoraPro"
 
 
