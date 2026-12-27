@@ -17,7 +17,7 @@ tres puntos de extension:
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 
 from backend.serie_mensual import SerieMensual
-from helpers.calendario import MESES_DEL_ANIO, MESES_NOMBRES, anio_actual
+from helpers.calendario import MESES_DEL_ANIO, MESES_NOMBRES, anio_de
 from ui.helpers.celdas import fondo_apagado, fuente_negrita, pincel
 from ui.tablas import estilo_celda
 from ui.tablas.columnas import (
@@ -121,7 +121,7 @@ class TablaMensualModel(QAbstractTableModel):
 
     def anio_de_los_datos(self):
         """Año que representan las columnas (define que meses son futuros)."""
-        return getattr(self.empresa, "anio_base", anio_actual()) if self.empresa else anio_actual()
+        return anio_de(self.empresa)
 
     # --------------------------------- memoria ---------------------------------
     # Qt pide `data()` una vez por celda Y POR ROL, y ademas `resizeColumnsToContents`

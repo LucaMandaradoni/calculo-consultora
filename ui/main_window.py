@@ -20,7 +20,7 @@ from ui.tabs.inflacion_rubro import TabInflacionRubro
 from ui.tabs.historial import TabHistorial
 from ui.tabs.escenarios import TabEscenarios
 from ui.helpers.avisos import listar_meses
-from helpers.calendario import anio_actual, anio_pasado
+from helpers.calendario import anio_anterior_de, anio_pasado
 from ui.helpers.tema import tema
 from ui.helpers.estilos import (
     estilo_boton_primario, estilo_boton_peligro, estilo_boton_secundario,
@@ -903,7 +903,7 @@ class MainWindow(QMainWindow):
         QMessageBox.information(
             self, "Guía rápida",
             "1) Elegí o creá una empresa en el menú de arriba a la derecha.\n"
-            f"2) En «Datos {anio_pasado()}» completá «Metas y supuestos» (ganancia deseada, markup, "
+            f"2) En «Datos {anio_anterior_de(self.selector_empresa.currentData())}» completá «Metas y supuestos» (ganancia deseada, markup, "
             "dólar) y las ventas, costos y gastos del año pasado.\n"
             "3) Mirá la proyección y compará contra los datos reales en «Presupuesto Real».\n"
             "4) En «Tablero» mirá ventas, márgenes, ganancia y punto de equilibrio, "
@@ -1204,13 +1204,13 @@ class MainWindow(QMainWindow):
         self.card_historico.set_datos(
             f"${formatear_monto(v_pasada)}",
             self.controller.variacion_historico_vs_anterior(empresa),
-            f"Total facturado {anio_pasado()}", serie_pasada,
+            f"Total facturado {anio_anterior_de(empresa)}", serie_pasada,
         )
         self.tira_kpi.set_datos(
             f"${formatear_monto(v_anual)}",
             self.controller.variacion_objetivo_vs_pasado(empresa),
             f"${formatear_monto(v_mensual)}",
-            f"${formatear_monto(v_pasada)}", anio_pasado(),
+            f"${formatear_monto(v_pasada)}", anio_anterior_de(empresa),
         )
 
     def actualizar_kpi_actual(self):
@@ -1223,7 +1223,7 @@ class MainWindow(QMainWindow):
         finalizados sin datos reales cargados, y ajusta el año de «Ventas {año}»."""
         empresa = self.selector_empresa.currentData()
         pendiente = self.controller.hay_datos_reales_pendientes(empresa) if empresa else False
-        anterior = anio_pasado()
+        anterior = anio_anterior_de(empresa)
         for i, (_icon, titulo, attr) in enumerate(NAV):
             if attr == "tab_datos":
                 self.nav_buttons[i].set_texto(f"Datos {anterior}")

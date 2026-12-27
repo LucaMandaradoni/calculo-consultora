@@ -11,8 +11,6 @@ cada tab solo declara sus secciones.
 
 from PySide6.QtWidgets import QTabWidget, QVBoxLayout, QWidget
 
-from helpers.calendario import anio_actual
-
 
 class TabEconomica(QWidget):
     """
@@ -112,7 +110,7 @@ class TabEconomica(QWidget):
         self.secciones[indice].refrescar(self.empresa)
 
     def _actualizar_titulos(self):
-        """Mantiene el año de los titulos al dia con el reloj del sistema."""
+        """Mantiene el año de los titulos al dia con el de la empresa."""
         anio = self.anio_de_las_pestanias()
         if anio is None:
             return
@@ -126,8 +124,3 @@ class TabEconomica(QWidget):
         if titulo.strip().endswith(("Resumen", "Metas y supuestos")):
             return titulo
         return f"{titulo} {anio}"
-
-
-def anio_en_curso():
-    """Año que representan los datos "reales" (el año en curso segun el SO)."""
-    return anio_actual()

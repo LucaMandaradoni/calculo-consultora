@@ -1,7 +1,7 @@
 """Tab «Presupuesto Real»: lo proyectado con los datos reales encima."""
 
 from backend.pasado_y_real import REAL
-from helpers.calendario import anio_actual
+from helpers.calendario import anio_de
 from ui.helpers.avisos import (
     texto_aviso_datos_reales_corto, texto_aviso_datos_reales_detallado,
 )
@@ -42,7 +42,7 @@ class TabPresupuestoEconomicoReal(TabEconomica):
     """
 
     def anio_de_las_pestanias(self):
-        return anio_actual()
+        return anio_de(self.empresa)
 
     def widgets_encima_de_las_tabs(self):
         self.banner = BannerAviso()
@@ -54,7 +54,7 @@ class TabPresupuestoEconomicoReal(TabEconomica):
 
     def crear_secciones(self):
         controller = self.controller
-        descripcion = _descripcion_overlay(anio_actual())
+        descripcion = _descripcion_overlay(anio_de(self.empresa))
 
         self.seccion_ventas = SeccionTablaMensual(
             titulo="Ventas reales vs. proyectadas",
@@ -75,7 +75,7 @@ class TabPresupuestoEconomicoReal(TabEconomica):
         # El modo y el % se muestran pero no se editan: son los de «Datos».
         self.seccion_costos = SeccionTablaMensual(
             titulo="Costos reales vs. proyectados",
-            descripcion=_descripcion_costos(anio_actual()),
+            descripcion=_descripcion_costos(anio_de(self.empresa)),
             model=TablaCostosRealesModel(
                 get_items_fn=lambda emp: emp.items_costo(),
                 get_nombre_fn=lambda it: it.nombre,
@@ -122,10 +122,10 @@ class TabPresupuestoEconomicoReal(TabEconomica):
 
     def al_refrescar(self, empresa):
         self.controles.refrescar(empresa)
-        descripcion = _descripcion_overlay(anio_actual())
+        descripcion = _descripcion_overlay(anio_de(empresa))
         for seccion in (self.seccion_ventas, self.seccion_gastos):
             seccion.set_descripcion(descripcion)
-        self.seccion_costos.set_descripcion(_descripcion_costos(anio_actual()))
+        self.seccion_costos.set_descripcion(_descripcion_costos(anio_de(empresa)))
         self.actualizar_avisos(empresa)
 
     def al_cambiar_valores(self):
@@ -140,5 +140,5 @@ class TabPresupuestoEconomicoReal(TabEconomica):
     def actualizar_avisos(self, empresa):
         faltantes = self.controller.faltantes_datos_reales(empresa)
         self.banner.actualizar(
-            texto_aviso_datos_reales_corto(faltantes, anio_actual()),
-            texto_aviso_datos_reales_detallado(faltantes, anio_actual()))
+            texto_aviso_datos_reales_corto(faltantes, anio_de(empresa)),
+            texto_aviso_datos_reales_detallado(faltantes, anio_de(empresa)))

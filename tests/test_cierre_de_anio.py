@@ -7,6 +7,7 @@ nueva queda cubierta sola, sin tocar este archivo.
 
 import json
 import os
+import re
 import sys
 import tempfile
 import traceback
@@ -16,7 +17,7 @@ from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication, QLabel, QMessageBox, QTabWidget
 
 from backend.empresa import Empresa
 from backend.gestorEmpresa import GestorEmpresas
@@ -136,6 +137,28 @@ class TestCierreConPantallas(unittest.TestCase):
                     self.assertEqual(empresa.anio_base, anio + 1)
                     self._recorrer_pantallas(ventana)
                 self.assertEqual(self.errores, [])
+
+    def test_los_titulos_usan_el_anio_de_la_empresa(self):
+        """Y no el del reloj: tras cerrar, la empresa puede ir adelante del calendario."""
+        datos = _datos("ejemplo", LLENO, LLENO)
+        datos["anio_base"] = 2040
+        ventana, _ = self._abrir(datos)
+        ventana.cerrar_anio_ui()                    # queda en 2041, con 2040 de pasado
+        self._recorrer_pantallas(ventana)
+
+        textos = [etiqueta.text() for etiqueta in ventana.findChildren(QLabel)]
+        for pestanias in ventana.findChildren(QTabWidget):
+            textos += [pestanias.tabText(i) for i in range(pestanias.count())]
+        for grafico in ("graf_ventas", "graf_costos", "graf_gastos"):
+            textos.append(getattr(ventana.tab_graficos, grafico).chart_view.chart().title())
+        ventana._mostrar_guia()
+        textos.append(QMessageBox.information.call_args.args[2])
+
+        ajenos = [t for t in textos
+                  if set(re.findall(r"\b20\d\d\b", t)) - {"2040", "2041"}]
+        self.assertEqual(ajenos, [])
+        self.assertTrue(any("Datos 2040" in t for t in textos))
+        self.assertTrue(any("Ventas 2041" in t for t in textos))
 
     def test_avisa_si_los_gastos_del_anio_nuevo_quedarian_en_cero(self):
         for gastos, avisa in ((HASTA_SEPTIEMBRE, True), (LLENO, False)):
