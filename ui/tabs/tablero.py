@@ -696,6 +696,8 @@ class TabTablero(QWidget):
             if not p["ventas"]:
                 return "Sin ventas en el período", "texto_sec"
             return "El margen no cubre ningún gasto", "peligro"
+        if not p["gastos"]:
+            return "Sin gastos en el período", "texto_sec"
         diferencia = p["ventas"] - p["equilibrio"]
         if diferencia >= 0:
             return f"Cubierto: ventas {_pct(p['cobertura'])} del equilibrio", "exito"
