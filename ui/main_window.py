@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import QEvent, Qt, QSize
 import os
+import sys
 
 from PySide6.QtGui import QColor, QIcon, QPixmap
 
@@ -1014,13 +1015,22 @@ class MainWindow(QMainWindow):
         self._paginas_desactualizadas = set(range(len(NAV)))
 
     def _refrescar_pagina(self, idx):
-        """Recalcula la página `idx` sólo si sus datos quedaron viejos."""
+        """
+        Recalcula la página `idx` sólo si sus datos quedaron viejos.
+
+        Si una página falla, el error se anota y se avisa como siempre, pero no
+        corta lo que venía después (cerrar el año, refrescar el resto).
+        """
         if idx not in self._paginas_desactualizadas:
             return
         empresa = self.selector_empresa.currentData()
         if empresa is None:
             return
-        getattr(self, NAV[idx][2]).refrescar(empresa)
+        try:
+            getattr(self, NAV[idx][2]).refrescar(empresa)
+        except Exception:
+            sys.excepthook(*sys.exc_info())
+            return      # sigue marcada como vieja: se reintenta al volver a abrirla
         self._paginas_desactualizadas.discard(idx)
 
     # --------------------------------------------------------------- CRUD
@@ -1214,6 +1224,11 @@ class MainWindow(QMainWindow):
             cuerpo += (
                 f"\n⚠  Atención: hay meses ya finalizados sin datos reales cargados "
                 f"({meses}). Esos meses pasarán al año pasado como 0.\n"
+            )
+        if self.controller.cierre_deja_gastos_en_cero(empresa):
+            cuerpo += (
+                f"\n⚠  Noviembre {anio} no tiene gastos cargados. Los gastos de "
+                f"{anio + 1} se proyectan a partir de ese mes, así que van a dar 0.\n"
             )
         cuerpo += "\n¿Querés cerrar el año ahora?"
 

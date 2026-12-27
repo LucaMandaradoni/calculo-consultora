@@ -332,6 +332,11 @@ def _equilibrio(p, estimado=False):
     if p["equilibrio"] is None:
         return {"valor": "No", "color": "peligro",
                 "texto": "Con este margen, ninguna venta alcanza a cubrir los gastos."}
+    if not p["gastos"]:
+        # Pasa, por ejemplo, al empezar un año: hay ventas pero no hay gastos.
+        return {"valor": "Sin gastos cargados", "color": "texto_sec",
+                "texto": "Cargá los gastos para saber cuánto "
+                         + ("necesitarías vender." if estimado else "necesitabas vender.")}
     if p["ventas"] >= p["equilibrio"]:
         if estimado:
             return {"valor": "Sí, cubrirías todo", "color": "exito",
@@ -365,6 +370,8 @@ def _resumen_estimado(p):
         margen = "venderías por debajo del costo"
     if p["equilibrio"] is None:
         equilibrio = "ninguna venta cubriría los gastos"
+    elif not p["gastos"]:
+        equilibrio = "sin gastos cargados"
     elif p["ventas"] >= p["equilibrio"]:
         equilibrio = f"cubrirías los gastos ({_veces(p['cobertura'])})"
     else:
@@ -452,6 +459,8 @@ def _resumen_real_corto(u):
         margen = "vendiste por debajo del costo"
     if u["equilibrio"] is None:
         equilibrio = "ninguna venta cubría los gastos"
+    elif not u["gastos"]:
+        equilibrio = "sin gastos cargados"
     else:
         equilibrio = f"necesitabas {monto(u['equilibrio'])}, vendiste {monto(u['ventas'])}"
     return {"ganancia": ganancia, "margen": margen, "equilibrio": equilibrio}

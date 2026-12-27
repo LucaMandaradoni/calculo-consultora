@@ -1,3 +1,5 @@
+from copy import deepcopy
+
 from backend.coleccion import buscar_por_id, quitar_por_id, siguiente_id
 from backend.componenteCosto import ComponenteCosto
 from backend.cuentaContable import CuentaContable
@@ -353,6 +355,7 @@ class Empresa(ItemIdentificable):
         Foto inmutable del año en curso (anio_base): todo el estado economico
         excepto el propio historial (para no anidarlo recursivamente).
         Se reconstruye luego con Empresa(snapshot) para renderizar solo lectura.
+        Es una copia profunda: lo que se edite despues en la empresa no la toca.
         """
         datos = self.to_dict()
         datos.pop("historial", None)
@@ -360,7 +363,7 @@ class Empresa(ItemIdentificable):
         # siguen vivos en la empresa y se aplican sobre el año nuevo.
         datos.pop("escenarios", None)
         datos["anio"] = self.anio_base
-        return datos
+        return deepcopy(datos)
 
     def cerrar_anio(self):
         """
