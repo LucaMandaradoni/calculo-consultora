@@ -41,7 +41,7 @@ con la **misma fórmula de inflación validada al centavo contra la planilla de 
 
 ### Presupuesto real: lo proyectado vs. lo que pasó
 
-Los costos pueden cargarse mes a mes o como **«% sobre ventas»** para que se calculen solos.
+Los costos pueden cargarse mes a mes o como **«% sobre ventas»** para que se calculen solos. El modo y el % se eligen una sola vez, en **Datos {año anterior}**, y de ahí los toman la proyección y el presupuesto real: el costo real de cada mes se completa con ese % de las ventas reales, y si se carga un importe a mano, vale el importe.
 Los valores reales reemplazan a la estimación y se resaltan en rojo.
 
 ![Presupuesto real](docs/img/03-presupuesto-real.png)

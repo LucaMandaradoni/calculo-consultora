@@ -20,24 +20,26 @@ class TablaCostosModel(TablaMensualModel):
       - "input"   : carga de costos reales. Meses sin cargar en blanco.
       - "overlay" : presupuesto real. El real en rojo sobre la proyeccion en gris.
 
-    El modo y el porcentaje se leen con `get_modo_fn` / `get_porcentaje_fn` y se
-    escriben con `set_modo_fn` / `set_porcentaje_fn`, de manera que los costos
-    reales usen sus propios campos (modo_costos_reales, etc.) sin tocar los base.
+    El modo y el porcentaje son siempre los del costo de «Datos», el unico lugar
+    donde se eligen: las tablas que no reciben `set_modo_fn` / `set_porcentaje_fn`
+    los muestran como texto.
     """
 
     FLAGS_FILA_TOTAL = Qt.ItemIsEnabled
     COLOR_FILA_TOTAL = None
 
     def __init__(self, *args, set_modo_fn=None, set_porcentaje_fn=None,
-                 get_modo_fn=None, get_porcentaje_fn=None, proyeccion_fn=None,
-                 **kwargs):
+                 proyeccion_fn=None, **kwargs):
         self.set_modo_fn = set_modo_fn
         self.set_porcentaje_fn = set_porcentaje_fn
-        self.get_modo = get_modo_fn or (lambda item: item.modo_costos)
-        self.get_porcentaje = get_porcentaje_fn or (
-            lambda item: getattr(item, "porcentaje_costo", 0))
         self.proyeccion_fn = proyeccion_fn
         super().__init__(*args, **kwargs)
+
+    def get_modo(self, item):
+        return item.modo_costos
+
+    def get_porcentaje(self, item):
+        return item.porcentaje_costo
 
     def columnas_antes_de_los_meses(self):
         return [ColumnaModoCosto(), ColumnaPorcentajeCosto()]
@@ -62,3 +64,13 @@ class TablaCostosModel(TablaMensualModel):
         if self.proyeccion_fn is None or self.empresa is None:
             return SerieMensual.cero()
         return SerieMensual.desde(self.proyeccion_fn(self.empresa, item))
+
+
+class TablaCostosRealesModel(TablaCostosModel):
+    """
+    Costos del presupuesto real. En las filas con «% sobre ventas» el mes sale
+    solo del % de «Datos», pero igual se puede cargar encima el importe real.
+    """
+
+    def mes_editable(self, item):
+        return self.set_valor is not None

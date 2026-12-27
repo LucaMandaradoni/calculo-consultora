@@ -255,11 +255,16 @@ class EmpresaController(QObject):
         setattr(objeto, atributo, serie.con_mes(mes, valor))
         return True
 
+    @recalcula_proyeccion
+    def actualizar_costo_real(self, empresa, item, mes, valor):
+        item.cargar_costo_real(mes, valor)
+        return True
+
     # ------------------------------ modo de costos ------------------------------
 
-    # Estas dos cambian el costo de una fila, y con el la proyeccion, los totales
-    # y los desvios: tienen que avisar igual que sus gemelas de costos reales.
-    # Sin el aviso, las otras pantallas se quedaban mostrando el costo viejo.
+    # El modo y el % se eligen solo en «Datos», y de ahi los toman la proyeccion y
+    # el presupuesto real. Estas dos tienen que avisar: sin el aviso, las otras
+    # pantallas se quedaban mostrando el costo viejo.
 
     @notifica_cambio_de_valores
     def actualizar_modo_costos(self, empresa, item, modo):
@@ -271,17 +276,6 @@ class EmpresaController(QObject):
     @notifica_cambio_de_valores
     def actualizar_porcentaje_costo(self, empresa, item, porcentaje):
         item.porcentaje_costo = porcentaje
-
-    @notifica_cambio_de_valores
-    def actualizar_modo_costos_reales(self, empresa, item, modo):
-        if modo == "porcentaje":
-            item.usar_costos_reales_porcentaje(item.porcentaje_costos_reales)
-        else:
-            item.usar_costos_reales_manual()
-
-    @notifica_cambio_de_valores
-    def actualizar_porcentaje_costos_reales(self, empresa, item, porcentaje):
-        item.porcentaje_costos_reales = porcentaje
 
     @notifica_cambio_de_valores
     def actualizar_crecimiento_unidad(self, empresa, item, crecimiento):
