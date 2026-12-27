@@ -187,6 +187,12 @@ Se traen solos al abrir la app (INDEC vía datos.gob.ar, DolarApi y una Google
 Sheet de la consultora), con copia local para usar sin internet. Detalle y
 cómo carga la contadora la planilla: [docs/datos-externos.md](docs/datos-externos.md).
 
+## Actualizaciones
+
+La app avisa cuando hay una versión nueva y se actualiza con un botón. A los clientes
+les llega sólo la versión aprobada con el workflow «Publicar a clientes»:
+[docs/actualizaciones.md](docs/actualizaciones.md).
+
 ## Dónde se guardan los datos
 
 Los datos (`empresas.json`, `preferencias.json`) se guardan en la carpeta del usuario,

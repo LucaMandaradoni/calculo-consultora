@@ -1,0 +1,63 @@
+name: Publicar a clientes
+
+# Aprueba una versión de prueba: a partir de ahí las apps instaladas la ofrecen
+# con el botón «Actualizar». Se corre a mano desde la pestaña Actions.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión a publicar, ej. 1.1.90 (vacío = la última de prueba)"
+        required: false
+      novedades:
+        description: "Qué cambió, en palabras simples (lo ven los clientes)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Aprobar la versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PEDIDA: ${{ inputs.version }}
+          NOVEDADES: ${{ inputs.novedades }}
+        run: |
+          set -euo pipefail
+          PEDIDA="${PEDIDA//[[:space:]]/}"
+          if [[ -n "$PEDIDA" ]]; then
+            TAG="v${PEDIDA#v}"
+          else
+            TAG="$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')"
+          fi
+
+          # La app sólo ofrece versiones MÁS NUEVAS que la instalada: aprobar una
+          # anterior a la vigente no le llegaría a nadie.
+          VIGENTE="$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2>/dev/null || true)"
+          if [[ "$VIGENTE" == v* && "$VIGENTE" != "$TAG" \
+                && "$(printf '%s\n' "$VIGENTE" "$TAG" | sort -V | tail -1)" == "$VIGENTE" ]]; then
+            echo "::error::$TAG es anterior a $VIGENTE, que ya tienen los clientes. Para volver atrás hay que publicar una versión nueva."
+            exit 1
+          fi
+
+          gh release view "$TAG" --json body,assets > release.json
+          jq -e '.assets | any(.name == "ConsultoraPro_Setup.exe")' release.json > /dev/null \
+            || { echo "::error::$TAG no tiene el instalador"; exit 1; }
+
+          python3 - <<'PY'
+          import json, os, re
+          cuerpo = json.load(open("release.json"))["body"].replace("\r\n", "\n")
+          novedades = os.environ["NOVEDADES"].strip()
+          if novedades:
+              cuerpo = re.sub(r"^## Novedades[ \t]*\n.*?(?=^## |\Z)", "", cuerpo, flags=re.S | re.M)
+              cuerpo = f"## Novedades\n\n{novedades}\n\n{cuerpo.lstrip()}"
+          open("cuerpo.md", "w").write(cuerpo)
+          PY
+
+          gh release edit "$TAG" --prerelease=false --latest \
+            --title "Consultora Pro ${TAG#v}" --notes-file cuerpo.md
+          echo "Publicada **$TAG** para los clientes: https://github.com/$GH_REPO/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
