@@ -7,9 +7,10 @@ nombres distintos (`confirmar_eliminacion` / `_confirmar`, `eliminar_item_ui` /
 `_crear_componente` eran tres copias de "pedir un nombre y llamar al controller".
 """
 
-from PySide6.QtWidgets import QInputDialog, QMessageBox
+from PySide6.QtWidgets import QDialog, QMessageBox
 
 from ui.widgets.acciones_tablas import BarraAccionesTabla
+from ui.widgets.dialogo_crear import DialogoCrear
 
 
 class AccionesDeItems:
@@ -33,11 +34,10 @@ class AccionesDeItems:
 
     # ------------------------------- dialogos -------------------------------
 
-    def pedir_nombre(self, titulo, etiqueta="Nombre:"):
-        nombre, acepto = QInputDialog.getText(self._ventana, titulo, etiqueta)
-        if not acepto or not nombre.strip():
-            return None
-        return nombre.strip()
+    def pedir_nombres(self, titulo, nombre_base, existentes):
+        """Pregunta cuántos crear y cómo se llaman. Lista vacía si se cancela."""
+        dialogo = DialogoCrear(titulo, nombre_base, existentes, self._ventana)
+        return dialogo.nombres() if dialogo.exec() == QDialog.Accepted else []
 
     def confirmar_eliminacion(self, nombre, titulo="Confirmar eliminación"):
         return QMessageBox.question(
@@ -49,14 +49,21 @@ class AccionesDeItems:
 
     # -------------------------------- acciones -------------------------------
 
-    def crear(self, titulo, alta):
-        """`alta(id_empresa, nombre)` hace el alta contra el controlador."""
+    def crear(self, titulo, nombre_base, seccion, alta):
+        """
+        Crea uno o varios ítems y deja elegida la primera fila nueva de `seccion`,
+        lista para pegarle una tabla de Excel. `alta(id_empresa, nombre)` hace
+        cada alta contra el controlador.
+        """
         if not self._empresa:
-            return None
-        nombre = self.pedir_nombre(titulo)
-        if nombre is None:
-            return None
-        return alta(self._empresa.id, nombre)
+            return
+        existentes = [item.nombre for item in seccion.model.items]
+        nombres = self.pedir_nombres(titulo, nombre_base, existentes)
+        if not nombres:
+            return
+        with self._tab.controller.en_lote():
+            nuevos = [alta(self._empresa.id, nombre) for nombre in nombres]
+        seccion.elegir_item(nuevos[0])
 
     def eliminar(self, item, coleccion, titulo):
         """Baja de `item` de su colección (pide confirmación). La llama el menú de clic derecho."""

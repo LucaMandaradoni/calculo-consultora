@@ -211,6 +211,13 @@ class ColumnaModoCosto(Columna):
 
     ETIQUETAS = {"porcentaje": "% sobre ventas", "manual": "Mes a mes"}
 
+    @classmethod
+    def modo_de(cls, texto):
+        """Clave del modo que nombra `texto` (clave o etiqueta), o None."""
+        texto = str(texto).strip().lower()
+        return next((clave for clave, etiqueta in cls.ETIQUETAS.items()
+                     if texto in (clave, etiqueta.lower())), None)
+
     def texto(self, tabla, item):
         return self.ETIQUETAS.get(tabla.get_modo(item), self.ETIQUETAS["manual"])
 
@@ -225,9 +232,7 @@ class ColumnaModoCosto(Columna):
     def fijar(self, tabla, item, valor):
         # Acepta la clave («manual») o la etiqueta que se ve («Mes a mes»): al
         # pegar desde Excel llega la etiqueta. Cualquier otro texto se ignora.
-        texto = str(valor).strip().lower()
-        modo = next((clave for clave, etiqueta in self.ETIQUETAS.items()
-                     if texto in (clave, etiqueta.lower())), None)
+        modo = self.modo_de(valor)
         if modo is None:
             return False
         if tabla.set_modo_fn:

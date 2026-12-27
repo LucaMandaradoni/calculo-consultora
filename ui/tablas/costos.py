@@ -44,6 +44,20 @@ class TablaCostosModel(TablaMensualModel):
     def columnas_antes_de_los_meses(self):
         return [ColumnaModoCosto(), ColumnaPorcentajeCosto()]
 
+    def columnas_que_no_trae(self, desde, bloque):
+        """
+        Una tabla de Excel trae el nombre y los meses, sin «Modo» ni «% Costo»:
+        al pegarla desde el nombre esas dos se saltean, o los meses quedarían
+        corridos. Si el bloque trae un modo, salió de esta misma tabla.
+        """
+        columnas = [self.indice_de(ColumnaModoCosto), self.indice_de(ColumnaPorcentajeCosto)]
+        posicion = columnas[0] - desde
+        if posicion <= 0:
+            return []
+        trae_modo = any(len(fila) > posicion and ColumnaModoCosto.modo_de(fila[posicion])
+                        for fila in bloque)
+        return [] if trae_modo else columnas
+
     def estilo_de(self, item):
         """
         En modo «% sobre ventas» el valor es derivado y no se edita... salvo que
