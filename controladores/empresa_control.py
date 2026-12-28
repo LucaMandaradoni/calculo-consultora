@@ -609,6 +609,18 @@ class EmpresaController(QObject):
                 return Empresa(snapshot)
         return None
 
+    # -------------------------------- Excel --------------------------------
+    # Se importa al usarlo: openpyxl demora el arranque y se usa cada tanto.
+
+    def nombre_de_exportacion(self, empresa):
+        from backend.exportar_excel import nombre_de_archivo
+        return nombre_de_archivo(empresa)
+
+    def exportar_a_excel(self, empresa, ruta):
+        """Guarda la planilla de la empresa. Si no se puede escribir, lanza OSError."""
+        from backend.exportar_excel import exportar
+        exportar(empresa, ruta)
+
     # ------------------------------ escenarios ------------------------------
     # Los escenarios solo guardan ajustes: no cambian la proyeccion ni las otras
     # pantallas, asi que alcanza con persistir (sin avisar a toda la UI).

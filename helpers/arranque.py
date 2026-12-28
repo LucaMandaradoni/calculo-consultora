@@ -8,8 +8,9 @@ Red de seguridad del arranque.
 
 2. Prueba de arranque (la usa el workflow de GitHub sobre el .exe ya
    compilado): con la variable CONSULTORA_PRUEBA_ARRANQUE=<nombre> la app
-   completa sola el cartel de «Nueva empresa» con ese nombre y se cierra a los
-   pocos segundos. Si algo falló, queda en `errores.log` y la prueba lo detecta.
+   completa sola el cartel de «Nueva empresa» con ese nombre, exporta esa
+   empresa a Excel (`prueba.xlsx`) y se cierra a los pocos segundos.
+   Si algo falló, queda en `errores.log` y la prueba lo detecta.
 """
 
 import datetime
@@ -22,6 +23,7 @@ from helpers.rutas import carpeta_datos
 ARCHIVO_ERRORES = "errores.log"
 VARIABLE_PRUEBA = "CONSULTORA_PRUEBA_ARRANQUE"
 SEGUNDOS_PRUEBA = 12
+ARCHIVO_PRUEBA_EXCEL = "prueba.xlsx"
 
 
 def ruta_errores():
@@ -72,6 +74,16 @@ def en_prueba():
     return bool(os.environ.get(VARIABLE_PRUEBA))
 
 
+def _exportar_prueba(app):
+    """Que openpyxl haya quedado dentro del ejecutable sólo se ve exportando."""
+    for ventana in app.topLevelWidgets():
+        empresa = getattr(ventana, "empresa_seleccionada", None)
+        if empresa is not None:
+            ventana.controller.exportar_a_excel(
+                empresa, os.path.join(carpeta_datos(), ARCHIVO_PRUEBA_EXCEL))
+            return
+
+
 def programar_prueba(app):
     """Si se pidió la prueba de arranque, contesta el cartel y cierra la app."""
     nombre = os.environ.get(VARIABLE_PRUEBA)
@@ -87,4 +99,5 @@ def programar_prueba(app):
         QTimer.singleShot(300, contestar)
 
     QTimer.singleShot(500, contestar)
+    QTimer.singleShot((SEGUNDOS_PRUEBA - 4) * 1000, lambda: _exportar_prueba(app))
     QTimer.singleShot(SEGUNDOS_PRUEBA * 1000, app.quit)
