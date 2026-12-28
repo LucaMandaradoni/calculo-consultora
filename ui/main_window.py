@@ -3,13 +3,13 @@ from PySide6.QtWidgets import (
     QComboBox, QLabel, QStackedWidget, QMainWindow, QButtonGroup,
     QFrame, QPushButton, QInputDialog, QMessageBox,
     QGraphicsDropShadowEffect, QSizePolicy, QScrollArea,
-    QAbstractSpinBox, QApplication, QLineEdit, QMenu, QToolButton, QDialog,
+    QAbstractSpinBox, QApplication, QLineEdit, QMenu, QToolButton, QDialog, QFileDialog,
 )
-from PySide6.QtCore import QEvent, Qt, QSize
+from PySide6.QtCore import QEvent, Qt, QSize, QStandardPaths, QUrl
 import os
 import sys
 
-from PySide6.QtGui import QColor, QIcon, QPixmap
+from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPixmap
 
 from ui.tabs.datos_anio_pasado import TabDatosAnioPasado
 from ui.tabs.proyeccion_economica import TabProyeccion
@@ -744,7 +744,7 @@ class MainWindow(QMainWindow):
         self.boton_empresa.setPopupMode(QToolButton.InstantPopup)
         self.boton_empresa.setToolButtonStyle(Qt.ToolButtonTextOnly)
         self.boton_empresa.setCursor(Qt.PointingHandCursor)
-        self.boton_empresa.setToolTip("Cambiar, crear, renombrar o cerrar el año de la empresa")
+        self.boton_empresa.setToolTip("Cambiar, crear, renombrar, exportar a Excel o cerrar el año de la empresa")
         self.menu_empresa = QMenu(self.boton_empresa)
         self.boton_empresa.setMenu(self.menu_empresa)
         self.menu_empresa.aboutToShow.connect(self._armar_menu_empresa)
@@ -775,6 +775,7 @@ class MainWindow(QMainWindow):
         menu.addAction("📘  Agregar el ejemplo (acrílicos)", self.crear_empresa_de_ejemplo_ui)
         menu.addAction("✏️  Renombrar…", self.renombrar_empresa_ui)
         menu.addSeparator()
+        menu.addAction("📤  Exportar a Excel…", self.exportar_a_excel_ui)
         empresa = self.selector_empresa.currentData()
         anio = f" {empresa.anio_base}" if empresa is not None else ""
         menu.addAction(f"🔄  Cerrar año{anio}…", self.cerrar_anio_ui)
@@ -908,7 +909,8 @@ class MainWindow(QMainWindow):
             "3) Mirá la proyección y compará contra los datos reales en «Presupuesto Real».\n"
             "4) En «Tablero» mirá ventas, márgenes, ganancia y punto de equilibrio, "
             "filtrando por meses.\n"
-            "5) En «Escenarios» probá cambios (ej. gastos −10 % desde abril) sin tocar los datos.\n\n"
+            "5) En «Escenarios» probá cambios (ej. gastos −10 % desde abril) sin tocar los datos.\n"
+            "6) Para llevarte los datos, «Exportar a Excel» en el menú de la empresa.\n\n"
             "Teclado:\n"
             "  Ctrl+1 … Ctrl+8   ir a cada página\n"
             "  Ctrl+Tab / Ctrl+Shift+Tab   siguiente / anterior subpestaña\n"
@@ -1118,6 +1120,37 @@ class MainWindow(QMainWindow):
                 self.selector_empresa.currentIndex(), empresa.nombre
             )
             self._actualizar_etiquetas_anio(empresa)
+
+    def exportar_a_excel_ui(self):
+        """Pide dónde guardar la planilla y, una vez escrita, ofrece abrirla."""
+        empresa = self.selector_empresa.currentData()
+        if empresa is None:
+            return
+        documentos = QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation)
+        ruta, _filtro = QFileDialog.getSaveFileName(
+            self, "Exportar a Excel",
+            os.path.join(documentos, self.controller.nombre_de_exportacion(empresa)),
+            "Planilla de Excel (*.xlsx)")
+        if not ruta:
+            return
+        if not ruta.lower().endswith(".xlsx"):
+            ruta += ".xlsx"
+        try:
+            self.controller.exportar_a_excel(empresa, ruta)
+        except OSError as error:
+            detalle = ("Si la planilla está abierta en Excel, cerrala y probá de nuevo."
+                       if isinstance(error, PermissionError) else str(error))
+            QMessageBox.warning(self, "Exportar a Excel",
+                                f"No se pudo guardar «{os.path.basename(ruta)}».\n\n{detalle}")
+            return
+        aviso = QMessageBox(QMessageBox.Information, "Exportar a Excel",
+                            f"Se guardó la planilla de «{empresa.nombre}» en:\n{ruta}",
+                            parent=self)
+        abrir = aviso.addButton("Abrir planilla", QMessageBox.AcceptRole)
+        aviso.addButton("Cerrar", QMessageBox.RejectRole)
+        aviso.exec()
+        if aviso.clickedButton() is abrir:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(ruta))
 
     def eliminar_empresa_ui(self):
         empresa = self.selector_empresa.currentData()

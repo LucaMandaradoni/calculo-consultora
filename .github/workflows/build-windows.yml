@@ -122,6 +122,7 @@ jobs:
           if (-not $termino) { throw "La app no se cerró sola" }
           if (Test-Path $log) { throw "La app tuvo errores al arrancar" }
           if (-not (Select-String -Path (Join-Path $datos "empresas.json") -Pattern "Empresa de prueba" -Quiet)) { throw "No se guardó la empresa creada" }
+          if (-not (Test-Path (Join-Path $datos "prueba.xlsx"))) { throw "No se pudo exportar a Excel" }
 
       - name: Guardar la foto de la prueba (si falló)
         if: failure()

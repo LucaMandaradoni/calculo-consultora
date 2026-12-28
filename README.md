@@ -36,6 +36,7 @@ con la **misma fórmula de inflación validada al centavo contra la planilla de 
 | **Desvíos** | Gráficos de líneas real vs. proyectado para ventas, costos y gastos, con el desvío acumulado en $ y %. |
 | **Inflación del Rubro** | Calcula la inflación ponderada del rubro a partir de sus elementos (precio enero/diciembre + incidencia). |
 | **Historial** | Archivo de solo lectura de los años ya cerrados. |
+| **Exportar a Excel** | En el menú de la empresa: guarda una planilla con las hojas económicas de la planilla original (proyección anual, presupuesto económico y real, desvíos, gastos, inflación y gráficos), una fila por ítem cargado y sólo valores, sin fórmulas. |
 | **Teclado** | Ctrl+1…8 páginas, Ctrl+Tab subpestañas, Ctrl+Shift+← / → semestre de las tablas, Ctrl + / − zoom (hasta 220 %: las tarjetas pasan a más filas y la página scrollea, sin cortar textos), Ctrl+B barra lateral, F1 guía. En las tablas, Enter baja a la fila siguiente. |
 | **Cierre de año** | Al cambiar de año, los datos reales pasan a ser el «año pasado», se vacían los reales y se guarda una foto inmutable en el Historial. |
 
@@ -101,7 +102,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-La única dependencia es **PySide6** (ver [`requirements.txt`](requirements.txt)).
+Las dependencias son **PySide6** (interfaz), **openpyxl** (exportar a Excel) y **certifi** (ver [`requirements.txt`](requirements.txt)).
 
 ### Generar un ejecutable (opcional)
 
@@ -137,6 +138,7 @@ backend/            Modelos de dominio (lógica pura, sin Qt)
   cuentaContable.py   Cuenta contable (gastos de estructura)
   coleccion.py        Lista de ítems con id: agregar, buscar, eliminar
   rubro.py            Rubro de inflación + sus elementos
+  exportar_excel.py   Planilla de Excel con el formato de la original
   gestorEmpresa.py    Alta/baja/búsqueda de entidades
   helpers_json.py     Lectura/escritura del JSON
 
