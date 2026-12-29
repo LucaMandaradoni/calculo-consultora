@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Versión a publicar, ej. 1.1.90 (vacío = la última de prueba)"
+        description: "Dejar vacío para publicar la última (o el número exacto de una que figure en Releases)"
         required: false
       novedades:
         description: "Qué cambió, en palabras simples (lo ven los clientes)"
@@ -33,6 +33,14 @@ jobs:
             TAG="v${PEDIDA#v}"
           else
             TAG="$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')"
+          fi
+
+          # Los números saltean (cada prueba de un PR gasta uno): es fácil pedir uno
+          # que no existe.
+          if ! gh release view "$TAG" --json tagName > /dev/null 2>&1; then
+            DISPONIBLES="$(gh release list --exclude-drafts --limit 5 --json tagName --jq 'map(.tagName | ltrimstr("v")) | join(", ")')"
+            echo "::error::No existe la versión ${TAG#v}. Las últimas son: $DISPONIBLES. Dejá la versión vacía para publicar la más nueva."
+            exit 1
           fi
 
           # La app sólo ofrece versiones MÁS NUEVAS que la instalada: aprobar una
