@@ -4,7 +4,7 @@ from functools import wraps
 
 from PySide6.QtCore import QObject, Signal
 
-from backend.categoria import GASTOS, TODAS, categoria_economica
+from backend.categoria import COSTOS, GASTOS, TODAS, categoria_economica
 from backend.componenteCosto import ComponenteCosto
 from backend.cuentaContable import CuentaContable
 from backend.empresa import Empresa
@@ -514,19 +514,74 @@ class EmpresaController(QObject):
         """
         Para los meses ya finalizados, que sigue sin cargarse:
         {"ventas": [meses], "costos": [meses], "gastos": [meses], "inflación": [meses]}
+        Un mes falta mientras quede alguna unidad, costo o cuenta sin su dato
+        (ver `items_sin_dato_real`), no solo si esta vacio del todo.
         """
         faltantes = {cat.nombre: [] for cat in TODAS}
         faltantes["inflación"] = []
         if empresa is None:
             return faltantes
 
-        for mes in self.meses_finalizados(empresa):
-            for cat in TODAS:
-                if not self._categoria_cargada(empresa, cat, mes):
-                    faltantes[cat.nombre].append(mes)
-            if not self._inflacion_real_cargada(empresa, mes):
-                faltantes["inflación"].append(mes)
+        meses = self.meses_finalizados(empresa)
+        for cat in TODAS:
+            faltantes[cat.nombre] = list(self.items_sin_dato_real(empresa, cat, meses))
+        faltantes["inflación"] = [
+            mes for mes in meses if not self._inflacion_real_cargada(empresa, mes)]
         return faltantes
+
+    def items_sin_dato_real(self, empresa, categoria, meses):
+        """
+        {mes: [items]} de `meses` a los que les falta cargar algo de `categoria`.
+
+        A un item le falta el dato si no tiene real y la proyeccion esperaba algo:
+        el que tampoco se proyecta (una unidad que ese mes no vende) no se reclama.
+        Un costo en «% sobre ventas» tampoco, porque sale solo de las ventas; si
+        no esta, lo que falta es la venta.
+
+        La lista vacia significa que la categoria entera esta sin cargar y no se
+        esperaba nada en particular (una empresa sin datos del año pasado).
+        """
+        cat = categoria_economica(categoria)
+        a_cargar = [item for item in cat.items(empresa)
+                    if cat is not COSTOS or not item.costos.carga_pasada.es_porcentual()]
+        if cat is COSTOS and not a_cargar and empresa.items_costo():
+            return {}
+        proyector = empresa.proyector(empresa.escenario_real())
+        series = [(item, cat.serie_real(item), cat.proyectar(proyector, item))
+                  for item in a_cargar]
+        faltan = {}
+        for mes in meses:
+            items = [item for item, real, esperado in series if esperado[mes] and not real[mes]]
+            if items or not self._categoria_cargada(empresa, cat, mes):
+                faltan[mes] = items
+        return faltan
+
+    def detalle_datos_reales_faltantes(self, empresa):
+        """
+        Lo mismo que `faltantes_datos_reales` con nombre y apellido, para el
+        «Ver detalle» del aviso: {"ventas": [([nombres], [meses]), ...], ...}.
+        Junta los items a los que les faltan los mismos meses; sin nombres = a
+        toda la categoria.
+        """
+        detalle = {}
+        if empresa is None:
+            return detalle
+        meses = self.meses_finalizados(empresa)
+        for cat in TODAS:
+            enteros, por_item = [], {}
+            todos = len(list(cat.items(empresa)))
+            for mes, items in self.items_sin_dato_real(empresa, cat, meses).items():
+                if not items or len(items) == todos:
+                    enteros.append(mes)
+                    continue
+                for item in items:
+                    por_item.setdefault(item.referencia(), (item.nombre, []))[1].append(mes)
+            grupos = {}
+            for nombre, faltan in por_item.values():
+                grupos.setdefault(tuple(faltan), []).append(nombre)
+            detalle[cat.nombre] = ([([], enteros)] if enteros else []) + [
+                (nombres, list(faltan)) for faltan, nombres in grupos.items()]
+        return detalle
 
     def meses_pendientes_datos_reales(self, empresa):
         """Meses finalizados sin NINGUN dato real (ni ventas, ni costos, ni gastos)."""
@@ -536,6 +591,12 @@ class EmpresaController(QObject):
             mes for mes in self.meses_finalizados(empresa)
             if not any(self._categoria_cargada(empresa, cat, mes) for cat in TODAS)
         ]
+
+    def meses_cargados_en_parte(self, empresa):
+        """Meses finalizados con algun dato real, pero no todos."""
+        faltantes = self.faltantes_datos_reales(empresa)
+        incompletos = {mes for cat in TODAS for mes in faltantes[cat.nombre]}
+        return sorted(incompletos - set(self.meses_pendientes_datos_reales(empresa)))
 
     # alias semantico para el dialogo de cierre de año
     def meses_finalizados_sin_dato(self, empresa):
@@ -691,23 +752,25 @@ class EmpresaController(QObject):
         meses ya tienen ventas reales. El último de esos es el «último mes» de
         los indicadores; None si todavía no se cargó ninguno.
 
-        `completados`: {mes real: [categorías]} donde faltaba cargar algún dato y
-        la serie se completó con la proyección (p. ej. marzo con las ventas
-        cargadas pero sin los gastos), para avisarlo al mostrar «lo que pasó».
+        `reales`: las mismas series SOLO con lo cargado, sin completar nada. Es lo
+        único que se puede mostrar como «lo que pasó»: con una sola unidad cargada,
+        `series` suma también lo proyectado de las otras.
+
+        `incompletos`: {mes real: [categorías]} donde falta cargar algún dato, para
+        avisar que lo real está a medias y que el estimado lo completó.
         """
         series = self.resumen_series(empresa, "real")
         ventas_reales = self.serie_real_total(empresa, "ventas")
         meses_reales = [m for m in range(MESES_DEL_ANIO) if ventas_reales[m]]
         reales = {clave: self.serie_real_total(empresa, clave) for clave in series}
-        completados = {}
-        for m in meses_reales:
-            faltan = [clave for clave in series
-                      if abs(series[clave][m] - reales[clave][m]) >= 0.5]
-            if faltan:
-                completados[m] = faltan
+        incompletos = {}
+        for clave in series:
+            for m in self.items_sin_dato_real(empresa, clave, meses_reales):
+                incompletos.setdefault(m, []).append(clave)
         return {
             "series": series,
+            "reales": reales,
             "meses_reales": meses_reales,
             "ultimo_mes_real": meses_reales[-1] if meses_reales else None,
-            "completados": completados,
+            "incompletos": incompletos,
         }

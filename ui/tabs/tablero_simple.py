@@ -280,7 +280,7 @@ REAL, MIXTO, ESTIMADO = "real", "mixto", "estimado"
 
 
 def datos_cascada(p, vista=REAL, tipo=REAL, real=None, etiqueta_real="", etiqueta_periodo="",
-                  mezcla="", aviso_completado=""):
+                  mezcla="", aviso_incompleto=""):
     """
     Qué muestra «¿Adónde va la plata?»: {"p", "estimado", "titulo", "subtitulo"}.
 
@@ -288,8 +288,8 @@ def datos_cascada(p, vista=REAL, tipo=REAL, real=None, etiqueta_real="", etiquet
     `vista` elegida: REAL usa solo los meses cerrados (los mismos números que
     las tres respuestas) y ESTIMADO el período entero. Si el período es todo
     real o todo proyectado hay una sola vista posible y `vista` no cuenta.
-    `mezcla` = «3 meses reales + 9 proyectados»; `aviso_completado` avisa si a
-    un mes cerrado le faltaban datos y se completaron con la proyección.
+    `mezcla` = «3 meses reales + 9 proyectados»; `aviso_incompleto` avisa si a
+    un mes cerrado le falta cargar algo: lo real no lo suma ni lo completa.
     """
     estimado = tipo == ESTIMADO or (tipo == MIXTO and vista == ESTIMADO)
     if estimado:
@@ -300,8 +300,8 @@ def datos_cascada(p, vista=REAL, tipo=REAL, real=None, etiqueta_real="", etiquet
     etiqueta = f"{etiqueta_real}, meses cerrados" if tipo == MIXTO else etiqueta_periodo
     subtitulo = (f"<b>{etiqueta}.</b> De lo que vendiste salieron primero los costos y "
                  "después los gastos; lo que sobró es tu ganancia.")
-    if aviso_completado:
-        subtitulo += f" <b style='color:{tema.c['ambar']}'>{aviso_completado}</b>"
+    if aviso_incompleto:
+        subtitulo += f" <b style='color:{tema.c['ambar']}'>{aviso_incompleto}</b>"
     return {"p": real if tipo == MIXTO else p, "estimado": False,
             "titulo": "¿Adónde fue la plata?", "subtitulo": subtitulo}
 
@@ -385,8 +385,23 @@ def _resumen_estimado(p):
     return {"ganancia": ganancia, "margen": margen, "equilibrio": equilibrio}
 
 
+def _a_medias(r, aviso):
+    """
+    Lo real con datos sin cargar no es una conclusión: sin los gastos, cualquier
+    venta parece ganancia. Se dice «por ahora», sin verde ni rojo, y qué falta.
+    """
+    for clave, datos in r.items():
+        if datos["valor"] == "Sin ventas":
+            continue
+        if clave != "margen":
+            datos["valor"] = "Por ahora: " + _primera_minuscula(datos["valor"])
+        datos["color"] = "ambar"
+        datos["texto"] += f" {aviso}"
+    return r
+
+
 def respuestas(p, tipo=REAL, real=None, etiqueta_real="", etiqueta_periodo="", u=None,
-               etiqueta_u=""):
+               etiqueta_u="", aviso_incompleto=""):
     """
     Las tres preguntas de arriba de «En simple», respondidas en palabras.
 
@@ -401,6 +416,7 @@ def respuestas(p, tipo=REAL, real=None, etiqueta_real="", etiqueta_periodo="", u
       `etiqueta_real` los nombra («Ene–mar») y `etiqueta_periodo` al período
       entero («Ene–dic»).
     - `u`: KPIs del último mes cargado, para el pie cuando el período es REAL.
+    - `aviso_incompleto`: qué falta cargar en los meses reales, si falta algo.
 
     Devuelve {"ganancia" | "margen" | "equilibrio": {"valor", "texto", "pie",
     "color"}}, con color = clave del tema para el valor.
@@ -426,7 +442,7 @@ def respuestas(p, tipo=REAL, real=None, etiqueta_real="", etiqueta_periodo="", u
                         "texto": f"{etiqueta_real}: los meses cerrados no tienen ventas."}
             r[k]["pie"] = (f"Cierre estimado {etiqueta_periodo.lower()} "
                            f"(real + proyección): {estimado[k]}")
-        return r
+        return _a_medias(r, aviso_incompleto) if aviso_incompleto else r
 
     if tipo == ESTIMADO:
         # Ningún mes real en el período: todo es proyección, en condicional.
@@ -447,7 +463,7 @@ def respuestas(p, tipo=REAL, real=None, etiqueta_real="", etiqueta_periodo="", u
         r[k]["pie"] = pies[k]
         if etiqueta_periodo:
             r[k]["texto"] = f"{etiqueta_periodo}: " + _primera_minuscula(r[k]["texto"])
-    return r
+    return _a_medias(r, aviso_incompleto) if aviso_incompleto else r
 
 
 def _primera_minuscula(texto):
@@ -530,7 +546,7 @@ class PaginaEnSimple(QWidget):
 
     def __init__(self):
         super().__init__()
-        self._ultimo = None   # (p, mezcla, aviso_completado, contexto)
+        self._ultimo = None   # (p, mezcla, aviso_incompleto, contexto)
         self._vista = REAL    # lo que muestra la cascada si el período es MIXTO
 
         lay = QVBoxLayout(self)
@@ -611,7 +627,7 @@ class PaginaEnSimple(QWidget):
             p, self._vista, tipo, real=contexto.get("real"),
             etiqueta_real=contexto.get("etiqueta_real", ""),
             etiqueta_periodo=contexto.get("etiqueta_periodo", ""),
-            mezcla=mezcla, aviso_completado=aviso)
+            mezcla=mezcla, aviso_incompleto=aviso)
         for vista, btn in self.botones_vista.items():
             btn.setVisible(tipo == MIXTO)
             btn.setChecked(vista == self._vista)
@@ -620,14 +636,15 @@ class PaginaEnSimple(QWidget):
         self.card_plata.lbl_sub.setText(datos["subtitulo"])
         _estilo_tarjeta(self.card_plata, estimado=datos["estimado"])
 
-    def pintar(self, p, mezcla="", aviso_completado="", **contexto):
+    def pintar(self, p, mezcla="", aviso_incompleto="", **contexto):
         """
         `p` = KPIs del período; `contexto` = lo que sigue a `p` en respuestas()
-        (tipo, real, etiquetas, último mes). `mezcla` y `aviso_completado` van a
+        (tipo, real, etiquetas, último mes). `mezcla` y `aviso_incompleto` van a
         datos_cascada().
         """
-        self._ultimo = (p, mezcla, aviso_completado, contexto)
-        for clave, datos in respuestas(p, **contexto).items():
+        self._ultimo = (p, mezcla, aviso_incompleto, contexto)
+        for clave, datos in respuestas(
+                p, aviso_incompleto=aviso_incompleto, **contexto).items():
             self.respuestas[clave].set_datos(datos)
         self._pintar_cascada()
 

@@ -322,5 +322,7 @@ class TabGraficos(QWidget):
         faltantes = self.controller.faltantes_datos_reales(empresa)
         self.banner.actualizar(
             texto_aviso_datos_reales_corto(faltantes, anio_de(empresa)),
-            texto_aviso_datos_reales_detallado(faltantes, anio_de(empresa)),
+            texto_aviso_datos_reales_detallado(
+                faltantes, anio_de(empresa),
+                self.controller.detalle_datos_reales_faltantes(empresa)),
         )

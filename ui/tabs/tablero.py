@@ -43,7 +43,9 @@ from ui.widgets.grilla_fluida import FilaFluida, GrillaFluida
 
 AYUDA = (
     "Los números son los reales de cada mes; donde todavía no se cargaron, se usa "
-    "la proyección (en el gráfico, las barras grises).\n\n"
+    "la proyección (en el gráfico, las barras grises). Si a un mes le falta cargar "
+    "una parte, el estimado la completa con la proyección, pero «Lo que pasó» suma "
+    "sólo lo que cargaste.\n\n"
     "Margen bruto % = (ventas − costos) ÷ ventas.\n"
     "Punto de equilibrio = gastos de estructura ÷ margen bruto %: es lo que hay que "
     "vender para que la ganancia neta dé cero. Se calcula con el margen que "
@@ -489,13 +491,11 @@ class TabTablero(QWidget):
         self.encabezado.setText(f"{self.empresa.nombre} · {self.empresa.anio_base}")
         self.lbl_origen.setText(self._texto_origen_completo())
         self._pintar_tarjetas()
-        series = self.datos["series"]
-        p = kpi.indicadores_del_periodo(series, self.desde, self.hasta)
-        ultimo = self._ultimo_mes()
-        u = None
-        if ultimo is not None and not (self.desde == self.hasta == ultimo):
-            u = kpi.indicadores_del_periodo(series, ultimo, ultimo)
-        self.en_simple.pintar(p, **self._contexto_en_simple(u))
+        p = kpi.indicadores_del_periodo(self._series(), self.desde, self.hasta)
+        self.en_simple.pintar(p, **self._contexto_en_simple(self._kpis_ultimo_mes()))
+        # Cuánto hay que vender es un plan: si faltan gastos o costos por cargar,
+        # se cuentan los proyectados, para no pedir de menos.
+        p = kpi.indicadores_del_periodo(self.datos["series"], self.desde, self.hasta)
         self.cuanto_vender.pintar(
             p, self.hasta - self.desde + 1, self._periodo(),
             self.empresa.dias_venta_mes, self.empresa.venta_promedio, self._vendido(p))
@@ -517,6 +517,20 @@ class TabTablero(QWidget):
     def _meses_reales_del_periodo(self):
         return [m for m in self.datos["meses_reales"] if self.desde <= m <= self.hasta]
 
+    def _series(self):
+        """
+        Las series del período elegido. Si todos sus meses son reales, solo lo
+        cargado; si hay meses por venir, lo estimado (real + proyección).
+        """
+        return self.datos["reales" if self._tipo_periodo() == REAL else "series"]
+
+    def _kpis_ultimo_mes(self):
+        """KPIs reales del último mes cargado; None si no hay o si es justo el período."""
+        ultimo = self._ultimo_mes()
+        if ultimo is None or self.desde == self.hasta == ultimo:
+            return None
+        return kpi.indicadores_del_periodo(self.datos["reales"], ultimo, ultimo)
+
     def _tipo_periodo(self):
         reales = self._meses_reales_del_periodo()
         if not reales:
@@ -532,17 +546,18 @@ class TabTablero(QWidget):
         tipo = self._tipo_periodo()
         periodo = self._periodo()
         contexto = {"tipo": tipo, "etiqueta_periodo": periodo,
-                    "aviso_completado": self._aviso_completado()}
+                    "aviso_incompleto": self._aviso_incompleto()}
         if tipo == REAL:
             ultimo = self._ultimo_mes()
             contexto.update(u=u, etiqueta_u=self._mes_con_anio(ultimo) if u else "")
         elif tipo == MIXTO:
             reales = self._meses_reales_del_periodo()
-            contexto.update(real=kpi.indicadores_de_meses(self.datos["series"], reales),
+            contexto.update(real=kpi.indicadores_de_meses(self.datos["reales"], reales),
                             etiqueta_real=f"{_nombrar_meses(reales)} {self._anio()}")
             proyectados = self.hasta - self.desde + 1 - len(reales)
             contexto["mezcla"] = (
                 f"{len(reales)} {'mes real' if len(reales) == 1 else 'meses reales'}"
+                f"{', con lo que falta cargar completado,' if self._que_falta() else ''}"
                 f" + {proyectados} {'proyectado' if proyectados == 1 else 'proyectados'}")
         return contexto
 
@@ -555,26 +570,27 @@ class TabTablero(QWidget):
         if not reales:
             return {"ventas": p["ventas"], "meses": self.hasta - self.desde + 1,
                     "etiqueta": self._periodo(), "estimado": True}
-        return {"ventas": kpi.indicadores_de_meses(self.datos["series"], reales)["ventas"],
+        return {"ventas": kpi.indicadores_de_meses(self.datos["reales"], reales)["ventas"],
                 "meses": len(reales), "estimado": False,
                 "etiqueta": f"{_nombrar_meses(reales)} {self._anio()}"}
 
-    def _aviso_completado(self):
-        """
-        «Faltan datos de gastos (mar): se completaron con la proyección.» si algún mes
-        cerrado del período tiene ventas reales pero no todos sus datos.
-        """
-        completados = self.datos["completados"]
+    def _que_falta(self):
+        """«ventas (ene) y gastos (ene, mar)»: lo sin cargar en los meses reales del período."""
+        incompletos = self.datos["incompletos"]
         partes = []
         for clave in ("ventas", "costos", "gastos"):
             meses = [m for m in self._meses_reales_del_periodo()
-                     if clave in completados.get(m, ())]
+                     if clave in incompletos.get(m, ())]
             if meses:
                 partes.append(f"{clave} ({', '.join(nombre_mes(m) for m in meses)})")
         if not partes:
             return ""
-        lista = " y ".join([", ".join(partes[:-1])] * (len(partes) > 1) + partes[-1:])
-        return f"Faltan datos de {lista}: se completaron con la proyección."
+        return " y ".join([", ".join(partes[:-1])] * (len(partes) > 1) + partes[-1:])
+
+    def _aviso_incompleto(self):
+        """Aviso de que lo real está a medias, o "" si no falta nada."""
+        falta = self._que_falta()
+        return f"Falta cargar parte de los datos reales: {falta}." if falta else ""
 
     def _texto_origen_completo(self):
         texto = self._texto_origen()
@@ -586,6 +602,8 @@ class TabTablero(QWidget):
                           "cómo cerraría el período si se cumple la proyección.")
             elif tipo == REAL and ultimo is not None and not (self.desde == self.hasta == ultimo):
                 texto += f" Al pie de cada respuesta, el último mes cargado ({nombre_mes(ultimo)} {self._anio()})."
+            if tipo == REAL and self._que_falta() and self.tabs.currentIndex() == 1:
+                texto += " Acá lo que falta se completa con la proyección."
         elif ultimo is not None and not (self.desde == self.hasta == ultimo):
             texto += f" Al pie de cada tarjeta, el último mes cargado ({nombre_mes(ultimo)} {self._anio()})."
         return texto
@@ -597,21 +615,20 @@ class TabTablero(QWidget):
         if not reales:
             return f"{periodo}: todavía sin ventas reales cargadas, todo es proyección."
         if len(reales) == total:
-            if self._aviso_completado():
-                return (f"{periodo}: con ventas reales; los costos o gastos sin cargar "
-                        f"se completan con la proyección.")
+            if self._que_falta():
+                return f"{periodo}: sólo lo cargado. {self._aviso_incompleto()}"
             return f"{periodo}: todo con datos reales."
         nombres = ", ".join(nombre_mes(m) for m in reales)
-        return (f"{periodo}: datos reales de {nombres}; el resto de los meses, "
-                f"proyectados.")
+        texto = f"{periodo}: datos reales de {nombres}; el resto de los meses, proyectados."
+        if self._que_falta():
+            texto += (f" {self._aviso_incompleto()} El total del período lo completa "
+                      f"con la proyección.")
+        return texto
 
     def _pintar_tarjetas(self):
-        series = self.datos["series"]
-        p = kpi.indicadores_del_periodo(series, self.desde, self.hasta)
+        p = kpi.indicadores_del_periodo(self._series(), self.desde, self.hasta)
         ultimo = self._ultimo_mes()
-        u = None
-        if ultimo is not None and not (self.desde == self.hasta == ultimo):
-            u = kpi.indicadores_del_periodo(series, ultimo, ultimo)
+        u = self._kpis_ultimo_mes()
         etiqueta_u = self._mes_con_anio(ultimo) if ultimo is not None else ""
 
         def linea_u(texto):
@@ -706,20 +723,32 @@ class TabTablero(QWidget):
     # ------------------------------------------------------------ tabla
 
     def _pintar_tabla(self):
-        series = self.datos["series"]
+        series = self._series()
         meses = list(range(self.desde, self.hasta + 1))
         por_mes = kpi.indicadores_por_mes(series)
         acumulados = kpi.indicadores_acumulados(series, self.desde, self.hasta)
         periodo = kpi.indicadores_del_periodo(series, self.desde, self.hasta)
         reales = set(self.datos["meses_reales"])
+        incompletos = self.datos["incompletos"]
+        completado = self._tipo_periodo() != REAL
         c = tema.c
 
+        def origen(m):
+            if m not in reales:
+                return "Proyectado (sin dato real)"
+            if m not in incompletos:
+                return "Dato real"
+            return ("Cargado en parte: lo que falta se completa con la proyección" if completado
+                    else "Cargado en parte: sólo se suma lo cargado")
+
         self.tabla.setColumnCount(len(meses) + 1)
-        encabezados = [nombre_mes(m) if m in reales else f"{nombre_mes(m)}*" for m in meses]
+        encabezados = [
+            nombre_mes(m) if m in reales and not (completado and m in incompletos)
+            else f"{nombre_mes(m)}*" for m in meses]
         self.tabla.setHorizontalHeaderLabels(encabezados + ["Período"])
         for col, m in enumerate(meses):
             item = self.tabla.horizontalHeaderItem(col)
-            item.setToolTip("Dato real" if m in reales else "Proyectado (sin dato real)")
+            item.setToolTip(origen(m))
 
         def celda(valor, formato, clave, proyectado=False, negrita=False):
             if formato == "monto":
@@ -778,9 +807,10 @@ class TabTablero(QWidget):
 
     def _construir_chart(self):
         c = tema.c
-        series = self.datos["series"]
+        series = self._series()
         meses = list(range(self.desde, self.hasta + 1))
         reales = set(self.datos["meses_reales"])
+        cargadas = self.datos["reales"]["ventas"]
 
         if self.vista_acumulada:
             filas = kpi.indicadores_acumulados(series, self.desde, self.hasta)
@@ -834,12 +864,14 @@ class TabTablero(QWidget):
             s_ventas.attachAxis(eje_x)
             s_ventas.attachAxis(eje_y)
         else:
-            # Una barra por mes: violeta si el dato es real, gris si es proyectado.
+            # Una barra por mes: violeta lo real, gris lo proyectado. Un mes
+            # cargado en parte lleva los dos tramos.
             set_real = QBarSet("Ventas reales")
             set_proy = QBarSet("Ventas proyectadas")
             for m, v in zip(meses, ventas):
-                set_real.append(v / div if m in reales else 0.0)
-                set_proy.append(0.0 if m in reales else v / div)
+                real = cargadas[m] if m in reales else 0.0
+                set_real.append(real / div)
+                set_proy.append((v - real) / div)
             set_real.setColor(QColor(c["primario"]))
             set_real.setBorderColor(QColor(c["primario"]))
             set_proy.setColor(QColor(_COLOR_PROY))
@@ -855,7 +887,7 @@ class TabTablero(QWidget):
             barras.attachAxis(eje_y)
             if not reales.intersection(meses):
                 chart.legend().markers(barras)[0].setVisible(False)
-            elif reales.issuperset(meses):
+            elif all(abs(v - cargadas[m]) < 0.5 for m, v in zip(meses, ventas)):
                 chart.legend().markers(barras)[1].setVisible(False)
 
         s_eq = QLineSeries()
@@ -888,7 +920,10 @@ class TabTablero(QWidget):
             QToolTip.hideText()
             return
         m = meses[indice]
+        real = self.datos["reales"]["ventas"][m]
         origen = "real" if m in self.datos["meses_reales"] else "proyectado"
+        if origen == "real" and abs(ventas[indice] - real) >= 0.5:
+            origen = f"real {_monto(real)} + proyectado {_monto(ventas[indice] - real)}"
         eq = equilibrio[indice]
         texto = (f"{nombre_mes(m).capitalize()} ({origen})\n"
                  f"Ventas: {_monto(ventas[indice])}\n"

@@ -25,9 +25,10 @@ class _Empresa:
 
 class _Control:
     def tablero(self, _empresa):
-        return {"series": {"ventas": [272_287_614.0] * 12, "costos": [82_709_621.0] * 12,
-                           "gastos": [76_506_619.0] * 12},
-                "meses_reales": [0, 1, 2], "ultimo_mes_real": 2, "completados": {}}
+        series = {"ventas": [272_287_614.0] * 12, "costos": [82_709_621.0] * 12,
+                  "gastos": [76_506_619.0] * 12}
+        return {"series": series, "reales": series,
+                "meses_reales": [0, 1, 2], "ultimo_mes_real": 2, "incompletos": {}}
 
 
 def _cortados(pagina):
