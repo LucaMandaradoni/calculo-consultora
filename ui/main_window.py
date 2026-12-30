@@ -1300,6 +1300,13 @@ class MainWindow(QMainWindow):
                 f"\n⚠  Atención: hay meses ya finalizados sin datos reales cargados "
                 f"({meses}). Esos meses pasarán al año pasado como 0.\n"
             )
+        en_parte = self.controller.meses_cargados_en_parte(empresa)
+        if en_parte:
+            cuerpo += (
+                f"\n⚠  Atención: hay meses con datos reales cargados sólo en parte "
+                f"({listar_meses(en_parte)}). Lo que falta pasará al año pasado como 0; "
+                f"en «Presupuesto Real» podés ver qué es.\n"
+            )
         if self.controller.cierre_deja_gastos_en_cero(empresa):
             cuerpo += (
                 f"\n⚠  Noviembre {anio} no tiene gastos cargados. Los gastos de "

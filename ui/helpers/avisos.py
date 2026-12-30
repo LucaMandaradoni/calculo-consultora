@@ -32,10 +32,25 @@ def texto_aviso_datos_reales(meses_pendientes, anio):
     return cabecera + detalle
 
 
-def texto_aviso_datos_reales_detallado(faltantes, anio):
+def _unir(partes):
+    return partes[0] if len(partes) == 1 else ", ".join(partes[:-1]) + " y " + partes[-1]
+
+
+def _texto_faltante(nombre, meses, grupos):
+    """«ventas (enero)» o, si falta solo una parte, «ventas de Local 2 (enero)»."""
+    if not grupos:
+        return f"{nombre} ({listar_meses(meses)})"
+    return "; ".join(
+        f"{nombre}{' de ' + _unir(items) if items else ''} ({listar_meses(faltan)})"
+        for items, faltan in grupos)
+
+
+def texto_aviso_datos_reales_detallado(faltantes, anio, detalle=None):
     """
     Mensaje del banner detallado por categoría.
     `faltantes` es {"ventas": [meses], "costos": [meses], "gastos": [meses]}.
+    `detalle` (opcional) nombra a qué unidades o cuentas les falta el dato:
+    {"ventas": [([nombres], [meses]), ...]}; sin nombres = a todas.
     Devuelve "" si no falta nada.
     """
     etiquetas = (
@@ -45,16 +60,13 @@ def texto_aviso_datos_reales_detallado(faltantes, anio):
         ("inflación", "inflación"),
     )
     partes = [
-        f"{nombre} ({listar_meses(faltantes[clave])})"
+        _texto_faltante(nombre, faltantes[clave], (detalle or {}).get(clave))
         for clave, nombre in etiquetas
         if faltantes.get(clave)
     ]
     if not partes:
         return ""
-    if len(partes) == 1:
-        cuerpo = partes[0]
-    else:
-        cuerpo = ", ".join(partes[:-1]) + " y " + partes[-1]
+    cuerpo = "; ".join(partes) if detalle else _unir(partes)
     return f"⚠️  Faltan cargar los datos reales de {cuerpo}. ({anio})"
 
 

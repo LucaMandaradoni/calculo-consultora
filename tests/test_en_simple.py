@@ -8,7 +8,6 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication
 
 from backend import indicadores as kpi
-from controladores.empresa_control import EmpresaController
 from ui.tabs.tablero_simple import (
     ESTIMADO, MIXTO, REAL, PaginaEnSimple, datos_cascada, respuestas,
 )
@@ -78,6 +77,15 @@ class TestRespuestas(unittest.TestCase):
         r = respuestas(p, tipo=ESTIMADO, etiqueta_periodo="Ene–dic 2026")
         self.assertTrue(r["ganancia"]["texto"].startswith("Estimado ene–dic 2026 (proyección)"))
 
+    def test_a_medias_no_lo_da_por_ganado(self):
+        """Sin los gastos cargados, cualquier venta parecería ganancia."""
+        aviso = "Falta cargar parte de los datos reales: gastos (ene)."
+        r = respuestas(kpi.indicadores(1000, 300, 0), aviso_incompleto=aviso)
+        self.assertEqual(r["ganancia"]["valor"], "Por ahora: sí, $700")
+        self.assertEqual(r["ganancia"]["color"], "ambar")
+        for clave in ("ganancia", "margen", "equilibrio"):
+            self.assertIn(aviso, r[clave]["texto"])
+
     def test_sin_ventas(self):
         r = respuestas(kpi.indicadores(0, 0, 50))
         for clave in ("ganancia", "margen", "equilibrio"):
@@ -114,9 +122,9 @@ class TestCascadaRealOEstimada(unittest.TestCase):
         self.assertIn("todo proyectado", d["subtitulo"])
         self.assertFalse(datos_cascada(self.anio, ESTIMADO, REAL)["estimado"])
 
-    def test_avisa_si_un_mes_cerrado_se_completo_con_proyeccion(self):
-        aviso = "Faltan datos de gastos (mar): se completaron con la proyección."
-        d = datos_cascada(self.anio, REAL, aviso_completado=aviso, **self.contexto)
+    def test_avisa_si_a_un_mes_cerrado_le_falta_algo(self):
+        aviso = "Falta cargar parte de los datos reales: gastos (mar)."
+        d = datos_cascada(self.anio, REAL, aviso_incompleto=aviso, **self.contexto)
         self.assertIn(aviso, d["subtitulo"])
 
     def test_botones_y_vuelta_a_lo_real(self):
@@ -138,26 +146,6 @@ class TestCascadaRealOEstimada(unittest.TestCase):
         pagina.pintar(self.anio, tipo=ESTIMADO, etiqueta_periodo="Ene–dic 2026")
         self.assertFalse(real.isVisible() or estimado.isVisible())
         self.assertTrue(pagina.cascada.estimado)
-
-
-class TestMesesCompletadosConProyeccion(unittest.TestCase):
-
-    def test_marca_la_categoria_que_falta_en_un_mes_con_ventas(self):
-        class Control(EmpresaController):
-            def __init__(self):
-                pass
-
-            def resumen_series(self, empresa, modo):
-                return {"ventas": [100] * 12, "costos": [40] * 12, "gastos": [30] * 12}
-
-            def serie_real_total(self, empresa, categoria):
-                cargados = {"ventas": 2, "costos": 2, "gastos": 1}[str(categoria)]
-                valor = {"ventas": 100, "costos": 40, "gastos": 30}[str(categoria)]
-                return [valor] * cargados + [0] * (12 - cargados)
-
-        datos = Control().tablero(None)
-        self.assertEqual(datos["meses_reales"], [0, 1])
-        self.assertEqual(datos["completados"], {1: ["gastos"]})
 
 
 if __name__ == "__main__":
