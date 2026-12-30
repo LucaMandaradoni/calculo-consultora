@@ -16,27 +16,6 @@ def listar_meses(indices):
     return ", ".join(nombres[:-1]) + " y " + nombres[-1]
 
 
-def textos_del_plan(anio, meses_estimados):
-    """(línea corta, detalle) del cartel del plan de `anio` + 1."""
-    if len(meses_estimados) == 12:
-        base = f"Por ahora todo {anio} está estimado, porque no tiene datos reales."
-    elif meses_estimados:
-        base = f"Usa lo real de {anio}; en {listar_meses(meses_estimados)} completa con lo estimado."
-    else:
-        base = f"Usa los datos reales de {anio}, que ya están completos."
-    corto = f"📅  Plan {anio + 1} (borrador). {base}"
-    detalle = (
-        f"{corto}\n"
-        f"•  Lo que cambies acá (inflación, crecimiento, metas, % de costos) es sólo de "
-        f"{anio + 1}: {anio} no se modifica.\n"
-        f"•  Lo que no cambies sigue igual que en {anio}. Los escenarios son los mismos "
-        "para los dos años.\n"
-        f"•  Lo estimado se ve en gris en «Datos {anio}». Cuando cargues el dato real en "
-        f"«Presupuesto Real» de {anio}, el plan se actualiza solo.\n"
-        f"•  Al cerrar {anio}, lo que armaste acá pasa a ser {anio + 1}.")
-    return corto, detalle
-
-
 def texto_aviso_datos_reales(meses_pendientes, anio):
     """
     Construye el mensaje del banner de recordatorio.

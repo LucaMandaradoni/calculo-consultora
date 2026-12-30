@@ -44,7 +44,7 @@ class DatosExternosController(QObject):
                 cambio = True
         if cambio:
             self.empresas.gestor.guardar_estado()
-        self.empresas.rehacer_planes()
+        self.empresas.rehacer_anios_siguientes()
         return cambio
 
     def poner_en(self, empresa):

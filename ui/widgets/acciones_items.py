@@ -39,26 +39,13 @@ class AccionesDeItems:
         dialogo = DialogoCrear(titulo, nombre_base, existentes, self._ventana)
         return dialogo.nombres() if dialogo.exec() == QDialog.Accepted else []
 
-    def confirmar_eliminacion(self, nombre, titulo="Confirmar eliminación"):
+    def confirmar_eliminacion(self, nombre, titulo="Confirmar eliminación", aclaracion=""):
         return QMessageBox.question(
-            self._ventana, titulo, f"¿Eliminar «{nombre}»?"
+            self._ventana, titulo, f"¿Eliminar «{nombre}»?{aclaracion}"
         ) == QMessageBox.Yes
 
     def avisar(self, titulo, mensaje):
         QMessageBox.information(self._ventana, titulo, mensaje)
-
-    def _bloqueado_por_el_plan(self):
-        """
-        Las filas son las del año en curso: en el plan no se crean ni se borran.
-        Avisa y devuelve True si se esta en un plan.
-        """
-        if not self._empresa.es_plan:
-            return False
-        anio = self._empresa.anio_base - 1
-        self.avisar(f"Plan {anio + 1}", (
-            f"Las unidades, los costos y las cuentas del plan son los de {anio}. "
-            f"Volvé a {anio} para agregarlos o eliminarlos y el plan los toma solo."))
-        return True
 
     # -------------------------------- acciones -------------------------------
 
@@ -68,7 +55,7 @@ class AccionesDeItems:
         lista para pegarle una tabla de Excel. `alta(id_empresa, nombre)` hace
         cada alta contra el controlador.
         """
-        if not self._empresa or self._bloqueado_por_el_plan():
+        if not self._empresa:
             return
         existentes = [item.nombre for item in seccion.model.items]
         nombres = self.pedir_nombres(titulo, nombre_base, existentes)
@@ -78,7 +65,7 @@ class AccionesDeItems:
 
     def agregar_filas(self, nombre_base, seccion, alta, cantidad):
         """Suma `cantidad` ítems numerados al final: los que faltan para lo pegado."""
-        if not self._empresa or self._bloqueado_por_el_plan():
+        if not self._empresa:
             return
         if cantidad > CANTIDAD_MAXIMA:
             self.avisar("Demasiadas filas", (
@@ -97,9 +84,11 @@ class AccionesDeItems:
         """Baja de `item` de su colección (pide confirmación). La llama el menú de clic derecho."""
         if not self._empresa or item is None:
             return
-        if self._bloqueado_por_el_plan():
-            return
-        if self.confirmar_eliminacion(item.nombre, titulo):
+        extra = {}
+        if self._empresa.es_anio_siguiente:
+            anio = self._empresa.anio_base
+            extra["aclaracion"] = f"\n\nSe elimina de {anio}. En {anio - 1} sigue igual."
+        if self.confirmar_eliminacion(item.nombre, titulo, **extra):
             self._tab.controller.eliminar_item(coleccion, item)
 
     def barra(self, texto_crear, al_crear):

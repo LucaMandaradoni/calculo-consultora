@@ -59,9 +59,9 @@ class TabAnioPasado(TabEconomica):
         for categoria, seccion in ((VENTAS, self.seccion_ventas),
                                    (COSTOS, self.seccion_costos),
                                    (GASTOS, self.seccion_gastos)):
-            # Sólo se consulta cuando la empresa es un plan.
             seccion.model.es_estimado = lambda item, mes, cat=categoria: (
-                self.empresa.es_estimado(cat, item, mes))
+                self.empresa.es_anio_siguiente
+                and self.empresa.es_estimado(cat, item, mes))
         # Pegar más filas de las que hay crea las que faltan.
         for base, seccion, alta in (
             ("Unidad", self.seccion_ventas, self._alta_unidad),

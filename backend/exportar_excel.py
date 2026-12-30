@@ -41,8 +41,7 @@ def nombre_de_archivo(empresa):
     """Nombre sugerido, sin los caracteres que Windows no acepta en un archivo."""
     nombre = re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", empresa.nombre)
     nombre = " ".join(nombre.split()) or "Empresa"
-    que = "Plan" if empresa.es_plan else "Presupuesto"
-    return f"{nombre} - {que} {empresa.anio_base}.xlsx"
+    return f"{nombre} - Presupuesto {empresa.anio_base}.xlsx"
 
 
 def exportar(empresa, ruta):

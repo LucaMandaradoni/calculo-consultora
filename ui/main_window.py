@@ -1,5 +1,4 @@
 from PySide6.QtWidgets import (
-    QGraphicsOpacityEffect,
     QWidget, QVBoxLayout, QHBoxLayout,
     QComboBox, QLabel, QStackedWidget, QMainWindow, QButtonGroup,
     QFrame, QPushButton, QInputDialog, QMessageBox,
@@ -20,7 +19,7 @@ from ui.tabs.tablero import TabTablero
 from ui.tabs.inflacion_rubro import TabInflacionRubro
 from ui.tabs.historial import TabHistorial
 from ui.tabs.escenarios import TabEscenarios
-from ui.helpers.avisos import listar_meses, textos_del_plan
+from ui.helpers.avisos import listar_meses
 from helpers.calendario import anio_anterior_de, anio_pasado
 from ui.helpers.tema import tema
 from ui.helpers.estilos import (
@@ -30,10 +29,10 @@ from ui.helpers.estilos import (
 from ui.widgets.switch import Switch
 from ui.widgets.sparkline import Sparkline
 from ui.widgets.barra_zoom import BarraZoom
+from ui.widgets.selector_anio import SelectorAnio
 from ui.widgets.pila_paginas import PilaPaginas
 from ui.widgets.dialogo_bienvenida import DialogoBienvenida
 from ui.widgets.aviso_actualizacion import AvisoActualizacion
-from ui.widgets.banner_aviso import BannerAviso
 from ui.helpers.formato import formatear_monto
 from ui.helpers.escala import escala
 from ui.helpers.periodo import periodo
@@ -73,16 +72,13 @@ LEMA_CONSULTORA = "Análisis y Consultoría Empresarial"
 #: íconos): en una notebook de 1366 px le devuelve ~190 px a las tablas.
 ANCHO_PARA_BARRA_COMPLETA = 1440
 ANCHO_BARRA = 258
-#: Debajo de este ancho, «📅 Planificar 2027» se acorta a «📅 2027».
-ANCHO_PARA_BOTON_COMPLETO = 1150
+#: Debajo de este ancho, el estado del IPC y el dólar muestra sólo su ícono, para
+#: no cortar el título de la página.
+ANCHO_PARA_ESTADO_COMPLETO = 1050
 ANCHO_BARRA_COLAPSADA = 72
 
 #: Páginas sin la tira de indicadores (traen sus propios números o no aplican).
 PAGINAS_SIN_KPI = ("tab_tablero", "tab_inflacion", "tab_escenarios", "tab_historial")
-
-#: Páginas que en el plan del año siguiente no aplican: todavía no hay datos
-#: reales de ese año ni nada cerrado.
-PAGINAS_SIN_PLAN = ("tab_presupuesto_real", "tab_graficos", "tab_historial")
 
 
 class NavButton(QPushButton):
@@ -124,9 +120,7 @@ class NavButton(QPushButton):
     def _actualizar_tooltip(self):
         titulo = getattr(self, "_titulo", self.lbl_texto.text())
         atajo = getattr(self, "_atajo", "")
-        texto = f"{titulo}  ({atajo})" if atajo else titulo
-        motivo = getattr(self, "_motivo", "")
-        self.setToolTip(f"{texto}\n{motivo}" if motivo else texto)
+        self.setToolTip(f"{titulo}  ({atajo})" if atajo else titulo)
 
     def set_compacto(self, compacto):
         """Barra colapsada: sólo el ícono, centrado (el título queda en el tooltip)."""
@@ -135,19 +129,6 @@ class NavButton(QPushButton):
         self.lbl_icono.setAlignment(Qt.AlignCenter)
         self.lbl_icono.setFixedWidth(40 if compacto else 22)
 
-    def set_disponible(self, disponible, motivo=""):
-        """Apagado = no se puede abrir; `motivo` lo explica en el tooltip."""
-        self._motivo = "" if disponible else motivo
-        self.setEnabled(disponible)
-        # El emoji no cambia de color: sin esto, con la barra angosta no se nota.
-        apagado = None
-        if not disponible:
-            apagado = QGraphicsOpacityEffect(self.lbl_icono)
-            apagado.setOpacity(0.3)
-        self.lbl_icono.setGraphicsEffect(apagado)
-        self.aplicar_estado()
-        self._actualizar_tooltip()
-
     def set_aviso(self, visible):
         self.lbl_aviso.setText("⚠️" if visible else "")
 
@@ -155,14 +136,11 @@ class NavButton(QPushButton):
         # Reconstruir el QSS de los 8 botones en cada navegación es caro y sólo
         # cambian dos (el que se va y el que llega).
         activo = self.isChecked()
-        estado = (activo, self.isEnabled())
-        if not forzar and estado == getattr(self, "_estado_pintado", None):
+        if not forzar and activo == getattr(self, "_estado_pintado", None):
             return
-        self._estado_pintado = estado
+        self._estado_pintado = activo
         c = tema.c
         col = c["side_texto_activo"] if activo else c["side_texto"]
-        if not self.isEnabled():
-            col = c["side_label"]
         peso = 700 if activo else 500
         self.lbl_texto.setStyleSheet(
             f"color: {col}; font-size: 14px; font-weight: {peso}; background: transparent;"
@@ -514,9 +492,6 @@ class MainWindow(QMainWindow):
     def _mover_pagina(self, delta):
         """Sube o baja un ítem en la columna de navegación, sin dar la vuelta."""
         destino = self.stack.currentIndex() + delta
-        while (0 <= destino < self.stack.count()
-               and not self.nav_buttons[destino].isEnabled()):
-            destino += delta        # saltea las que no están disponibles
         if 0 <= destino < self.stack.count():
             self._ir_a_pagina(destino)
 
@@ -683,9 +658,6 @@ class MainWindow(QMainWindow):
         lay.addLayout(self._crear_topbar())
         if self.actualizaciones is not None:
             lay.addWidget(AvisoActualizacion(self.actualizaciones))
-        # Mientras se trabaja en el plan del año siguiente, lo dice siempre.
-        self.banner_plan = BannerAviso(ajustar=True)
-        lay.addWidget(self.banner_plan)
 
         # Indicadores: una tira de una línea en las páginas de trabajo, y las
         # tarjetas grandes sólo en Proyección › Resumen (ver _actualizar_kpis_visibles).
@@ -772,12 +744,9 @@ class MainWindow(QMainWindow):
         self.barra_zoom = BarraZoom()
         barra.addWidget(self.barra_zoom)
 
-        # Pasa del año en curso al plan del siguiente, y vuelve.
-        self.boton_plan = QToolButton()
-        self.boton_plan.setCursor(Qt.PointingHandCursor)
-        self.boton_plan.clicked.connect(self.alternar_plan_ui)
-        self.boton_plan.hide()
-        barra.addWidget(self.boton_plan)
+        self.selector_anio = SelectorAnio()
+        self.selector_anio.cambiado.connect(self.elegir_anio_ui)
+        barra.addWidget(self.selector_anio)
 
         self.boton_empresa = QToolButton()
         self.boton_empresa.setPopupMode(QToolButton.InstantPopup)
@@ -791,7 +760,10 @@ class MainWindow(QMainWindow):
         return barra
 
     def _pintar_estado_datos_externos(self):
-        self.btn_datos_externos.setText(self.datos_externos.texto_estado())
+        texto = self.datos_externos.texto_estado()
+        if self.width() < ANCHO_PARA_ESTADO_COMPLETO:
+            texto = texto.split()[0]        # sólo el ícono; el detalle está en el tooltip
+        self.btn_datos_externos.setText(texto)
         self.btn_datos_externos.setToolTip(self.datos_externos.detalle_estado())
 
     def _actualizar_datos_externos(self):
@@ -817,11 +789,6 @@ class MainWindow(QMainWindow):
         menu.addAction("📤  Exportar a Excel…", self.exportar_a_excel_ui)
         empresa = self.selector_empresa.currentData()
         anio = f" {empresa.anio_base}" if empresa is not None else ""
-        if empresa is not None:
-            menu.addAction(self._texto_boton_plan(empresa), self.alternar_plan_ui)
-            if self.controller.plan_abierto(empresa) is not None:
-                menu.addAction(f"🧹  Empezar de nuevo el Plan {empresa.anio_base + 1}…",
-                               self.reiniciar_plan_ui)
         menu.addAction(f"🔄  Cerrar año{anio}…", self.cerrar_anio_ui)
         menu.addSeparator()
         menu.addAction("🗑  Eliminar empresa…", self.eliminar_empresa_ui)
@@ -888,15 +855,13 @@ class MainWindow(QMainWindow):
 
         # Topbar
         self.lbl_pagina.setStyleSheet(f"color: {c['texto']}; font-size: 19px; font-weight: 800;")
-        estilo_boton = f"""
+        self.boton_empresa.setStyleSheet(f"""
             QToolButton {{ background: {c['superficie']}; color: {c['texto']};
                 border: 1px solid {c['borde']}; border-radius: 10px;
                 padding: 5px 12px; font-size: 13px; font-weight: 700; }}
             QToolButton:hover {{ border-color: {c['primario']}; }}
             QToolButton::menu-indicator {{ image: none; width: 0; }}
-        """
-        self.boton_empresa.setStyleSheet(estilo_boton)
-        self.boton_plan.setStyleSheet(estilo_boton)
+        """)
         self.btn_datos_externos.setStyleSheet(f"""
             QToolButton {{ background: transparent; color: {c['texto_sec']}; border: none;
                 padding: 4px 8px; font-size: 12px; font-weight: 600; }}
@@ -956,8 +921,7 @@ class MainWindow(QMainWindow):
             "4) En «Tablero» mirá ventas, márgenes, ganancia y punto de equilibrio, "
             "filtrando por meses.\n"
             "5) En «Escenarios» probá cambios (ej. gastos −10 % desde abril) sin tocar los datos.\n"
-            "6) ¿Ya querés pensar el año que viene? «Planificar» (arriba, o en el menú de la "
-            "empresa) arma el plan sin cerrar el año en curso.\n"
+            "6) Arriba elegís el año: podés empezar con el que viene sin cerrar el actual.\n"
             "7) Para llevarte los datos, «Exportar a Excel» en el menú de la empresa.\n\n"
             "Teclado:\n"
             "  Ctrl+1 … Ctrl+8   ir a cada página\n"
@@ -991,8 +955,6 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ navegación
 
     def _ir_a_pagina(self, idx):
-        if not self.nav_buttons[idx].isEnabled():
-            return
         self.stack.setCurrentIndex(idx)
         if not self.nav_buttons[idx].isChecked():
             self.nav_buttons[idx].setChecked(True)
@@ -1044,7 +1006,8 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, evento):
         super().resizeEvent(evento)
-        self._pintar_texto_boton_plan()
+        if self.datos_externos is not None:
+            self._pintar_estado_datos_externos()
         # En pantallas angostas la barra arranca colapsada, salvo que el usuario
         # la haya abierto o cerrado a mano (Ctrl+B o el botón «/»).
         if not self._barra_elegida_a_mano:
@@ -1062,7 +1025,6 @@ class MainWindow(QMainWindow):
         self._paginas_zoom_desactualizadas = set(range(len(NAV)))
         self._reestilar_zoom_si_hace_falta(self.stack.currentIndex())
         self.tira_kpi.aplicar_tema()
-        self.banner_plan._aplicar_tema()
         for card in (self.card_anual, self.card_mensual, self.card_historico):
             card.aplicar_tema()
 
@@ -1255,20 +1217,30 @@ class MainWindow(QMainWindow):
 
     def empresa_activa(self):
         """
-        Lo que muestran las pantallas: la empresa elegida o, si se está
-        planificando el año siguiente, su plan. Cerrar el año, renombrar o
-        eliminar van siempre sobre la empresa.
+        Lo que muestran las pantallas: la empresa elegida, en el año elegido.
+        Cerrar el año, renombrar o eliminar van siempre sobre la empresa
+        (`selector_empresa.currentData()`).
         """
         empresa = self.selector_empresa.currentData()
-        return self.controller.plan_abierto(empresa) or empresa
+        return self.controller.siguiente_abierto(empresa) or empresa
+
+    def elegir_anio_ui(self, siguiente):
+        empresa = self.selector_empresa.currentData()
+        if empresa is None or siguiente == self.empresa_activa().es_anio_siguiente:
+            return
+        if siguiente:
+            self.controller.ver_anio_siguiente(empresa)
+        else:
+            self.controller.ver_anio_en_curso(empresa)
 
     def refrescar_ui(self):
         elegida = self.selector_empresa.currentData()
+        self.selector_anio.setVisible(elegida is not None)
         if elegida is None:
             return
         empresa = self.empresa_activa()
         self.empresa_seleccionada = empresa
-        self._pintar_plan(elegida)
+        self.selector_anio.mostrar(elegida.anio_base, empresa.es_anio_siguiente)
 
         self.actualizar_kpi(empresa)
         # Las ocho páginas quedan viejas, pero sólo se recalcula la que está a la
@@ -1325,71 +1297,6 @@ class MainWindow(QMainWindow):
                 self.nav_buttons[i].set_texto(f"Datos {anterior}")
             self.nav_buttons[i].set_aviso(pendiente and attr == "tab_presupuesto_real")
 
-    # ------------------------------------------------- plan del año siguiente
-
-    def _texto_boton_plan(self, empresa):
-        if self.controller.plan_abierto(empresa) is not None:
-            return f"↩  Volver a {empresa.anio_base}"
-        return f"📅  Planificar {empresa.anio_base + 1}"
-
-    def _pintar_texto_boton_plan(self):
-        """En una ventana angosta va corto, para no cortar el título de la página."""
-        empresa = self.selector_empresa.currentData()
-        if empresa is None:
-            return
-        texto = self._texto_boton_plan(empresa)
-        if self.width() < ANCHO_PARA_BOTON_COMPLETO:
-            texto = f"{texto.split()[0]}  {texto.split()[-1]}"
-        self.boton_plan.setText(texto)
-
-    def alternar_plan_ui(self):
-        empresa = self.selector_empresa.currentData()
-        if empresa is None:
-            return
-        if self.controller.plan_abierto(empresa) is not None:
-            self.controller.cerrar_plan(empresa)
-        else:
-            self.controller.abrir_plan(empresa)
-
-    def reiniciar_plan_ui(self):
-        empresa = self.selector_empresa.currentData()
-        plan = self.controller.plan_abierto(empresa)
-        if plan is None:
-            return
-        resp = QMessageBox.question(
-            self, f"Plan {plan.anio_base}",
-            f"Se borra lo que cambiaste en el Plan {plan.anio_base} (inflación, "
-            f"crecimiento, metas…) y vuelve a arrancar igual que {empresa.anio_base}.\n\n"
-            f"Los datos de {empresa.anio_base} no se tocan. ¿Empezar de nuevo?",
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-        if resp == QMessageBox.Yes:
-            self.controller.reiniciar_plan(empresa)
-
-    def _pintar_plan(self, empresa):
-        """Botón, cartel y páginas disponibles, según se mire el año en curso o el plan."""
-        plan = self.controller.plan_abierto(empresa)
-        self._pintar_texto_boton_plan()
-        self.boton_plan.setToolTip(
-            f"Volver a los datos de {empresa.anio_base}. El plan queda guardado."
-            if plan is not None else
-            f"Armar el {empresa.anio_base + 1} sin cerrar el {empresa.anio_base}")
-        self.boton_plan.setVisible(
-            plan is not None or self.controller.conviene_planificar(empresa))
-
-        motivo = (f"En el Plan {empresa.anio_base + 1} no se usa: volvé a "
-                  f"{empresa.anio_base} para verla.")
-        for i, (_icono, _titulo, attr) in enumerate(NAV):
-            self.nav_buttons[i].set_disponible(
-                plan is None or attr not in PAGINAS_SIN_PLAN, motivo)
-        if not self.nav_buttons[self.stack.currentIndex()].isEnabled():
-            self._ir_a_pagina([attr for _, _, attr in NAV].index("tab_proyecciones"))
-
-        if plan is None:
-            self.banner_plan.actualizar("")
-            return
-        self.banner_plan.actualizar(*textos_del_plan(
-            empresa.anio_base, plan.meses_estimados()))
-
     # --------------------------------------------------------- cierre de año
 
     def _actualizar_etiquetas_anio(self, empresa):
@@ -1440,11 +1347,8 @@ class MainWindow(QMainWindow):
                 f"\n⚠  Noviembre {anio} no tiene gastos cargados. Los gastos de "
                 f"{anio + 1} se proyectan a partir de ese mes, así que van a dar 0.\n"
             )
-        if empresa.supuestos_del_plan(anio + 1):
-            cuerpo += f"\nLo que cambiaste en el Plan {anio + 1} se conserva.\n"
-        cuerpo += (
-            f"\nSi todavía te faltan datos de {anio}, no hace falta cerrar: con "
-            f"«Planificar {anio + 1}» podés ir armando el año que viene.\n")
+        if empresa.cambios_del_anio(anio + 1):
+            cuerpo += f"\nLo que ya cargaste en {anio + 1} se conserva.\n"
         cuerpo += "\n¿Querés cerrar el año ahora?"
 
         resp = QMessageBox.question(
