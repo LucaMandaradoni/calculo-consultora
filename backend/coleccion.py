@@ -27,6 +27,8 @@ class Coleccion(Sequence):
     def __init__(self, items=()):
         """`items` son los ya guardados: conservan el id que traen."""
         self._items = list(items)
+        #: Id mas chico que reciben los items nuevos.
+        self.primer_id = 1
 
     def agregar(self, item):
         """Le pone al item el proximo id libre, lo suma y lo devuelve."""
@@ -52,8 +54,9 @@ class Coleccion(Sequence):
         return [item.to_dict() for item in self._items]
 
     def _proximo_id(self):
-        """Uno mas que el maximo existente (1 si esta vacia)."""
-        return max((item.id for item in self._items if item.id is not None), default=0) + 1
+        """Uno mas que el maximo existente (`primer_id` si esta vacia)."""
+        maximo = max((item.id for item in self._items if item.id is not None), default=0)
+        return max(maximo + 1, self.primer_id)
 
     # -------------------------------------------------- protocolo secuencia
 

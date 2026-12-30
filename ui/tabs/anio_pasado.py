@@ -9,6 +9,7 @@ suma el panel de parametros, la de Ventas suma el Resumen del año.
 
 from functools import partial
 
+from backend.categoria import COSTOS, GASTOS, VENTAS
 from backend.componenteCosto import ComponenteCosto
 from backend.pasado_y_real import PASADO
 from helpers.calendario import anio_anterior_de
@@ -55,6 +56,12 @@ class TabAnioPasado(TabEconomica):
         self.seccion_ventas = self._crear_seccion_ventas()
         self.seccion_costos = self._crear_seccion_costos()
         self.seccion_gastos = self._crear_seccion_gastos()
+        for categoria, seccion in ((VENTAS, self.seccion_ventas),
+                                   (COSTOS, self.seccion_costos),
+                                   (GASTOS, self.seccion_gastos)):
+            seccion.model.es_estimado = lambda item, mes, cat=categoria: (
+                self.empresa.es_anio_siguiente
+                and self.empresa.es_estimado(cat, item, mes))
         # Pegar más filas de las que hay crea las que faltan.
         for base, seccion, alta in (
             ("Unidad", self.seccion_ventas, self._alta_unidad),

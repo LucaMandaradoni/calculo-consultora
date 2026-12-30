@@ -10,6 +10,7 @@ from backend.cuentaContable import CuentaContable
 from backend.empresa import Empresa
 from backend.helpers_json import leer_empresa_de_ejemplo
 from backend import escenario_simulado as simulacion
+from backend.pasado_y_real import PASADO
 from backend.rubro import ElementoRubro, Rubro
 from backend.serie_mensual import SerieMensual
 from backend.unidadDeNegocio import UnidadDeNegocio
@@ -93,7 +94,7 @@ class EmpresaController(QObject):
             self._lote["estructura"] = True
             return
         # Borrar una cuenta cambia el gasto mensual, y con el el objetivo de venta.
-        for empresa in self.gestor.empresas:
+        for empresa in [*self.gestor.empresas, *self.gestor.siguientes_abiertos()]:
             empresa.calcular_proyeccion()
         self.estructura_empresa_cambiada.emit()
 
@@ -193,6 +194,7 @@ class EmpresaController(QObject):
     # ------------------------------- eliminacion ------------------------------
 
     def eliminar_empresa(self, id):
+        self.gestor.cerrar_siguiente(self.gestor.buscar_empresa(id))
         self.gestor.eliminar(self.gestor.empresas, id)
 
     @notifica_cambio_de_estructura
@@ -267,6 +269,9 @@ class EmpresaController(QObject):
         Escribe un mes de `datos` (`unidad.ventas`, `item.costos`, `cuenta.gastos`).
         `periodo` es PASADO o REAL.
         """
+        if empresa.es_anio_siguiente and periodo == PASADO:
+            empresa.cargar_mes_en_curso(datos, mes, valor)
+            return True
         datos.fijar_mes(periodo, mes, valor)
         return True
 
@@ -625,15 +630,18 @@ class EmpresaController(QObject):
     def cerrar_anio(self, empresa):
         """
         Archiva el año en el historial, mueve los reales a 'año pasado', deja los
-        reales en blanco y avanza el año base.
+        reales en blanco y avanza el año base. Lo que ya se habia
+        cargado del año nuevo se conserva.
 
         Primero se ensaya sobre una copia: si algo falla, el error salta ahi y la
         empresa queda como estaba, en vez de con el año cerrado a medias.
         """
+        self.gestor.anotar_anios_siguientes()
         ensayo = Empresa(deepcopy(empresa.to_dict()))
         ensayo.cerrar_anio()
         Empresa(deepcopy(ensayo.to_dict()))     # lo cerrado se puede volver a abrir
 
+        self.gestor.cerrar_siguiente(empresa)
         empresa.cerrar_anio()
         # Cambio el año: el IPC que corresponde ahora es el del año nuevo.
         self._aplicar_datos_externos(empresa)
@@ -647,6 +655,30 @@ class EmpresaController(QObject):
         return (bool(empresa.cuentas_contables)
                 and not self._categoria_cargada(empresa, GASTOS, MES_NOVIEMBRE))
 
+    # ----------------------------- año siguiente -----------------------------
+
+    def siguiente_abierto(self, empresa):
+        """El año siguiente de `empresa` si se lo esta mirando, o None."""
+        return self.gestor.siguiente_abierto(empresa)
+
+    @notifica_cambio_de_estructura
+    def ver_anio_siguiente(self, empresa):
+        """Pasa a trabajar en el año que viene. El año en curso sigue abierto."""
+        return self.gestor.abrir_siguiente(empresa, self._poner_datos_externos)
+
+    @notifica_cambio_de_estructura
+    def ver_anio_en_curso(self, empresa):
+        self.gestor.cerrar_siguiente(empresa)
+
+    def rehacer_anios_siguientes(self):
+        """Llegaron datos de afuera: los años siguientes abiertos se rearman con ellos."""
+        for siguiente in self.gestor.siguientes_abiertos():
+            self.gestor.abrir_siguiente(siguiente.empresa, self._poner_datos_externos)
+
+    def _poner_datos_externos(self, empresa):
+        if self.datos_externos is not None:
+            self.datos_externos.poner_en(empresa)
+
     def _aplicar_datos_externos(self, empresa):
         if self.datos_externos is not None:
             self.datos_externos.aplicar_a(empresa)
@@ -656,6 +688,8 @@ class EmpresaController(QObject):
         if empresa is None:
             return []
         anios = [h.get("anio") for h in empresa.historial if h.get("anio") is not None]
+        if empresa.es_anio_siguiente:
+            anios.remove(empresa.anio_base - 1)     # el año en curso no esta cerrado
         return sorted(anios, reverse=True)
 
     def empresa_historica(self, empresa, anio):

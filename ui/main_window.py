@@ -29,6 +29,7 @@ from ui.helpers.estilos import (
 from ui.widgets.switch import Switch
 from ui.widgets.sparkline import Sparkline
 from ui.widgets.barra_zoom import BarraZoom
+from ui.widgets.selector_anio import SelectorAnio
 from ui.widgets.pila_paginas import PilaPaginas
 from ui.widgets.dialogo_bienvenida import DialogoBienvenida
 from ui.widgets.aviso_actualizacion import AvisoActualizacion
@@ -71,6 +72,9 @@ LEMA_CONSULTORA = "Análisis y Consultoría Empresarial"
 #: íconos): en una notebook de 1366 px le devuelve ~190 px a las tablas.
 ANCHO_PARA_BARRA_COMPLETA = 1440
 ANCHO_BARRA = 258
+#: Debajo de este ancho, el estado del IPC y el dólar muestra sólo su ícono, para
+#: no cortar el título de la página.
+ANCHO_PARA_ESTADO_COMPLETO = 1050
 ANCHO_BARRA_COLAPSADA = 72
 
 #: Páginas sin la tira de indicadores (traen sus propios números o no aplican).
@@ -740,6 +744,10 @@ class MainWindow(QMainWindow):
         self.barra_zoom = BarraZoom()
         barra.addWidget(self.barra_zoom)
 
+        self.selector_anio = SelectorAnio()
+        self.selector_anio.cambiado.connect(self.elegir_anio_ui)
+        barra.addWidget(self.selector_anio)
+
         self.boton_empresa = QToolButton()
         self.boton_empresa.setPopupMode(QToolButton.InstantPopup)
         self.boton_empresa.setToolButtonStyle(Qt.ToolButtonTextOnly)
@@ -752,7 +760,10 @@ class MainWindow(QMainWindow):
         return barra
 
     def _pintar_estado_datos_externos(self):
-        self.btn_datos_externos.setText(self.datos_externos.texto_estado())
+        texto = self.datos_externos.texto_estado()
+        if self.width() < ANCHO_PARA_ESTADO_COMPLETO:
+            texto = texto.split()[0]        # sólo el ícono; el detalle está en el tooltip
+        self.btn_datos_externos.setText(texto)
         self.btn_datos_externos.setToolTip(self.datos_externos.detalle_estado())
 
     def _actualizar_datos_externos(self):
@@ -904,13 +915,14 @@ class MainWindow(QMainWindow):
         QMessageBox.information(
             self, "Guía rápida",
             "1) Elegí o creá una empresa en el menú de arriba a la derecha.\n"
-            f"2) En «Datos {anio_anterior_de(self.selector_empresa.currentData())}» completá «Metas y supuestos» (ganancia deseada, markup, "
+            f"2) En «Datos {anio_anterior_de(self.empresa_activa())}» completá «Metas y supuestos» (ganancia deseada, markup, "
             "dólar) y las ventas, costos y gastos del año pasado.\n"
             "3) Mirá la proyección y compará contra los datos reales en «Presupuesto Real».\n"
             "4) En «Tablero» mirá ventas, márgenes, ganancia y punto de equilibrio, "
             "filtrando por meses.\n"
             "5) En «Escenarios» probá cambios (ej. gastos −10 % desde abril) sin tocar los datos.\n"
-            "6) Para llevarte los datos, «Exportar a Excel» en el menú de la empresa.\n\n"
+            "6) Arriba elegís el año: podés empezar con el que viene sin cerrar el actual.\n"
+            "7) Para llevarte los datos, «Exportar a Excel» en el menú de la empresa.\n\n"
             "Teclado:\n"
             "  Ctrl+1 … Ctrl+8   ir a cada página\n"
             "  Ctrl+Tab / Ctrl+Shift+Tab   siguiente / anterior subpestaña\n"
@@ -994,6 +1006,8 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, evento):
         super().resizeEvent(evento)
+        if self.datos_externos is not None:
+            self._pintar_estado_datos_externos()
         # En pantallas angostas la barra arranca colapsada, salvo que el usuario
         # la haya abierto o cerrado a mano (Ctrl+B o el botón «/»).
         if not self._barra_elegida_a_mano:
@@ -1067,7 +1081,7 @@ class MainWindow(QMainWindow):
         """
         if idx not in self._paginas_desactualizadas:
             return
-        empresa = self.selector_empresa.currentData()
+        empresa = self.empresa_activa()
         if empresa is None:
             return
         try:
@@ -1123,7 +1137,7 @@ class MainWindow(QMainWindow):
 
     def exportar_a_excel_ui(self):
         """Pide dónde guardar la planilla y, una vez escrita, ofrece abrirla."""
-        empresa = self.selector_empresa.currentData()
+        empresa = self.empresa_activa()
         if empresa is None:
             return
         documentos = QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation)
@@ -1201,11 +1215,32 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------ refresco
 
-    def refrescar_ui(self):
+    def empresa_activa(self):
+        """
+        Lo que muestran las pantallas: la empresa elegida, en el año elegido.
+        Cerrar el año, renombrar o eliminar van siempre sobre la empresa
+        (`selector_empresa.currentData()`).
+        """
         empresa = self.selector_empresa.currentData()
-        if empresa is None:
+        return self.controller.siguiente_abierto(empresa) or empresa
+
+    def elegir_anio_ui(self, siguiente):
+        empresa = self.selector_empresa.currentData()
+        if empresa is None or siguiente == self.empresa_activa().es_anio_siguiente:
             return
+        if siguiente:
+            self.controller.ver_anio_siguiente(empresa)
+        else:
+            self.controller.ver_anio_en_curso(empresa)
+
+    def refrescar_ui(self):
+        elegida = self.selector_empresa.currentData()
+        self.selector_anio.setVisible(elegida is not None)
+        if elegida is None:
+            return
+        empresa = self.empresa_activa()
         self.empresa_seleccionada = empresa
+        self.selector_anio.mostrar(elegida.anio_base, empresa.es_anio_siguiente)
 
         self.actualizar_kpi(empresa)
         # Las ocho páginas quedan viejas, pero sólo se recalcula la que está a la
@@ -1216,7 +1251,7 @@ class MainWindow(QMainWindow):
 
         self._actualizar_etiquetas_anio(empresa)
         self._actualizar_badges_datos_reales()
-        self._ofrecer_cierre_si_corresponde(empresa)
+        self._ofrecer_cierre_si_corresponde(elegida)
 
     def actualizar_kpi(self, empresa):
         v_anual = self.controller.obtener_ventas_anuales_proyectadas(empresa)
@@ -1247,14 +1282,14 @@ class MainWindow(QMainWindow):
         )
 
     def actualizar_kpi_actual(self):
-        empresa = self.selector_empresa.currentData()
+        empresa = self.empresa_activa()
         if empresa:
             self.actualizar_kpi(empresa)
 
     def _actualizar_badges_datos_reales(self):
         """Muestra el aviso ⚠ en la nav de «Presupuesto Real» si hay meses ya
         finalizados sin datos reales cargados, y ajusta el año de «Ventas {año}»."""
-        empresa = self.selector_empresa.currentData()
+        empresa = self.empresa_activa()
         pendiente = self.controller.hay_datos_reales_pendientes(empresa) if empresa else False
         anterior = anio_anterior_de(empresa)
         for i, (_icon, titulo, attr) in enumerate(NAV):
@@ -1312,6 +1347,8 @@ class MainWindow(QMainWindow):
                 f"\n⚠  Noviembre {anio} no tiene gastos cargados. Los gastos de "
                 f"{anio + 1} se proyectan a partir de ese mes, así que van a dar 0.\n"
             )
+        if empresa.cambios_del_anio(anio + 1):
+            cuerpo += f"\nLo que ya cargaste en {anio + 1} se conserva.\n"
         cuerpo += "\n¿Querés cerrar el año ahora?"
 
         resp = QMessageBox.question(
@@ -1329,7 +1366,7 @@ class MainWindow(QMainWindow):
         )
 
     def _on_valores_cambiados(self):
-        empresa = self.selector_empresa.currentData()
+        empresa = self.empresa_activa()
         if empresa is None:
             return
         # Un valor editado repercute en las otras páginas (totales, proyección,

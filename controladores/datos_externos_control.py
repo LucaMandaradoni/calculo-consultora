@@ -44,10 +44,15 @@ class DatosExternosController(QObject):
                 cambio = True
         if cambio:
             self.empresas.gestor.guardar_estado()
+        self.empresas.rehacer_anios_siguientes()
         return cambio
 
+    def poner_en(self, empresa):
+        """Escribe los datos vigentes en `empresa`, sin guardar. True si cambio algo."""
+        return datos_externos.aplicar(empresa, self.datos)
+
     def aplicar_a(self, empresa):
-        if datos_externos.aplicar(empresa, self.datos):
+        if self.poner_en(empresa):
             empresa.calcular_proyeccion()
             self.empresas.gestor.guardar_estado()
 

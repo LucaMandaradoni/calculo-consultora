@@ -1,5 +1,6 @@
 from copy import deepcopy
 
+from backend import diferencias
 from backend.categoria import COSTOS, GASTOS, VENTAS
 from backend.coleccion import Coleccion
 from backend.componenteCosto import ComponenteCosto
@@ -27,6 +28,9 @@ MODO_INFLACION_CONSULTORA = "consultora"
 class Empresa(ItemIdentificable):
 
     ETIQUETA = "Empresa"
+
+    #: True solo en `AnioSiguiente` (backend/anio_siguiente.py).
+    es_anio_siguiente = False
 
     def __init__(self, data):
         super().__init__(data)
@@ -88,6 +92,9 @@ class Empresa(ItemIdentificable):
         self.anio_base = data.get("anio_base", anio_actual())
         # historial: lista de fotos inmutables de años ya cerrados ({"anio": int, ...}).
         self.historial = data.get("historial", [])
+        # Lo que ya se cargo del año que viene, sin cerrar este: {"anio", "cambios"},
+        # o None. El resto se rearma (ver backend/anio_siguiente.py).
+        self.anio_siguiente = data.get("anio_siguiente")
 
         self.unidades = Coleccion(
             UnidadDeNegocio(u) for u in data.get("unidades_de_negocio", []))
@@ -138,6 +145,8 @@ class Empresa(ItemIdentificable):
             "componentes_costo": self.componentes_costo.to_dict(),
             "escenarios": self.escenarios.to_dict(),
         })
+        if self.anio_siguiente:
+            datos["anio_siguiente"] = self.anio_siguiente
         return datos
 
     # ------------------------------ parametros ------------------------------
@@ -297,6 +306,7 @@ class Empresa(ItemIdentificable):
         # Los escenarios son herramientas de trabajo, no datos del año cerrado:
         # siguen vivos en la empresa y se aplican sobre el año nuevo.
         datos.pop("escenarios", None)
+        datos.pop("anio_siguiente", None)
         datos["anio"] = self.anio_base
         return deepcopy(datos)
 
@@ -305,6 +315,8 @@ class Empresa(ItemIdentificable):
         Cierra el ejercicio anio_base: guarda la foto en el historial, mueve los
         datos reales a "año pasado", deja los reales en blanco y avanza un año.
         Cierra UN año por llamada.
+
+        Si ya se habia trabajado en el año nuevo, arranca con lo que se cargo.
         """
         self.historial.append(self.snapshot_anual())
 
@@ -323,7 +335,17 @@ class Empresa(ItemIdentificable):
         self.inflacion_dic_anterior_real = None
 
         self.anio_base += 1
+        cambios = self.cambios_del_anio(self.anio_base)
+        self.anio_siguiente = None
+        if cambios:
+            # Se vuelve a armar desde el dict: asi vale para cualquier dato.
+            Empresa.__init__(self, diferencias.aplicar(self.to_dict(), cambios))
         self.calcular_proyeccion()
+
+    def cambios_del_anio(self, anio):
+        """Lo que ya se cargo de `anio` sin haber cerrado el actual ({} si nada)."""
+        siguiente = self.anio_siguiente or {}
+        return siguiente.get("cambios", {}) if siguiente.get("anio") == anio else {}
 
     def __repr__(self):
         return f"Empresa(id={self.id}, nombre='{self.nombre}', unidades={len(self.unidades)})"

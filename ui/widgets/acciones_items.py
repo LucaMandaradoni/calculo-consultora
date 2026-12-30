@@ -39,9 +39,9 @@ class AccionesDeItems:
         dialogo = DialogoCrear(titulo, nombre_base, existentes, self._ventana)
         return dialogo.nombres() if dialogo.exec() == QDialog.Accepted else []
 
-    def confirmar_eliminacion(self, nombre, titulo="Confirmar eliminación"):
+    def confirmar_eliminacion(self, nombre, titulo="Confirmar eliminación", aclaracion=""):
         return QMessageBox.question(
-            self._ventana, titulo, f"¿Eliminar «{nombre}»?"
+            self._ventana, titulo, f"¿Eliminar «{nombre}»?{aclaracion}"
         ) == QMessageBox.Yes
 
     def avisar(self, titulo, mensaje):
@@ -84,7 +84,11 @@ class AccionesDeItems:
         """Baja de `item` de su colección (pide confirmación). La llama el menú de clic derecho."""
         if not self._empresa or item is None:
             return
-        if self.confirmar_eliminacion(item.nombre, titulo):
+        extra = {}
+        if self._empresa.es_anio_siguiente:
+            anio = self._empresa.anio_base
+            extra["aclaracion"] = f"\n\nSe elimina de {anio}. En {anio - 1} sigue igual."
+        if self.confirmar_eliminacion(item.nombre, titulo, **extra):
             self._tab.controller.eliminar_item(coleccion, item)
 
     def barra(self, texto_crear, al_crear):

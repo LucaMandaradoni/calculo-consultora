@@ -18,12 +18,14 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 
 from backend.serie_mensual import SerieMensual
 from helpers.calendario import MESES_DEL_ANIO, MESES_NOMBRES, anio_de
-from ui.helpers.celdas import fondo_apagado, fuente_negrita, pincel
+from ui.helpers.celdas import fondo_apagado, fuente_negrita, pincel, texto_apagado
 from ui.tablas import estilo_celda
 from ui.tablas.columnas import (
     ColumnaMes, ColumnaNombre, ColumnaPorcentajeFacturacion,
     ColumnaPorcentajeSobreTotal, ColumnaPromedioMensual, ColumnaTotal,
 )
+
+TEXTO_ESTIMADO = "Estimado: todavía no se cargó el dato real de este mes."
 
 
 class TablaMensualModel(QAbstractTableModel):
@@ -55,6 +57,10 @@ class TablaMensualModel(QAbstractTableModel):
         self.porcentaje_sobre_total = porcentaje_sobre_total
         self.mostrar_promedio = mostrar_promedio
         self.nombre_columna_0 = nombre_columna_0
+
+        #: `es_estimado(item, mes)`: meses que todavia no tienen dato real y se
+        #: completaron con lo proyectado. Van en gris. None = la tabla no los marca.
+        self.es_estimado = None
 
         self._estilo = estilo_celda.estilo_mes(estilo)
         self.empresa = None
@@ -234,6 +240,11 @@ class TablaMensualModel(QAbstractTableModel):
             return columna.valor_edicion(self, item)
         if role == Qt.TextAlignmentRole:
             return columna.alineacion
+        mes = getattr(columna, "mes", None)
+        if (role in (Qt.ForegroundRole, Qt.ToolTipRole) and mes is not None
+                and self.es_estimado is not None
+                and self.es_estimado(item, mes)):
+            return texto_apagado() if role == Qt.ForegroundRole else TEXTO_ESTIMADO
         return columna.estilo(self, item, role)
 
     def flags(self, index):

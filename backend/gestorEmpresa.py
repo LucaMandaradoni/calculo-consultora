@@ -1,5 +1,6 @@
 import json
 
+from backend.anio_siguiente import AnioSiguiente
 from backend.coleccion import Coleccion
 from backend.empresa import Empresa
 
@@ -13,14 +14,47 @@ class GestorEmpresas:
     def __init__(self, repo):
         self.repo = repo
         self.empresas = Coleccion(self.repo.cargar_empresa())
+        # Años siguientes que se estan mirando: {id de la empresa: AnioSiguiente}.
+        self._siguientes = {}
 
     def guardar_estado(self):
+        self.anotar_anios_siguientes()
         self.repo.guardar_empresas(self.empresas)
 
     # ------------------------------- busquedas -------------------------------
 
     def buscar_empresa(self, id):
+        """La empresa con ese id, o el año siguiente abierto que lo tenga."""
+        for siguiente in self._siguientes.values():
+            if siguiente.id == id:
+                return siguiente
         return self.empresas.buscar(id)
+
+    # ----------------------------- año siguiente -----------------------------
+
+    def anotar_anios_siguientes(self):
+        """Pasa a cada empresa lo que se cambio en su año siguiente (sin guardar)."""
+        for siguiente in self._siguientes.values():
+            siguiente.anotar_cambios()
+
+    def siguientes_abiertos(self):
+        return list(self._siguientes.values())
+
+    def siguiente_abierto(self, empresa):
+        """El año siguiente de `empresa` si se lo esta mirando, o None."""
+        return self._siguientes.get(empresa.id) if empresa is not None else None
+
+    def abrir_siguiente(self, empresa, aplicar_externos):
+        """Arma (o rearma) el año siguiente con los datos de hoy de la empresa."""
+        self.anotar_anios_siguientes()
+        self._siguientes[empresa.id] = AnioSiguiente(empresa, aplicar_externos)
+        return self._siguientes[empresa.id]
+
+    def cerrar_siguiente(self, empresa):
+        """Deja de mirarlo. Lo que se cambio en el queda guardado en la empresa."""
+        if empresa.id in self._siguientes:
+            self.guardar_estado()
+            del self._siguientes[empresa.id]
 
     # ------------------------- altas, bajas y cambios -------------------------
     # Sirven para cualquier coleccion: empresas, unidades, cuentas, rubros, ...
