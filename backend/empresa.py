@@ -1,5 +1,6 @@
 from copy import deepcopy
 
+from backend import supuestos
 from backend.categoria import COSTOS, GASTOS, VENTAS
 from backend.coleccion import Coleccion
 from backend.componenteCosto import ComponenteCosto
@@ -27,6 +28,9 @@ MODO_INFLACION_CONSULTORA = "consultora"
 class Empresa(ItemIdentificable):
 
     ETIQUETA = "Empresa"
+
+    #: True solo en `PlanAnual` (backend/plan_anual.py): el año siguiente en borrador.
+    es_plan = False
 
     def __init__(self, data):
         super().__init__(data)
@@ -88,6 +92,9 @@ class Empresa(ItemIdentificable):
         self.anio_base = data.get("anio_base", anio_actual())
         # historial: lista de fotos inmutables de años ya cerrados ({"anio": int, ...}).
         self.historial = data.get("historial", [])
+        # Lo que se cambio en el plan del año siguiente: {"anio", "supuestos"}, o
+        # None si no se empezo. El plan en si se rearma (ver backend/plan_anual.py).
+        self.plan_siguiente = data.get("plan_siguiente")
 
         self.unidades = Coleccion(
             UnidadDeNegocio(u) for u in data.get("unidades_de_negocio", []))
@@ -138,6 +145,8 @@ class Empresa(ItemIdentificable):
             "componentes_costo": self.componentes_costo.to_dict(),
             "escenarios": self.escenarios.to_dict(),
         })
+        if self.plan_siguiente:
+            datos["plan_siguiente"] = self.plan_siguiente
         return datos
 
     # ------------------------------ parametros ------------------------------
@@ -297,6 +306,7 @@ class Empresa(ItemIdentificable):
         # Los escenarios son herramientas de trabajo, no datos del año cerrado:
         # siguen vivos en la empresa y se aplican sobre el año nuevo.
         datos.pop("escenarios", None)
+        datos.pop("plan_siguiente", None)
         datos["anio"] = self.anio_base
         return deepcopy(datos)
 
@@ -305,6 +315,8 @@ class Empresa(ItemIdentificable):
         Cierra el ejercicio anio_base: guarda la foto en el historial, mueve los
         datos reales a "año pasado", deja los reales en blanco y avanza un año.
         Cierra UN año por llamada.
+
+        Si el año nuevo ya se habia planificado, arranca con esos supuestos.
         """
         self.historial.append(self.snapshot_anual())
 
@@ -323,7 +335,17 @@ class Empresa(ItemIdentificable):
         self.inflacion_dic_anterior_real = None
 
         self.anio_base += 1
+        planeados = self.supuestos_del_plan(self.anio_base)
+        self.plan_siguiente = None
+        if planeados:
+            # Se vuelve a armar desde el dict: asi vale para cualquier parametro.
+            Empresa.__init__(self, supuestos.aplicar(self.to_dict(), planeados))
         self.calcular_proyeccion()
+
+    def supuestos_del_plan(self, anio):
+        """Lo que se cambio en el plan de `anio` ({} si no hay un plan de ese año)."""
+        plan = self.plan_siguiente or {}
+        return plan.get("supuestos", {}) if plan.get("anio") == anio else {}
 
     def __repr__(self):
         return f"Empresa(id={self.id}, nombre='{self.nombre}', unidades={len(self.unidades)})"

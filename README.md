@@ -38,6 +38,7 @@ con la **misma fórmula de inflación validada al centavo contra la planilla de 
 | **Historial** | Archivo de solo lectura de los años ya cerrados. |
 | **Exportar a Excel** | En el menú de la empresa: guarda una planilla con las hojas económicas de la planilla original (proyección anual, presupuesto económico y real, desvíos, gastos, inflación y gráficos), una fila por ítem cargado y sólo valores, sin fórmulas. |
 | **Teclado** | Ctrl+1…8 páginas, Ctrl+Tab subpestañas, Ctrl+Shift+← / → semestre de las tablas, Ctrl + / − zoom (hasta 220 %: las tarjetas pasan a más filas y la página scrollea, sin cortar textos), Ctrl+B barra lateral, F1 guía. En las tablas, Enter baja a la fila siguiente. |
+| **Plan del año siguiente** | «Planificar {año}» (arriba, desde octubre, o en el menú de la empresa) arma el año que viene sin cerrar el actual: usa los datos reales y completa con lo proyectado los meses que faltan. Los supuestos del plan (inflación, crecimiento, metas, % de costos) son propios y no tocan el año en curso; el plan se actualiza al cargar otro mes y, al cerrar el año, esos supuestos se conservan. |
 | **Cierre de año** | Al cambiar de año, los datos reales pasan a ser el «año pasado», se vacían los reales y se guarda una foto inmutable en el Historial. |
 
 ### Presupuesto real: lo proyectado vs. lo que pasó
@@ -132,6 +133,8 @@ Arquitectura **MVC** con separación clara de capas:
 ```
 backend/            Modelos de dominio (lógica pura, sin Qt)
   empresa.py          Empresa: sus datos, totales, cierre de año e historial
+  plan_anual.py       Plan del año siguiente (cierre sobre una copia)
+  supuestos.py        Lo que el plan cambia respecto del año en curso
   proyector.py        Motor de proyección (lee la empresa, no la modifica)
   unidadDeNegocio.py  Unidad de negocio (ventas, costos, datos reales)
   pasado_y_real.py    Par año pasado / real que usan ventas, costos y gastos

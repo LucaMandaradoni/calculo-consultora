@@ -15,7 +15,11 @@ from backend.serie_mensual import SerieMensual
 from backend.unidadDeNegocio import UnidadDeNegocio
 from helpers.calendario import (
     MES_NOVIEMBRE, MESES_DEL_ANIO, anio_actual, indices_meses_finalizados,
+    meses_transcurridos,
 )
+
+#: Mes (1..12) desde el que se ofrece planificar el año siguiente: octubre.
+MES_PARA_PLANIFICAR = 10
 
 
 def recalcula_proyeccion(metodo):
@@ -93,7 +97,7 @@ class EmpresaController(QObject):
             self._lote["estructura"] = True
             return
         # Borrar una cuenta cambia el gasto mensual, y con el el objetivo de venta.
-        for empresa in self.gestor.empresas:
+        for empresa in [*self.gestor.empresas, *self.gestor.planes_abiertos()]:
             empresa.calcular_proyeccion()
         self.estructura_empresa_cambiada.emit()
 
@@ -193,6 +197,7 @@ class EmpresaController(QObject):
     # ------------------------------- eliminacion ------------------------------
 
     def eliminar_empresa(self, id):
+        self.gestor.cerrar_plan(self.gestor.buscar_empresa(id))
         self.gestor.eliminar(self.gestor.empresas, id)
 
     @notifica_cambio_de_estructura
@@ -625,15 +630,18 @@ class EmpresaController(QObject):
     def cerrar_anio(self, empresa):
         """
         Archiva el año en el historial, mueve los reales a 'año pasado', deja los
-        reales en blanco y avanza el año base.
+        reales en blanco y avanza el año base. Si el año nuevo ya tenia un plan,
+        sus supuestos pasan a la empresa.
 
         Primero se ensaya sobre una copia: si algo falla, el error salta ahi y la
         empresa queda como estaba, en vez de con el año cerrado a medias.
         """
+        self.gestor.anotar_planes()
         ensayo = Empresa(deepcopy(empresa.to_dict()))
         ensayo.cerrar_anio()
         Empresa(deepcopy(ensayo.to_dict()))     # lo cerrado se puede volver a abrir
 
+        self.gestor.cerrar_plan(empresa)
         empresa.cerrar_anio()
         # Cambio el año: el IPC que corresponde ahora es el del año nuevo.
         self._aplicar_datos_externos(empresa)
@@ -646,6 +654,48 @@ class EmpresaController(QObject):
         """
         return (bool(empresa.cuentas_contables)
                 and not self._categoria_cargada(empresa, GASTOS, MES_NOVIEMBRE))
+
+    # ---------------------------- plan del año siguiente ----------------------------
+
+    def plan_abierto(self, empresa):
+        """El plan de `empresa` si se esta trabajando en el, o None."""
+        return self.gestor.plan_abierto(empresa)
+
+    def conviene_planificar(self, empresa):
+        """
+        True si vale la pena ofrecer el plan a la vista: ya se empezo, o el año de
+        la empresa esta en su ultimo trimestre (o termino). Antes, va en el menu.
+        """
+        if empresa is None:
+            return False
+        return (bool(empresa.supuestos_del_plan(empresa.anio_base + 1))
+                or meses_transcurridos(empresa.anio_base) >= MES_PARA_PLANIFICAR)
+
+    @notifica_cambio_de_estructura
+    def abrir_plan(self, empresa):
+        """Pasa a trabajar en el año siguiente. El año en curso sigue abierto."""
+        return self.gestor.abrir_plan(empresa, self._poner_datos_externos)
+
+    @notifica_cambio_de_estructura
+    def cerrar_plan(self, empresa):
+        """Vuelve al año en curso; el plan queda guardado."""
+        self.gestor.cerrar_plan(empresa)
+
+    @notifica_cambio_de_estructura
+    def reiniciar_plan(self, empresa):
+        """Borra lo que se cambio en el plan: vuelve a los supuestos del año en curso."""
+        self.gestor.cerrar_plan(empresa)
+        empresa.plan_siguiente = None
+        return self.gestor.abrir_plan(empresa, self._poner_datos_externos)
+
+    def rehacer_planes(self):
+        """Llegaron datos de afuera: los planes abiertos se rearman con ellos."""
+        for plan in self.gestor.planes_abiertos():
+            self.gestor.abrir_plan(plan.empresa, self._poner_datos_externos)
+
+    def _poner_datos_externos(self, empresa):
+        if self.datos_externos is not None:
+            self.datos_externos.poner_en(empresa)
 
     def _aplicar_datos_externos(self, empresa):
         if self.datos_externos is not None:

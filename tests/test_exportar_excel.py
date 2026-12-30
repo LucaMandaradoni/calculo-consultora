@@ -145,6 +145,7 @@ class _Ventana(QMainWindow):
         self.controller = EmpresaController(gestor=None)
         self.selector_empresa = mock.Mock()
         self.selector_empresa.currentData.return_value = empresa
+        self.empresa_activa = self.selector_empresa.currentData
 
 
 class TestMenuExportar(unittest.TestCase):

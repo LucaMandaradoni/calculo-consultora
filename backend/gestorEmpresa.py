@@ -2,6 +2,7 @@ import json
 
 from backend.coleccion import Coleccion
 from backend.empresa import Empresa
+from backend.plan_anual import PlanAnual
 
 
 class GestorEmpresas:
@@ -13,14 +14,49 @@ class GestorEmpresas:
     def __init__(self, repo):
         self.repo = repo
         self.empresas = Coleccion(self.repo.cargar_empresa())
+        # Planes del año siguiente que se estan mirando: {id de la empresa: plan}.
+        self._planes = {}
 
     def guardar_estado(self):
+        self.anotar_planes()
         self.repo.guardar_empresas(self.empresas)
 
     # ------------------------------- busquedas -------------------------------
 
     def buscar_empresa(self, id):
+        """La empresa con ese id, o el plan abierto que lo tenga."""
+        for plan in self._planes.values():
+            if plan.id == id:
+                return plan
         return self.empresas.buscar(id)
+
+    # ------------------------- plan del año siguiente -------------------------
+
+    def anotar_planes(self):
+        """Pasa a cada empresa lo que se cambio en su plan abierto (sin guardar)."""
+        for plan in self._planes.values():
+            plan.anotar_supuestos()
+
+    def planes_abiertos(self):
+        return list(self._planes.values())
+
+    def plan_abierto(self, empresa):
+        """El plan de `empresa` si se esta trabajando en el, o None."""
+        return self._planes.get(empresa.id) if empresa is not None else None
+
+    def abrir_plan(self, empresa, aplicar_externos):
+        """Arma (o rearma) el plan con los datos de hoy de la empresa."""
+        if empresa.id in self._planes:
+            self._planes[empresa.id].anotar_supuestos()
+        self._planes[empresa.id] = PlanAnual(empresa, aplicar_externos)
+        self.guardar_estado()
+        return self._planes[empresa.id]
+
+    def cerrar_plan(self, empresa):
+        """Deja de mirar el plan. Lo que se cambio en el queda guardado."""
+        if empresa.id in self._planes:
+            self.guardar_estado()
+            del self._planes[empresa.id]
 
     # ------------------------- altas, bajas y cambios -------------------------
     # Sirven para cualquier coleccion: empresas, unidades, cuentas, rubros, ...

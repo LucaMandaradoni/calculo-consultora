@@ -14,10 +14,14 @@ from ui.helpers.tema import tema
 
 
 class BannerAviso(QFrame):
-    """Se oculta cuando no hay mensaje."""
+    """
+    Se oculta cuando no hay mensaje. Con `ajustar`, la línea corta pasa a más
+    renglones si no entra (ventana angosta o mucho zoom).
+    """
 
-    def __init__(self):
+    def __init__(self, ajustar=False):
         super().__init__()
+        self._ajustar = ajustar
         self.setObjectName("BannerAviso")
         self._corto = ""
         self._detalle = ""
@@ -67,6 +71,6 @@ class BannerAviso(QFrame):
 
     def _pintar_texto(self, desplegado):
         mostrar_detalle = desplegado and bool(self._detalle)
-        self.lbl.setWordWrap(mostrar_detalle)
+        self.lbl.setWordWrap(mostrar_detalle or self._ajustar)
         self.lbl.setText(self._detalle if mostrar_detalle else self._corto)
         self.btn.setText("Ocultar" if desplegado else "Ver detalle")

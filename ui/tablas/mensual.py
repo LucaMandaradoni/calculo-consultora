@@ -18,12 +18,15 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 
 from backend.serie_mensual import SerieMensual
 from helpers.calendario import MESES_DEL_ANIO, MESES_NOMBRES, anio_de
-from ui.helpers.celdas import fondo_apagado, fuente_negrita, pincel
+from ui.helpers.celdas import fondo_apagado, fuente_negrita, pincel, texto_apagado
 from ui.tablas import estilo_celda
 from ui.tablas.columnas import (
     ColumnaMes, ColumnaNombre, ColumnaPorcentajeFacturacion,
     ColumnaPorcentajeSobreTotal, ColumnaPromedioMensual, ColumnaTotal,
 )
+
+TEXTO_ESTIMADO = ("Estimado: todavía no tiene dato real. Al cargarlo en «Presupuesto "
+                  "Real» del año en curso, el plan se actualiza solo.")
 
 
 class TablaMensualModel(QAbstractTableModel):
@@ -55,6 +58,10 @@ class TablaMensualModel(QAbstractTableModel):
         self.porcentaje_sobre_total = porcentaje_sobre_total
         self.mostrar_promedio = mostrar_promedio
         self.nombre_columna_0 = nombre_columna_0
+
+        #: `es_estimado(item, mes)`: meses de un plan que todavia no tienen dato
+        #: real. Van en gris y con su explicacion. None = la tabla no los marca.
+        self.es_estimado = None
 
         self._estilo = estilo_celda.estilo_mes(estilo)
         self.empresa = None
@@ -117,7 +124,11 @@ class TablaMensualModel(QAbstractTableModel):
 
     def mes_editable(self, item):
         """Si las celdas de mes de esta fila se pueden cargar a mano."""
-        return self.set_valor is not None
+        return self.set_valor is not None and not self._es_plan()
+
+    def _es_plan(self):
+        """En un plan, los importes son del año en curso: se cargan alla."""
+        return self.empresa is not None and self.empresa.es_plan
 
     def anio_de_los_datos(self):
         """Año que representan las columnas (define que meses son futuros)."""
@@ -234,6 +245,11 @@ class TablaMensualModel(QAbstractTableModel):
             return columna.valor_edicion(self, item)
         if role == Qt.TextAlignmentRole:
             return columna.alineacion
+        mes = getattr(columna, "mes", None)
+        if (role in (Qt.ForegroundRole, Qt.ToolTipRole) and mes is not None
+                and self._es_plan() and self.es_estimado is not None
+                and self.es_estimado(item, mes)):
+            return texto_apagado() if role == Qt.ForegroundRole else TEXTO_ESTIMADO
         return columna.estilo(self, item, role)
 
     def flags(self, index):
